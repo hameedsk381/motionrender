@@ -49,8 +49,9 @@ export async function renderMedia(composition: Composition, options: RenderMedia
   const throwIfAborted=() => { if (options.signal?.aborted) throw options.signal.reason ?? new Error('Render cancelled'); }; throwIfAborted();
   await mkdir(format === 'png' ? output : dirname(output), { recursive: true });
   await checkRenderDiskSpace(format === 'png' ? output : dirname(output));   // a nearly full drive fails minutes in with a bare ENOSPC: say so first
-  const renderer=await createRenderer(target, { baseDir, concurrency: options.concurrency ?? defaultConcurrency(), scale: settings.scale, motionBlur: options.motionBlur, allowCode: options.allowCode });
+  // The sound is planned before the browser starts: a missing sound file then fails at once, instead of leaving a launched browser open behind the error (the process never exited).
   const audio=format === 'png' || format === 'gif' || options.audio === false ? undefined : await masterAudio(target, baseDir).then(mix => mix && { ...mix, durationSeconds: total/fps, offsetSeconds: first/fps });
+  const renderer=await createRenderer(target, { baseDir, concurrency: options.concurrency ?? defaultConcurrency(), scale: settings.scale, motionBlur: options.motionBlur, allowCode: options.allowCode });
   const encoder=format === 'png' ? undefined : createEncoder(fps, output, audio, { format, codec: settings.codec, preset: options.preset ?? defaultPreset, transparent: settings.transparent, crf: settings.crf, bitrate: settings.bitrate, audioBitrate: settings.audioBitrate });
   const frames = options.frameCache ? cachedSceneFrames(renderer, target, options.frameCache.directory, options.frameCache.namespace) : renderer;
   try { let frame=first; for await (const png of renderFrames(frames, first, last+1)) { throwIfAborted(); if (encoder) await encoder.write(png); else await writeFile(join(output, `frame-${String(frame).padStart(6, '0')}.png`), png); frame++; options.onProgress?.({ frame: frame-1, rendered: frame-first, total }); }

@@ -95,3 +95,14 @@ describe('rendering', () => {
     expect(media.duration).toBeCloseTo(3, 1); expect(media.frames).toBe(90); expect(media.segments.map(s => [Math.round(s.start*10)/10, Math.round(s.end*10)/10])).toEqual([[0, 1], [2, 3]]); expect(media.segments[1]!.startFrame).toBeGreaterThanOrEqual(59); });
   it('refuses settings a format cannot honour', async () => { await expect(renderMedia({ ...composition, export: { ...composition.export, transparent: true } }, { baseDir: dir, output: join(dir, 'x.mp4') })).rejects.toThrow(/cannot store transparency/); await writeFile(join(dir, 'unused'), ''); });
 });
+
+describe('rendering with a missing sound', () => {
+  it('fails at once, before the browser starts, so nothing is left running behind the error', async () => {
+    const broken=loadComposition({ version:'1.0', id:'nosound', name:'No sound', width:160, height:90, fps:30, durationFrames:10, assets:[{ id:'gone', type:'audio', src:'./missing.wav' }],
+      scenes:[{ id:'s', name:'S', startFrame:0, durationFrames:10, layers:[{ id:'gone', type:'audio', src:'gone' }, { id:'r', type:'rect', width:160, height:90, fill:'#22c55e' }] }] });
+    const started=Date.now();
+    await expect(renderMedia(broken, { baseDir: dir, output: join(dir, 'nosound.mp4'), concurrency: 1 })).rejects.toThrow(/Audio source not found/);
+    expect(Date.now()-started).toBeLessThan(5000);   // no browser launch, no frames: the sound is checked first
+    expect(await readdir(dir)).not.toContain('nosound.mp4');
+  }, 60_000);
+});

@@ -235,3 +235,31 @@ export default function Video() { const f = useCurrentFrame(); const s = { posit
     expect(report).not.toMatch(/Pure (white|black)|A pure|different hues/);
   }, 240_000);
 });
+
+describe('make: one piece of text, and contrast on the ground', () => {
+  it('does not report a coloured word inside a heading, or a number and its unit, as separate or overlapping texts', async () => {
+    const root = join(dir, 'pieces'); await mkdir(root, { recursive: true });
+    await writeFile(join(root, 'video.tsx'), `import { AbsoluteFill, useCurrentFrame } from 'motionrender/react';
+export const config = { id: 'pieces', width: 1080, height: 1920, fps: 30, durationInFrames: 90, background: '#0a0e17', export: { loudness: -14 } };
+export default function Video() { const f = useCurrentFrame(), n = 100 + f;
+  return <AbsoluteFill style={{ fontFamily: 'Inter, sans-serif', color: '#eff2f9' }}>
+    <div style={{ position: 'absolute', left: 120, width: 840, top: 330 + f * 0.5, fontSize: 96, fontWeight: 700, lineHeight: 1.12 }}>What happens when you pay with <span style={{ color: '#ffb020' }}>UPI</span>?</div>
+    <div style={{ position: 'absolute', left: 120, top: 760, fontSize: 128, fontWeight: 700, lineHeight: 1.1, color: '#ffb020', whiteSpace: 'nowrap' }}>{n} billion+</div>
+  </AbsoluteFill>; }
+`);
+    const report = makeReport(await makeVideo({ file: join(root, 'video.tsx'), every: 15 }));
+    expect(report).not.toMatch(/overlaps/);
+    expect(report).not.toMatch(/headline-size texts at once/);
+  }, 240_000);
+  it('measures text with no background of its own against the video ground', async () => {
+    const root = join(dir, 'ground'); await mkdir(root, { recursive: true });
+    await writeFile(join(root, 'video.tsx'), `import { AbsoluteFill, useCurrentFrame } from 'motionrender/react';
+export const config = { id: 'ground', width: 1080, height: 1920, fps: 30, durationInFrames: 90, background: '#0a0e17', export: { loudness: -14 } };
+export default function Video() { const f = useCurrentFrame();
+  return <AbsoluteFill style={{ fontFamily: 'Inter, sans-serif' }}>
+    <div style={{ position: 'absolute', left: 120 + f, top: 600, fontSize: 40, fontWeight: 600, lineHeight: 1.3, color: '#2a3040' }}>Barely there on the ground</div>
+  </AbsoluteFill>; }
+`);
+    expect(makeReport(await makeVideo({ file: join(root, 'video.tsx'), every: 15 }))).toMatch(/"Barely there on the ground" has 1\.\d+:1 contrast against the colour behind it/);
+  }, 240_000);
+});
