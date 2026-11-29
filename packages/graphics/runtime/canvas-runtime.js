@@ -232,7 +232,8 @@ function inspectLiveText(box){const root=box.getBoundingClientRect(),walker=docu
     const css=getComputedStyle(el);let clipped=false;for(let p=el;p&&p!==box;p=p.parentElement){const s=getComputedStyle(p),r=p.getBoundingClientRect();if(/hidden|clip/.test(s.overflowX)&&(rect.left<r.left-2||rect.right>r.right+2))clipped=true;if(/hidden|clip/.test(s.overflowY)&&(rect.top<r.top-2||rect.bottom>r.bottom+2))clipped=true}
     const colour=el instanceof SVGElement?css.fill:css.color;
     // The block a text belongs to: an inline span inside a heading, and two text nodes React writes for `{n} billion+`, are one piece of text.
-    let block=el;while(block&&block!==box&&/^inline/.test(getComputedStyle(block).display)&&!(block instanceof SVGElement))block=block.parentElement;let group=blocks.get(block);if(!group){group='b'+blocks.size;blocks.set(block,group)}
+    let block=el;const inlineLevel=e=>!!e&&e!==box&&!(e instanceof SVGElement)&&/^inline/.test(getComputedStyle(e).display);while(block&&block!==box&&(inlineLevel(block)||inlineLevel(block.parentElement)))block=block.parentElement;   // a word in an inline-flex run (KineticText) belongs to the run's block too
+let group=blocks.get(block);if(!group){group='b'+blocks.size;blocks.set(block,group)}
     items.push({key,group,text,words:text.split(/\s+/).length,x:rect.left-root.left,y:rect.top-root.top,w:rect.width,h:rect.height,size:parseFloat(css.fontSize),alpha,color:colour,clipped,contrast:alpha>=.99?liveContrast(el,box,colour):undefined,occluded:liveOccluded(el,box,rect)});
   }return items}
 // A picture the component names that the project does not hold (not declared in config.assets, and not an address that loads) renders as nothing and nothing else says so: report each one.

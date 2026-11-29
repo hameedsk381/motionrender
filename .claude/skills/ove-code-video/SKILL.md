@@ -40,7 +40,7 @@ export const config = { id: 'promo', width: 1920, height: 1080, fps: 30, duratio
 export default function Promo({ title }) {
   const frame = useCurrentFrame();
   return (
-    <AbsoluteFill style={{ color: '#fff' }}>
+    <AbsoluteFill style={{ color: '#eff2f9' }}>
       <AmbientGlow />
       <Sequence from={0} durationInFrames={90}>
         <Audio src="sfx:whoosh" />

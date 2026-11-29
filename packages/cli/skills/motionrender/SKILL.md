@@ -141,7 +141,7 @@ There is no html layer. When a layout is easier to say as markup and CSS than wi
 **Shaders** fill a box with a GLSL fragment shader, for animated gradients, noise, light and textures:
 
 ```json
-{ "id": "sky", "type": "shader", "width": 1920, "height": 1080, "resolution": 0.5, "vars": { "--tint": "#8b5cf6" },
+{ "id": "sky", "type": "shader", "width": 1920, "height": 1080, "resolution": 0.5, "vars": { "--tint": "#2f5bff" },
   "fragment": "void main(){ vec2 uv = gl_FragCoord.xy / resolution; gl_FragColor = vec4(tint.rgb * (0.5 + 0.5 * sin(uv.x * 8.0 + time)), 1.0); }" }
 ```
 

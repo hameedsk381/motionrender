@@ -6,7 +6,7 @@ description: Design and build high-end motion graphics videos using React, TypeS
 # Designing Videos with React (`@ove/react`)
 
 MotionRender lets you build complete, broadcast-quality motion graphics videos as pure React components. 
-Instead of computing manual pixel coordinates in JSON, you write modern **TSX with Flexbox, CSS Grid, spring physics, glassmorphism, and live media**.
+Instead of computing manual pixel coordinates in JSON, you write modern **TSX with Flexbox, CSS Grid, spring physics, designed palettes and live media**.
 
 ---
 
@@ -25,7 +25,8 @@ import {
   GlassCard,
   Badge,
   NumberTicker,
-  AmbientGlow,
+  Backdrop,
+  palette,
   Audio
 } from 'motionrender/react';
 
@@ -35,7 +36,7 @@ export const config = {
   height: 1080,
   fps: 30,
   durationInFrames: 180, // 6 seconds at 30 fps
-  background: '#090d16',
+  background: '#0a0e17',
   props: {
     title: 'The Future of Video Production',
     stat: 99.9,
@@ -45,38 +46,34 @@ export const config = {
 export default function Video({ title, stat }: typeof config.props) {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  const p = palette('midnight-signal');   // p.bg, p.surface, p.text, p.textMuted, p.accent, p.onAccent, p.ramps.brand[500] ... (mr palette lists the presets)
 
   return (
-    <AbsoluteFill style={{ color: '#fff', fontFamily: 'Inter, system-ui, sans-serif' }}>
-      {/* 1. Atmospheric Ambient Lighting */}
-      <AmbientGlow
-        orbs={[
-          { x: '25%', y: '20%', size: 700, color: '#6366f1', opacity: 0.28 },
-          { x: '80%', y: '80%', size: 800, color: '#ec4899', opacity: 0.22 },
-        ]}
-      />
+    <AbsoluteFill style={{ color: p.text, fontFamily: 'Inter, system-ui, sans-serif' }}>
+      {/* 1. The ground: a tinted dark, two soft glows from the palette, a vignette and fine grain */}
+      <Backdrop palette={p} />
 
       {/* 2. Scene 1: Kinetic Headline (Frames 0 to 90) */}
       <Sequence from={0} durationInFrames={90}>
         <Audio src="sfx:whoosh" volume={0.5} />
         <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', gap: 24, padding: 80 }}>
-          <Badge dotColor="#38bdf8" delay={4}>NEXT GEN ENGINE</Badge>
-          <h1 style={{ fontSize: 84, fontWeight: 800, letterSpacing: '-0.04em', margin: 0, textAlign: 'center' }}>
+          <Badge dotColor={p.accent} delay={4}>NEXT GEN ENGINE</Badge>
+          <h1 style={{ fontFamily: '"Space Grotesk", sans-serif', fontSize: 96, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-0.03em', margin: 0, textAlign: 'center' }}>
             <KineticText text={title} delay={8} preset="bouncy" />
           </h1>
         </AbsoluteFill>
       </Sequence>
 
-      {/* 3. Scene 2: Glassmorphic Metric Card (Frames 90 to 180) */}
+      {/* 3. Scene 2: one metric on a raised card (Frames 90 to 180) */}
       <Sequence from={90} durationInFrames={90}>
         <Audio src="sfx:ding" volume={0.6} />
         <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
           <GlassCard delay={6} style={{ width: 560, display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <span style={{ fontSize: 18, color: '#94a3b8', fontWeight: 600 }}>SYSTEM ACCURACY</span>
-            <div style={{ fontSize: 92, fontWeight: 900, color: '#38bdf8', letterSpacing: '-0.03em' }}>
+            <span style={{ fontSize: 24, color: p.textMuted, fontWeight: 600, letterSpacing: '0.12em' }}>SYSTEM ACCURACY</span>
+            <div style={{ fontFamily: '"Space Grotesk", sans-serif', fontSize: 120, fontWeight: 700, lineHeight: 1.1, color: p.accent, letterSpacing: '-0.03em' }}>
               <NumberTicker value={stat} decimals={1} suffix="%" delay={10} preset="smooth" />
             </div>
-            <p style={{ margin: 0, color: '#cbd5e1', fontSize: 16, lineHeight: 1.5 }}>
+            <p style={{ margin: 0, color: p.textMuted, fontSize: 32, lineHeight: 1.4 }}>
               Deterministic frame-accurate rendering powered by headless Chromium and React.
             </p>
           </GlassCard>
@@ -117,6 +114,11 @@ export default function Video({ title, stat }: typeof config.props) {
 ## 3. Motion Components Kit Reference
 
 Import directly from `motionrender/react` (or `@ove/react`):
+
+### Colour and type come first
+Read `mr guide design` before choosing colours and `mr guide floor` before choosing sizes. `const p = palette('name')` (or `palette({ brand, accent, mode })`) from `motionrender/react` gives a tinted ground, surfaces, text, one accent with readable text on it, tonal ramps, and `gradient()`, `glow()` and `shadow()`; `<Backdrop palette={p} />` is the ground with depth. `mr palette` lists twelve presets. Take every colour from `p`, never from memory: no default indigo, purple and pink, and never pure black or white.
+
+**Type.** Twelve open-licence families are built in: Inter (the default), Space Grotesk, Archivo, Manrope, DM Sans, Syne, Fraunces, Playfair Display, Instrument Serif, Source Sans 3, Bebas Neue and JetBrains Mono. Use two at most, a display face and a text face, chosen from the subject: Space Grotesk or Archivo over Inter for technology and product; Fraunces or Playfair Display over Source Sans 3 or DM Sans for editorial and human topics; JetBrains Mono for code and security. Display 600 to 800 weight, text 400 to 600. On a 1080 px frame: labels 24 px or more, body 28 px or more, one scale of 5 to 8 sizes, `lineHeight` 1.2 or more on large type.
 
 ### `<AmbientGlow orbs={[...]} blur={100} />`
 Creates floating, organic gradient light orbs with continuous sine-wave drift in the background.

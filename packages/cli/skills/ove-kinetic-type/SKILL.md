@@ -12,6 +12,8 @@ Movement must reinforce the words. Begin with a hierarchy: one primary statement
 - For spoken words, use `ove-voiceover-captions` and its word timings; the emphasis should follow the actual voice.
 - For an unscripted headline, use a short explicit frame sequence. JSON text layers can use `split` by words, letters, or lines; React videos can use `KineticText`.
 
+Type: a display face for the statement (Space Grotesk, Archivo or Bebas Neue for punch, Fraunces or Playfair Display for an editorial voice) over a plain text face; 64 px or more for the statement on a 1080 px frame, `lineHeight` 1.1 to 1.2, tight tracking on large sizes. Colour the one key word with the palette's accent, not every word. Springs: `snappy` for words arriving, `bouncy` only for a single hero word; 2 to 4 frames between words.
+
 Use words for most statements, letters only for a very short hero word, and lines for a compact multi-line claim. Animate the entrance plus one subtle secondary motion; avoid cycling or bouncing text until it becomes hard to read.
 
 ## Maintain readability

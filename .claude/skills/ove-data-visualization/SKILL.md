@@ -19,6 +19,8 @@ Choose the display by question:
 - route or geography → map or route sequence;
 - one consequential number → a single giant statistic with context.
 
+Colour by meaning, not by series count: take colours from a palette (`palette('name')`, see `mr guide design`), give the one series or bar the story is about `p.accent`, the comparison `p.brand`, a third `p.secondary`, and hold the rest in a quiet neutral (`p.ramps.neutral[300]` on light, `[600]` on dark). Label lines and bars directly instead of using a legend, and never let colour be the only difference.
+
 Start axes at zero for magnitude comparisons unless the non-zero baseline is stated prominently. Preserve labels, units, uncertainty, and source attribution.
 
 ## Build

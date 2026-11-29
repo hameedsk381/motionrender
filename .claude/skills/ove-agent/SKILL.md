@@ -120,13 +120,13 @@ await runVideoAgent(provider, {
   brand: {
     name: 'Acme',
     colors: {
-      primary: '#6366f1',
-      secondary: '#8b5cf6',
-      accent: '#38bdf8',
-      background: '#070a12',
-      text: '#f8fafc',
+      primary: '#2f5bff',     // the brand's own colours; with none, start from a palette preset (mr palette)
+      secondary: '#b893ff',
+      accent: '#ffb020',
+      background: '#0a0e17',  // a tinted near-black, never #000
+      text: '#eff2f9',        // a tinted off-white, never #fff
     },
-    fonts: { heading: 'Inter', body: 'Inter' },
+    fonts: { heading: 'Space Grotesk', body: 'Inter' },
     style: 'minimalist, modern SaaS, dark mode',
   },
   onProgress: msg => console.log(msg),

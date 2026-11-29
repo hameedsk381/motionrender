@@ -51,7 +51,7 @@ export const config = {
 
 export default function MyVideo() {
   const frame = useCurrentFrame();
-  return <AbsoluteFill style={{ background: '#000', color: '#fff' }}>Hello</AbsoluteFill>;
+  return <AbsoluteFill style={{ background: '#0a0e17', color: '#eff2f9' }}>Hello</AbsoluteFill>;
 }
 ```
 
@@ -73,7 +73,7 @@ export const RemotionRoot = () => {
 };
 
 export const MyVideo = () => {
-  return <AbsoluteFill style={{ background: '#0a0a0a', color: '#fff' }}>Remotion on OVE</AbsoluteFill>;
+  return <AbsoluteFill style={{ background: '#0a0a0a', color: '#eff2f9' }}>Remotion on OVE</AbsoluteFill>;
 };
 ```
 

@@ -11,8 +11,9 @@ MotionRender provides a motion design toolkit matching top-tier Claude-style mot
 
 ## 1. Design Aesthetics & Visual Foundations
 
-- **Canvas Background**: Deep dark tones (`#07080d`, `#0a0b12`, `#090d16`).
-- **Glow & Atmosphere**: Use `<AmbientGlow>` with 2-3 colorful radial orbs (`#6366f1` Indigo, `#a855f7` Purple, `#ec4899` Pink, `#06b6d4` Cyan) with 100px+ blur.
+- **Colour comes from a palette, not from memory.** Run `mr palette` (presets) or read `mr guide design`, then `const p = palette('obsidian-ember')` (or `palette({ brand: '#...', accent: '#...' })`) from `motionrender/react` and use only `p.*` tokens. Do not reach for indigo, purple and pink by default: that is the look every generated video shares.
+- **Ground**: `<Backdrop palette={p} />` first in the video: a tinted ground (never pure black or white), two soft glows from the palette, a vignette and fine grain against banding.
+- **Type**: two families at most, a display face and a text face (see `ove-react-video`, Colour and type come first); labels 24 px or more on a 1080 px frame.
 - **Surface Elevation**: Frosted glassmorphism with `rgba(255, 255, 255, 0.05)`, `backdropFilter: blur(24px)`, and fine 1px border highlight `rgba(255, 255, 255, 0.12)`.
 - **Spring Physics over Linear Easing**: Always animate entrances using `springValue` presets:
   - `'snappy'`: UI cards, bento containers, buttons (stiffness 180, damping 18)
@@ -55,7 +56,7 @@ import { KineticText } from '@ove/react';
   delay={5} 
   staggerDelay={4} 
   preset="bouncy" 
-  style={{ fontSize: 64, fontWeight: 900, color: '#fff' }} 
+  style={{ fontSize: 64, fontWeight: 800, color: p.text }} 
 />
 ```
 
@@ -73,9 +74,10 @@ import { Typewriter } from '@ove/react';
 
 ### Dynamic Audio Waveform
 ```tsx
-import { Waveform } from '@ove/react';
+import { Waveform, palette } from '@ove/react';
 
-<Waveform bars={32} height={60} color="#6366f1" activeColor="#ec4899" speed={0.15} />
+const p = palette('aubergine-peach');
+<Waveform bars={32} height={60} color={p.ramps.brand[400]} activeColor={p.accent} speed={0.15} />
 ```
 
 ### Code Editor Window
