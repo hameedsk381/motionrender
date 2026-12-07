@@ -173,7 +173,7 @@ describe('explainer music bed and source cards', () => {
     expect(find('quote-meta').content).toBe('Annual report · 2026');
     expect(find('quote-text').content).toBe('Our pilot cut delivery times by a third.');
     expect(find('quote-initial').content).toBe('E');
-    expect(find('quote-stamp').stroke).toBe('#ff5d6c');
+    expect(find('quote-stamp').stroke).toBe('{{alert}}');   // the look's own warning red
     expect(find('quote-card').y + find('quote-card').height).toBeLessThan(1540);
   });
 });

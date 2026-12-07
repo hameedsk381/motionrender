@@ -27,7 +27,8 @@ export function suitableVariants(scene: ExplainerScene): string[] {
     }
     case 'stat': {
       const value = String(s.value);
-      return /%/.test(value) ? ['ring', 'hero', 'stacked', 'bleed'].filter(v => v !== 'hero' || value.length <= 4) : value.length <= 4 ? ['hero', 'stacked', 'bleed'] : value.length <= 8 ? ['stacked', 'bleed'] : ['stacked'];
+      // hero and bleed fit the number to the width, so they take anything a single line can hold.
+      return /%/.test(value) ? ['ring', 'hero', 'stacked', 'bleed'] : value.length <= 14 ? ['hero', 'stacked', 'bleed'] : ['stacked'];
     }
     case 'quote': return String(s.text).length > 120 ? ['pull'] : ['card', 'pull', ...(String(s.text).length <= 100 ? ['bleed'] : [])];
     case 'closing': return s.points?.length ? ['takeaway', 'poster'] : ['poster'];
@@ -38,15 +39,17 @@ export function suitableVariants(scene: ExplainerScene): string[] {
   }
 }
 
-/** Fills each scene's missing `variant` with one of the drawings that suit it, varied by the topic, and never the same as the neighbouring scene of the same kind. */
-export function directScenes(spec: Explainer): ExplainerScene[] {
+/** Fills each scene's missing `variant`: the look's own drawing for that kind when it suits the content (that is the look's composition), otherwise one
+ *  of the drawings that suit it, varied by the topic; never the same as the neighbouring scene of the same kind. */
+export function directScenes(spec: Explainer, preferred: Partial<Record<string, string>> = {}): ExplainerScene[] {
   const lastOfKind = new Map<string, string>();
   return spec.scenes.map((scene, i) => {
     const s = scene as ExplainerScene & { variant?: string };
     const options = suitableVariants(scene);
     let pick = s.variant;
+    const previous = lastOfKind.get(scene.kind), own = preferred[scene.kind];
+    if (!pick && own && options.includes(own) && own !== previous) pick = own;
     if (!pick && options.length) {
-      const previous = lastOfKind.get(scene.kind);
       const fresh = options.filter(option => option !== previous);
       const pool = fresh.length ? fresh : options;
       pick = pool[hash(`${spec.topic}|${scene.kind}|${i}`) % pool.length];

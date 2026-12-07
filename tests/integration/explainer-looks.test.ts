@@ -72,7 +72,7 @@ describe('how different the looks are', () => {
   }, 300_000);
 });
 
-// Calibrated on the thirteen looks as shipped. Overall: the closest pair (navy and forest, which differ only in palette) is 0.078 apart. Shape alone:
+// Calibrated on the thirteen looks first shipped (now fifteen, redesigned; the thresholds still hold). Overall: the closest pair (navy and forest, which differ only in palette) is 0.078 apart. Shape alone:
 // looks that differ only in palette are 0.02 to 0.03 apart, and each of the eight designed looks is at least 0.076 from its nearest neighbour.
 const ORIGINAL = ['navy', 'ink', 'paper', 'forest', 'sunset'];
 const MIN_DISTANCE = Number(process.env.LOOKS_MIN_DISTANCE ?? 0.05);

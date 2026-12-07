@@ -6,6 +6,8 @@
 //  - With minFontSize, the size steps down 1px at a time until the text fits (no more than maxLines lines, no word split), but not
 //    below minFontSize.
 //  - If it still has more than maxLines lines, it is cut to maxLines and the last line ends in an ellipsis that fits maxWidth.
+//  - Tracking (letterSpacing) is part of the type: when the size steps down, the drawing page scales it by the same factor, so -14px set for
+//    420px type does not close up the word spaces of the same line fitted at 200px.
 // Rich text: wraps styled spans together. measure(text, span, size) returns the width in that span's font; every span shrinks by the
 // same factor (scale) to fit, so their sizes keep their proportions.
 function layoutText(text, options, measure) {

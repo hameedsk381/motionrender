@@ -14,6 +14,21 @@ it('flags NaN and undefined drawn as text, and leaves ordinary words alone', asy
   expect(fine.issues.some((i: any) => i.code === 'bad-text')).toBe(false);
 });
 
+// Colour that was not planned: four strong hues drawn as shapes (not text), and two navies that are almost but not quite the same.
+const swatches = (fills: string[]) => loadComposition({
+  version: '1.0', id: 'hues', name: 'Hues', width: 320, height: 180, fps: 30, durationFrames: 30, background: '#14161c',
+  scenes: [{ id: 's', name: 'S', durationFrames: 30, layers: fills.map((fill, i) => ({ id: `r${i}`, type: 'rect', x: 10 + i * 75, y: 40, width: 60, height: 60, fill })) }],
+});
+it('warns about more than three colour families drawn, and about near-duplicate colours', async () => {
+  const loud = await reviewComposition(swatches(['#e0402a', '#22c55e', '#2f5bff', '#ec4899']), { sheetFrames: 1, every: 15, audio: false });
+  expect(loud.issues.some((i: any) => i.code === 'palette-hues')).toBe(true);
+  const planned = await reviewComposition(swatches(['#2f5bff', '#3a66ff', '#ffb020', '#2f5bff']), { sheetFrames: 1, every: 15, audio: false });
+  expect(planned.issues.some((i: any) => i.code === 'palette-hues')).toBe(false);
+  expect(planned.issues.find((i: any) => i.code === 'near-duplicate-colours')?.message).toMatch(/#2f5bff and #3a66ff/);
+  const exact = await reviewComposition(swatches(['#2f5bff', '#ffb020']), { sheetFrames: 1, every: 15, audio: false });
+  expect(exact.issues.some((i: any) => i.code === 'near-duplicate-colours')).toBe(false);
+});
+
 it('draws a strip of four frames around every cut when seams are asked for', async () => {
   const two = loadComposition({
     version: '1.0', id: 'seams', name: 'Seams', width: 640, height: 360, fps: 30, durationFrames: 90, background: '#16181d',

@@ -8,6 +8,7 @@ import { splitLayers, splitArrival } from './split-layers';
 import { routeLayers } from './route-layers';
 import { scheduleRoute } from '../../timeline/src/route';
 import type { Explainer, ExplainerScene } from '@ove/schema';
+import { alertColour } from '@ove/schema/palette';
 import { explainerCornerScale, explainerFontMaxWeight, explainerLookDefs, explainerWeightValue, groupCaptionWords, type CaptionCue } from '@ove/schema';
 
 type Layer = Record<string, any>;
@@ -20,12 +21,17 @@ const SIZES = { '9:16': [1080, 1920], '1:1': [1080, 1080], '4:5': [1080, 1350], 
 const HEADER_Y = 170;
 // A two-line caption at 52 px ends above the bottom band (y 1574 in a 1920-high video).
 const CAPTION_Y = 1430;
-const GOLD = '{{accent}}', MINT = '{{accent2}}', RED = '#ff5d6c', ORANGE = '#e8a548', GREEN = '#3fae8c', CLEAR = '#00000000';
+// Every colour comes from the look: the warning red is the look's own (`alert`), and the middle and cool steps of a heat scale are its muted
+// tone and its second colour. Only the window buttons of the code scene keep their real-world colours.
+const GOLD = '{{accent}}', MINT = '{{accent2}}', RED = '{{alert}}', ORANGE = '{{muted}}', GREEN = '{{accent2}}', CLEAR = '#00000000';
+const WINDOW_BUTTONS = ['#ff5f57', '#febc2e', '#28c840'];
 const TONES = { gold: GOLD, mint: MINT, red: RED, muted: '{{muted}}' } as const;
 
 /* ---- the design in force while one script compiles ---- */
 type Active = { motion: 'rise' | 'drop' | 'blur' | 'fade'; cornerScale: number; weightCap: number; fonts: Record<string, string>; layout: 'card' | 'editorial'; header: 'strip' | 'rule' | 'stamp' | 'minimal'; progress: 'segments' | 'line' | 'dots' | 'count'; captions: 'center' | 'left' | 'box' };
 const NEUTRAL: Active = { motion: 'rise', cornerScale: 1, weightCap: 900, fonts: { '{{fontDisplay}}': 'Archivo', '{{fontBody}}': 'Inter' }, layout: 'card', header: 'strip', progress: 'segments', captions: 'center' };
+/** The look's preferred drawings and headline setting, for the React scenes; set for the length of one compile, like `active`. */
+let lookExtras: { variants?: Partial<Record<string, string>>; headline?: { scale?: number; caps?: boolean } } = {};
 let active: Active = NEUTRAL;
 /** A corner radius in this design: the cards' own numbers are for the default soft corners. */
 const R = (radius: number) => Math.round(radius * active.cornerScale);
@@ -367,7 +373,7 @@ const titleEditorial: Kind<'title'> = (s, i) => ({ min: 165, layers: () => {
 const statEditorial: Kind<'stat'> = (s, i) => ({ min: 150, layers: () => [
   ...kicker(i, s.step),
   rect('stat-rule', LEFT, 400, 1, 12, { fill: TONES[s.tone], radius: 6, anims: [grow('width', 170, 4, 24)] }),
-  text('stat-value', s.value, LEFT - 6, 450, { font: '{{fontDisplay}}', weight: 900, size: 420, color: TONES[s.tone], maxWidth: 930, maxLines: 1, minSize: 140, ls: -14, anims: [rise(450, 12, 60, 28)] }),
+  text('stat-value', s.value, LEFT - 6, 450, { font: '{{fontDisplay}}', weight: 900, size: 420, color: TONES[s.tone], maxWidth: 930, maxLines: 1, minSize: 96, ls: -14, anims: [rise(450, 12, 60, 28)] }),
   rect('stat-hair', LEFT, 990, 1, 3, { fill: '{{muted}}', opacity: 0.5, anims: [grow('width', 900, 30, 26)] }),
   text('stat-label', s.label, LEFT, 1040, { size: 70, weight: 800, maxWidth: 900, lh: 1.15, maxLines: 3, anims: [rise(1040, 34, 30, 22)] }),
   ...(s.note ? [text('stat-note', s.note, LEFT, 1330, { size: 40, weight: 500, color: '{{muted}}', maxWidth: 900, lh: 1.25, anims: [fade(58, 14)] })] : []),
@@ -410,7 +416,7 @@ const code: Kind<'code'> = (s, i) => ({ min: 180 + (s.highlight?.length ?? 0) * 
   const x = 60, w = 960, y = 330, bodyH = lines.length * lh + pad * 2, layers: Layer[] = [...kicker(i, s.step),
     rect('code-card', x, y, w, barH + bodyH, { radius: 24, fill: '{{surface}}', stroke: '{{muted}}', strokeWidth: 2, anims: [fade(2, 14)] }),
     rect('code-bar', x, y, w, barH, { radius: 24, fill: '{{bg}}', anims: [fade(4, 12)] }),
-    ...[RED, ORANGE, GREEN].map((color, k) => circle(`code-dot-${k}`, x + 40 + k * 34, y + barH / 2, 18, { fill: color, anims: [fade(6 + k * 2, 8)] })),
+    ...WINDOW_BUTTONS.map((color, k) => circle(`code-dot-${k}`, x + 40 + k * 34, y + barH / 2, 18, { fill: color, anims: [fade(6 + k * 2, 8)] })),
     label('code-file', s.file, x + w / 2, y + barH / 2 - 14, { size: 26, ls: 2, color: '{{muted}}', align: 'center', anims: [fade(8, 10)] }),
     ...(s.language ? [label('code-language', s.language.toUpperCase(), x + w - 36, y + barH / 2 - 11, { size: 20, ls: 3, color: '{{muted}}', align: 'right', anims: [fade(8, 10)] })] : [])];
   const first = at(frames, 0.18), span = Math.max(24, Math.round((frames * 0.62) / Math.max(1, s.highlight.length)));
@@ -511,7 +517,7 @@ const kinds: { [K in ExplainerScene['kind']]: Kind<K> } = { fold, split, route, 
 /* ---- the whole video ---- */
 const theme = {
   bg: ['color', 'page background (a 6-digit hex)'], surface: ['color', 'raised surfaces and cards'], text: ['color', 'main text'], muted: ['color', 'secondary text'],
-  accent: ['color', 'the one signal colour'], accent2: ['color', 'a softer partner for the accent'],
+  accent: ['color', 'the one signal colour'], accent2: ['color', 'a softer partner for the accent'], alert: ['color', 'the warning red, tuned to the look'],
   fontDisplay: ['string', 'headline font'], fontBody: ['string', 'body font'], texture: ['string', 'background texture: none, grid, dots, scanlines or paper'],
   textureColor: ['color', 'texture ink'], textureOpacity: ['number', 'texture strength'], transition: ['string', 'how scenes change: fade, zoom, wipe or push'],
 } as const;
@@ -521,7 +527,7 @@ const theme = {
 export type ExplainerAudio = { src: string; seconds: number; /** When each word is said, in seconds from the start of the recording: captions follow it. */ words?: { text: string; start: number; end: number }[] };
 /** A scene the React build draws itself (see `reactKinds`): its script data, which composition scene it belongs to, and the look it is drawn in. */
 export type ExplainerReactScene = { sceneId: string; index: number; scene: ExplainerScene; frames: number; captions: boolean };
-export type ExplainerReactLook = { palette: Record<string, string | number>; motion: Active['motion']; cornerScale: number; weightCap: number };
+export type ExplainerReactLook = { palette: Record<string, string | number>; motion: Active['motion']; cornerScale: number; weightCap: number; variants?: Partial<Record<string, string>>; headline?: { scale?: number; caps?: boolean } };
 export type ExplainerCompiled = { composition: Record<string, unknown>; notes: string[]; react?: { scenes: ExplainerReactScene[]; look: ExplainerReactLook } };
 /** The scene kinds that have a React drawing (packages/react/src/explainer-view.ts). */
 export const REACT_KINDS = ['fold', 'split', 'route', 'title', 'steps', 'compare', 'stat', 'chart', 'timeline', 'quote', 'flow', 'grid', 'closing', 'freeform', 'phone', 'hex', 'pile', 'media', 'code', 'world'] as const;
@@ -556,13 +562,15 @@ function reactCues(scene: ExplainerScene, frames: number): Layer[] {
  * shorter than its pictures need; `audio[i]` is the recording of scene i's `say`, if there is one.
  */
 export function compileExplainer(input: Explainer, options: CompileOptions = {}): ExplainerCompiled {
-  const spec: Explainer = { ...input, scenes: directScenes(input) };
-  // The look is a whole design; the script's `design` and `colors` change parts of it.
-  const def = spec.look === 'auto' ? autoLook(spec).def : explainerLookDefs[spec.look];
+  // The look is a whole design; the script's `design` and `colors` change parts of it. Its preferred drawings direct the scenes left on auto.
+  const def = input.look === 'auto' ? autoLook(input).def : explainerLookDefs[input.look];
+  const spec: Explainer = { ...input, scenes: directScenes(input, def.design.variants) };
   const chosen = { ...def.design, ...Object.fromEntries(Object.entries(spec.design ?? {}).filter(([, value]) => value !== undefined)) } as typeof def.design;
-  const palette: Record<string, string | number> = { ...def.colors, ...spec.colors, fontDisplay: chosen.fontDisplay, fontBody: chosen.fontBody, texture: chosen.texture, transition: chosen.transition };
+  const colors = { ...def.colors, ...spec.colors };
+  const palette: Record<string, string | number> = { ...colors, alert: alertColour(colors.accent, colors.bg), fontDisplay: chosen.fontDisplay, fontBody: chosen.fontBody, texture: chosen.texture, transition: chosen.transition };
   active = { motion: chosen.motion, cornerScale: explainerCornerScale[chosen.corners], weightCap: explainerWeightValue[chosen.weight], fonts: { '{{fontDisplay}}': chosen.fontDisplay, '{{fontBody}}': chosen.fontBody }, layout: chosen.layout, header: chosen.header, progress: chosen.progress, captions: chosen.captions };
-  try { return compileWith(spec, options, palette); } finally { active = NEUTRAL; }
+  lookExtras = { variants: chosen.variants, headline: chosen.headline };
+  try { return compileWith(spec, options, palette); } finally { active = NEUTRAL; lookExtras = {}; }
 }
 
 /**
@@ -712,5 +720,5 @@ function compileWith(spec: Explainer, options: CompileOptions, palette: Record<s
     texture: { type: '{{texture}}', color: '{{textureColor}}', opacity: '{{textureOpacity}}', scale: 56 }, export: { format: 'mp4', loudness: -14, ...bed },
     ...(spec.sketch ? { sketch: { roughness: 1.3, bowing: 1.2, boil: 6 } } : {}), variables, scenes, overlay: board,
   };
-  return { composition, notes, ...(reactScenes.length ? { react: { scenes: reactScenes, look: { palette, motion: active.motion, cornerScale: active.cornerScale, weightCap: active.weightCap } } } : {}) };
+  return { composition, notes, ...(reactScenes.length ? { react: { scenes: reactScenes, look: { palette, motion: active.motion, cornerScale: active.cornerScale, weightCap: active.weightCap, ...(lookExtras.variants ? { variants: lookExtras.variants } : {}), ...(lookExtras.headline ? { headline: lookExtras.headline } : {}) } } } : {}) };
 }

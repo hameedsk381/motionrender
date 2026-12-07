@@ -75,7 +75,7 @@ describe('blocks and themes', () => {
     const raw = addBlock(emptyComposition('v', 1920, 1080), await readBlock('quote')).composition;
     raw.variables.mine = { type: 'string', default: 'keep' };
     applyTheme(raw, await readTheme('neon'));
-    expect(raw.variables.accent.default).toBe('#ff3cac'); expect(raw.variables.mine.default).toBe('keep');
+    expect(raw.variables.accent.default).toBe('#b7f652');   // the designed neon look expect(raw.variables.mine.default).toBe('keep');
     expect(loadComposition(raw).scenes).toHaveLength(1);
   });
 });

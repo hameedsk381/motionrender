@@ -122,11 +122,11 @@ describe('the header and the look', () => {
     expect(one().overlay[0].content).toBe('EXPLAINED ·');
   });
   it('dresses the board in the chosen look, and lets chosen colours replace any of it', () => {
-    expect(one().variables.bg.default).toBe('#0b1c3f');
+    expect(one().variables.bg.default).toBe('#041638');
     for (const look of explainerLooks) { const c = one({ look }); expect(() => loadComposition(c), look).not.toThrow(); }
-    expect(one({ look: 'paper' }).variables).toMatchObject({ bg: { default: '#f4efe6' }, text: { default: '#1a1a1a' } });
+    expect(one({ look: 'paper' }).variables).toMatchObject({ bg: { default: '#f4f0e6' }, text: { default: '#261d16' } });
     const custom = one({ look: 'forest', colors: { accent: '#112233' } }).variables;
-    expect(custom.accent.default).toBe('#112233'); expect(custom.bg.default).toBe('#0c2a22');
+    expect(custom.accent.default).toBe('#112233'); expect(custom.bg.default).toBe('#032414');
     expect(explainerSchema.safeParse({ topic: 'T', colors: { bg: 'blue' }, scenes: [{ kind: 'closing', title: 'x' }] }).success).toBe(false);
     expect(explainerSchema.safeParse({ topic: 'T', look: 'plum', scenes: [{ kind: 'closing', title: 'x' }] }).success).toBe(false);
   });

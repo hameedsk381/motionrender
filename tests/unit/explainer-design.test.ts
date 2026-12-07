@@ -13,10 +13,10 @@ const luminance = (hex: string) => { const c = [1, 3, 5].map(i => parseInt(hex.s
 const contrast = (a: string, b: string) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05); };
 
 describe('the looks', () => {
-  it('are thirteen, each a different design, and every one builds into a valid video', () => {
-    expect(explainerLooks).toHaveLength(13);
+  it('are fifteen, each a different design, and every one builds into a valid video', () => {
+    expect(explainerLooks).toHaveLength(15);
     const seen = new Set(explainerLooks.map(look => JSON.stringify([explainerLookDefs[look].colors, explainerLookDefs[look].design])));
-    expect(seen.size).toBe(13);
+    expect(seen.size).toBe(15);
     for (const look of explainerLooks) expect(() => loadComposition(make({ look })), look).not.toThrow();
   });
 
@@ -39,11 +39,11 @@ describe('the looks', () => {
     }
   });
 
-  it('keep the default look exactly as it was', () => {
+  it('keep the default look as designed', () => {
     const v = make().variables;
-    expect(v.bg.default).toBe('#0b1c3f');
-    expect([v.fontDisplay.default, v.fontBody.default, v.texture.default, v.transition.default]).toEqual(['Archivo', 'Inter', 'grid', 'fade']);
-    expect(allLayers(make()).find(layer => layer.id === 'stat-value').fontWeight).toBe(900);
+    expect(v.bg.default).toBe('#041638');
+    expect([v.fontDisplay.default, v.fontBody.default, v.texture.default, v.transition.default]).toEqual(['Manrope', 'Inter', 'grid', 'push']);
+    expect(allLayers(make()).find(layer => layer.id === 'stat-value').fontWeight).toBe(800);
   });
 });
 
@@ -65,7 +65,8 @@ describe('a script changing the design', () => {
     expect(Math.max(...weights('candy'))).toBeLessThanOrEqual(explainerFontMaxWeight.Syne!);
     const bebas = allLayers(make({ look: 'newsprint', design: { fontDisplay: 'Bebas Neue' } })).filter(layer => layer.type === 'text' && layer.fontFamily === '{{fontDisplay}}');
     expect(Math.max(...bebas.map(layer => layer.fontWeight as number))).toBe(400);
-    expect(Math.max(...weights('navy'))).toBe(900);
+    expect(Math.max(...weights('navy'))).toBe(800);   // Manrope stops at 800
+    expect(Math.max(...weights('swiss'))).toBe(900);
     expect(Math.max(...allLayers(make({ design: { weight: 'medium' } })).filter(layer => layer.fontFamily === '{{fontDisplay}}').map(layer => layer.fontWeight as number))).toBe(600);
   });
 
@@ -105,7 +106,7 @@ describe('a script changing the design', () => {
 
   it('gives the print-like looks the editorial layout and leaves the others as cards', () => {
     const layouts = Object.fromEntries(explainerLooks.map(look => [look, explainerLookDefs[look].design.layout]));
-    expect(layouts).toMatchObject({ navy: 'card', ink: 'card', newsprint: 'editorial', sage: 'editorial', terminal: 'editorial', slate: 'editorial' });
+    expect(layouts).toMatchObject({ navy: 'card', ocean: 'card', candy: 'card', ink: 'editorial', newsprint: 'editorial', sage: 'editorial', terminal: 'editorial', slate: 'editorial', swiss: 'editorial', sand: 'card' });
     expect(allLayers(make({ look: 'newsprint' })).some(layer => layer.id === 'stat-card')).toBe(false);
     expect(allLayers(make({ look: 'newsprint', design: { layout: 'card' } })).some(layer => layer.id === 'stat-card')).toBe(true);
   });
@@ -115,7 +116,7 @@ describe('choosing a look for a topic', () => {
   it('always gives the same look to the same topic, and spreads topics over every look', () => {
     expect(lookForTopic('  Load Balancers ')).toBe(lookForTopic('load balancers'));
     const used = new Set(Array.from({ length: 300 }, (_, i) => lookForTopic(`topic number ${i}`)));
-    expect(used.size).toBe(13);
+    expect(used.size).toBe(explainerLooks.length);
   });
 
   it('is made from the subject when the model chose no look, and never replaces one it chose', async () => {

@@ -371,6 +371,9 @@ importers:
       '@ove/builder':
         specifier: workspace:*
         version: link:../builder
+      '@ove/schema':
+        specifier: workspace:*
+        version: link:../schema
       '@ove/timeline':
         specifier: workspace:*
         version: link:../timeline

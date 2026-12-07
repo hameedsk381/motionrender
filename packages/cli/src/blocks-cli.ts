@@ -76,7 +76,8 @@ export async function runTheme(argv: string[]): Promise<void> {
   if (!themeId || themeId.startsWith('--')) {
     const themes = await listThemes();
     if (argv.includes('--json')) { console.log(JSON.stringify(themes, null, 2)); return; }
-    for (const theme of themes) console.log(`  ${theme.id.padEnd(10)} ${theme.description}\n  ${''.padEnd(10)} ${['bg', 'surface', 'text', 'muted', 'accent', 'accent2'].map(name => `${name} ${theme.variables[name]}`).join('  ')}`);
+    const width = Math.max(...themes.map(theme => theme.id.length)) + 1;
+    for (const theme of themes) console.log(`  ${theme.id.padEnd(width)} ${theme.description}\n  ${''.padEnd(width)}${['bg', 'surface', 'text', 'muted', 'accent', 'accent2'].map(name => `${name} ${theme.variables[name]}`).join('  ')}`);
     console.log('\nApply one with: ove theme <id> <composition.json>');
     return;
   }

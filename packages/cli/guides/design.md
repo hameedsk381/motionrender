@@ -14,6 +14,8 @@ const p = palette('obsidian-ember');                       // or palette({ brand
 
 Take every colour from `p`: `p.bg`, `p.surface`, `p.surfaceRaised`, `p.border`, `p.text`, `p.textMuted`, `p.accent`, `p.onAccent`, `p.brand`, `p.secondary`, `p.ramps.brand[500]`. No raw hex in a component. Do not default to indigo, purple and pink: that is the look every generated video shares.
 
+A JSON video built from blocks gets the same palettes as themes: `ove theme obsidian-ember composition.json` (or `--theme obsidian-ember` on `ove add`) sets `{{bg}}`, `{{surface}}`, `{{text}}`, `{{muted}}`, `{{accent}}` (the palette's accent) and `{{accent2}}` (its brand colour), and the composition's background. Write `{{accent}}`, never a hex. The review warns about more than three colour families on screen (`palette-hues`) and about two colours that are almost the same (`near-duplicate-colours`): use one of them.
+
 ## The rules a designer would hold you to
 
 1. **One brand, one accent.** Two hues carry the whole video. A third (`p.secondary`) is for data series only. More than three hues in a frame reads as unplanned.

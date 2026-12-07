@@ -134,7 +134,7 @@ The explainer is the quick route: a narrated lesson built from a fixed library o
 
 ```sh
 pnpm mr explainer kinds               # every scene kind, each with a valid example
-pnpm mr explainer looks               # the 13 whole designs: colours, type, motion, texture, corners, weight
+pnpm mr explainer looks               # the 15 whole designs: colours, type, motion, texture, corners, weight
 pnpm mr make explainer.json --no-voice   # validate, build, run the design review, draw one contact sheet of the whole video
 pnpm mr make explainer.json --draft      # a quick half-size MP4 to check the motion
 pnpm mr make explainer.json --final      # the finished, voiced MP4
@@ -307,7 +307,7 @@ The other three are larger and more established: Remotion and HyperFrames have t
 | `mr inspect <composition.json>` | Print duration, scenes, variables and assets |
 | `mr still <composition.json> [--frame n] [--output file.png]` | Render one frame to PNG |
 | `mr make <explainer.json or composition.json> [--draft|--final] [--no-voice] [--no-react]` | The whole loop in one call: validate, build, design review and one contact sheet of the whole video; add `--draft` for a quick half-size MP4 or `--final` for the finished one. The quickest way for a coding agent to make a video (MCP: `motionrender_make_video`) |
-| `mr explainer kinds\|looks\|example\|validate\|compile\|write` | Explainer scripts: list the scene kinds and the 13 looks, print a whole example, check a script, build it to `composition.json`, or have a model write one (`write` needs an AI provider; `--avoid` steers it away from earlier videos) |
+| `mr explainer kinds\|looks\|example\|validate\|compile\|write` | Explainer scripts: list the scene kinds and the 15 looks, print a whole example, check a script, build it to `composition.json`, or have a model write one (`write` needs an AI provider; `--avoid` steers it away from earlier videos) |
 | `mr review <composition.json> [--output review.png] [--target social\|web] [--json]` | Contact sheet and checks for clipping, type size, overlap, readability, contrast, motion, caption pace, and audio. The default `social` target uses phone type sizing and checks feed UI safe zones. Use `--target web` for web type sizing and no feed UI bands. Exits with an error when it finds errors. |
 | `mr render <composition.json> [--output file.mp4] [--loudness -14] [--no-motion-blur] [--format f] [--codec h264\|h265] [--transparent] [--frames a-b] [--crf n | --bitrate 8M] [--scale 0.5] [--concurrency n] [--preset name]` | Render the video. `--crf`/`--bitrate` (and `--audio-bitrate`) set quality (default crf 20 for H.264); `--scale 0.5` makes a quick half-size draft. The format follows the output extension (`.mp4`, `.webm`, `.mov`, `.gif`, or no extension for a folder of PNG frames) unless `--format` says otherwise. `--transparent` keeps the background see-through (webm, mov, png). `--frames 30-89` renders part of it. Frames are drawn on `n` browser pages at once (default: half the CPU cores, at most 4); `--preset` is the x264/x265 speed/size trade-off (default `veryfast`) |
 | `mr render <composition.json> --batch rows.json --output "dir/{{var}}.mp4"` | Render one video per row of variable values |

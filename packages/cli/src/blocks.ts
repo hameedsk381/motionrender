@@ -5,7 +5,7 @@
 import { copyFile, readdir, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { coerceVariable, loadComposition, themeTokenNames, themeTokenType, variablesSchema, type VariableDeclaration } from '@ove/schema';
+import { coerceVariable, explainerFontMaxWeight, explainerLookDefs, explainerLooks, explainerWeightValue, loadComposition, themeTokenNames, themeTokenType, variablesSchema, type VariableDeclaration } from '@ove/schema';
 
 export const blocksDir = fileURLToPath(new URL('../blocks', import.meta.url));
 export const themesDir = fileURLToPath(new URL('../themes', import.meta.url));
@@ -24,7 +24,22 @@ async function listJson<T extends { id: string }>(dir: string, kind: string): Pr
   return items;
 }
 export const listBlocks = (root = blocksDir) => listJson<Block>(root, 'Block');
-export const listThemes = (root = themesDir) => listJson<Theme>(root, 'Theme');
+
+// The designed looks (the explainer's, mr explainer looks) are the themes too, so a JSON video built from blocks and an explainer share one set of
+// designs: each a ground, inks checked for contrast, one colour that shouts and one that supports it, a type pairing, a texture and a way of moving.
+const CORNER_RADIUS = { sharp: 4, soft: 18, round: 30 } as const;
+const titleCase = (id: string) => id.split('-').map(word => word[0]!.toUpperCase() + word.slice(1)).join(' ');
+export function lookThemes(): Theme[] {
+  return explainerLooks.map(id => {
+    const { note, colors: c, design: d } = explainerLookDefs[id];
+    return { id, name: titleCase(id), description: `${note[0]!.toUpperCase()}${note.slice(1)}.`, variables: {
+      bg: c.bg, surface: c.surface, text: c.text, muted: c.muted, accent: c.accent, accent2: c.accent2, radius: CORNER_RADIUS[d.corners], headWeight: Math.min(explainerWeightValue[d.weight], explainerFontMaxWeight[d.fontDisplay] ?? 900),
+      fontDisplay: d.fontDisplay, fontBody: d.fontBody, texture: d.texture, textureColor: c.textureColor, textureOpacity: c.textureOpacity, motion: d.motion === 'drop' ? 'rise' : d.motion,
+      transition: d.transition, layout: d.layout === 'card' ? 'center' : 'editorial', density: 1 } };
+  });
+}
+/** The designed looks, then the hand-made themes in the themes folder that no look has replaced (midnight, signal, espresso). */
+export const listThemes = async (root = themesDir) => { const files = await listJson<Theme>(root, 'Theme'); if (root !== themesDir) return files; const looks = lookThemes(), ids = new Set(looks.map(t => t.id)); return [...files.filter(t => !ids.has(t.id)), ...looks]; };
 
 export async function readBlock(id: string, root = blocksDir): Promise<Block> {
   const found = (await listBlocks(root)).find(block => block.id === id);
@@ -48,6 +63,9 @@ export function applyTheme(raw: any, theme: Theme, only?: readonly string[]): an
     if (only && !only.includes(name)) continue;
     raw.variables[name] = { type: tokenType(name), default: value, description: raw.variables[name]?.description ?? `Theme: ${name}` };
   }
+  // The composition's own background shows wherever no block paints (between scenes, under a transition): it is the theme's ground too,
+  // not the schema's dark default under an ivory theme.
+  if ((!only || only.includes('bg')) && typeof theme.variables.bg === 'string' && /^#[0-9a-f]{6}$/i.test(theme.variables.bg)) raw.background = theme.variables.bg;
   return raw;
 }
 

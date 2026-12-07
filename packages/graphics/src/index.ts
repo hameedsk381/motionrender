@@ -47,7 +47,8 @@ const INTER = '@fontsource-variable/inter', GROTESK = '@fontsource-variable/spac
 const PLAYFAIR = '@fontsource-variable/playfair-display', DMSANS = '@fontsource-variable/dm-sans', MANROPE = '@fontsource-variable/manrope', SYNE = '@fontsource-variable/syne', JETBRAINS = '@fontsource-variable/jetbrains-mono', BEBAS = '@fontsource/bebas-neue', INSTRUMENT = '@fontsource/instrument-serif';
 // What the canvas runtime reports about a frame drawn with payload.report (see createCanvasRuntime).
 export type TextNote = { id: string; kind: 'text'|'captions'|'image'|'finding'; /** Texts in the same block element (a heading with a coloured word, a number and its unit split into two text nodes) share a group: they are one piece of text, not two that overlap. */ group?: string; /** A finding about the picture rather than text (kind finding): its rule. */ code?: string; /** A picture that did not load (kind image; `text` is its src). */ broken?: boolean; x0: number; y0: number; x1: number; y1: number; size: number; baseSize: number; alpha: number; color: string; truncated: boolean; shrunk: boolean; clipped?: boolean; contrast?: number; occluded?: boolean; text: string; words: number };
-export type FrameReport = { texts: TextNote[]; thumb: { width: number; height: number; pixels: number[] } };
+/** thumb.hues: the share of the frame (0–1) drawn in strong colour, in 24 hue bins of 15° from red (0°); grey, near-black and near-white are left out. */
+export type FrameReport = { texts: TextNote[]; thumb: { width: number; height: number; pixels: number[]; hues?: number[] } };
 export type FontSpec = { family: string; src: string; url: string; weight: number | string; style: string; unicodeRange?: string };
 export const builtinFontFaces: BuiltinFontFace[] = [
   { family: 'Inter', file: 'inter-latin-opsz-normal.woff2', weight: '100 900', style: 'normal', unicodeRange: LATIN, pkg: INTER },

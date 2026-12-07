@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { autoLook, contrastRatio, moodOf } from '../../packages/core/src/explainer-auto-look';
 import { compileExplainer } from '../../packages/core/src/explainer';
 import { explainerSchema } from '../../packages/schema/src/explainer';
+import { explainerLookDefs } from '../../packages/schema/src/explainer-looks';
+import { alertColour } from '../../packages/schema/src/palette';
 
-// With look "auto" (the default) the design is made from what the script is about, not taken from one of thirteen fixed boards.
+// With look "auto" (the default) the subject picks the look, and the look is worn whole, as designed.
 const script = (topic: string, text: string, extra: object = {}) => explainerSchema.parse({ topic, scenes: [{ kind: 'title', lines: [text] }, { kind: 'closing', title: text, points: [text] }], ...extra });
 
 describe('auto look', () => {
@@ -30,10 +32,33 @@ describe('auto look', () => {
     }
   });
 
+  it('wears the family look as designed: no turned hues, no re-rolled fonts or frame', () => {
+    for (const topic of ['How a bill becomes law', 'Password hashing', 'Forests and carbon', 'Street food in Hanoi', 'Alpha', 'Bravo']) {
+      const { name, def } = autoLook(script(topic, 'a topic'));
+      const designed = explainerLookDefs[name];
+      expect(def.colors).toEqual(designed.colors);
+      expect({ ...def.design, layout: designed.design.layout }).toEqual(designed.design);
+    }
+  });
+
+  it('holds every designed look to its contrast targets', () => {
+    for (const [name, { colors: c }] of Object.entries(explainerLookDefs)) {
+      expect(contrastRatio(c.text, c.bg), `${name} text`).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(c.text, c.surface), `${name} text on cards`).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(c.muted, c.bg), `${name} muted`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(c.accent, c.bg), `${name} accent`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(c.accent2, c.bg), `${name} second colour`).toBeGreaterThanOrEqual(3);
+      expect(c.bg).not.toMatch(/^#(000000|ffffff)$/i);
+      const alert = alertColour(c.accent, c.bg);
+      expect(contrastRatio(alert, c.bg), `${name} alert`).toBeGreaterThanOrEqual(4.5);
+      if (['ink', 'newsprint', 'swiss', 'candy'].includes(name)) expect(alert, `${name}: a red accent is its own alert`).toBe(c.accent);
+    }
+  });
+
   it('compiles with the made look, and a named look still wins', () => {
     const auto = compileExplainer(script('How a bill becomes law', 'senate vote')).composition as any;
     const fixed = compileExplainer(script('How a bill becomes law', 'senate vote', { look: 'navy' })).composition as any;
     expect(auto.variables.bg.default).not.toBe(fixed.variables.bg.default);
-    expect(fixed.variables.bg.default).toBe('#0b1c3f');
+    expect(fixed.variables.bg.default).toBe('#041638');
   });
 });

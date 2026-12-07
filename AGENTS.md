@@ -172,7 +172,7 @@ For a video that teaches one idea, write the script instead of the layers:
 ```
 `mr explainer kinds`  (or the motionrender_explainer_kinds tool)   what each scene shows, with examples
        ↓
-`mr explainer looks`   pick the look for THIS subject (13 whole designs; do not default to navy)
+`mr explainer looks`   pick the look for THIS subject (15 whole designs; do not default to navy)
        ↓
 Real numbers: `mr facts country India internet_users` (or `wikipedia`, `exchange`), or the motionrender_facts tool
        ↓
