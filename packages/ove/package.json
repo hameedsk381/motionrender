@@ -1,6 +1,6 @@
 {
   "name": "motionrender",
-  "version": "0.12.5",
+  "version": "0.12.6",
   "description": "Frame-deterministic motion graphics video engine: write a video as React (or JSON), check it with an automated design review, and render MP4, WebM, ProRes, GIF or PNG frames from Node or the command line.",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/hameedsk381/motionrender.git" },
@@ -37,6 +37,8 @@
     "dist",
     "starter",
     "starter-react",
+    "starter-reel",
+    "starter-reel-3d",
     "blocks",
     "themes",
     "studio",

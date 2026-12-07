@@ -11,6 +11,8 @@ export type CaptionsProps = {
   /** Colour of the word being said and the ones before it. */ color?: string;
   /** Colour of the word being said (default the same as `color`, bolder). */ highlight?: string;
   /** Font size in pixels (default 54). */ size?: number;
+  /** `plain` (default) colours the word being said; `pop` also makes it jump in: scaled up with a small overshoot, the way short-form videos do. */ variant?: 'plain' | 'pop';
+  /** An outline colour that keeps the words readable over pictures (a stroke and a soft shadow in this colour). */ outline?: string;
   style?: CSSProperties;
 };
 
@@ -28,12 +30,18 @@ export function captionLines(words: CaptionWordTiming[], maxWords = 5): { start:
 }
 
 /** The line being said (or just said, for 0.3 s), each word coloured by whether it is to come, being said or said. Pure in the frame like the rest of the kit. */
-export function Captions({ words, maxWords = 5, upcoming = 'rgba(127,127,127,0.65)', color = '#111111', highlight, size = 54, style }: CaptionsProps): ReactElement | null {
+export function Captions({ words, maxWords = 5, upcoming = 'rgba(127,127,127,0.65)', color = '#111111', highlight, size = 54, variant = 'plain', outline, style }: CaptionsProps): ReactElement | null {
   const frame = useCurrentFrame(), { fps } = useVideoConfig(), t = frame / fps;
   const lines = captionLines(words, maxWords);
   const line = lines.find(l => t >= l.start && t < l.end) ?? [...lines].reverse().find(l => l.end <= t && t - l.end < 0.3);
   if (!line) return null;
   const said = line.words.reduce((at, word, i) => (word.start <= t ? i : at), -1);
-  return h('div', { style: { fontSize: size, fontWeight: 700, lineHeight: 1.25, textAlign: 'center', ...style } },
-    line.words.map((word, i) => h('span', { key: i, style: { color: i < said ? color : i === said ? (highlight ?? color) : upcoming, fontWeight: i === said ? 800 : 700 } }, (i ? ' ' : '') + word.text)));
+  const edge: CSSProperties = outline ? { WebkitTextStroke: `${Math.max(2, Math.round(size / 14))}px ${outline}`, paintOrder: 'stroke fill', textShadow: `0 ${Math.round(size / 14)}px ${Math.round(size / 5)}px ${outline}` } : {};
+  return h('div', { style: { fontSize: size, fontWeight: 700, lineHeight: 1.25, textAlign: 'center', ...edge, ...style } },
+    line.words.map((word, i) => {
+      const active = i === said;
+      // pop: over its first 8 frames the word being said rises to about 1.18 and settles at 1.08, a curve computed from the frame.
+      const progress = Math.min(1, Math.max(0, ((t - word.start) * fps) / 8)), grow = variant === 'pop' && active ? 1 + 0.08 * progress + 0.14 * Math.sin(Math.PI * progress) : 1;
+      return h('span', { key: i, style: { display: variant === 'pop' ? 'inline-block' : 'inline', margin: variant === 'pop' ? '0 0.2em' : undefined, transform: grow !== 1 ? `scale(${grow})` : undefined, color: i < said ? color : active ? (highlight ?? color) : upcoming, fontWeight: active ? 800 : 700 } }, variant === 'pop' ? word.text : (i ? ' ' : '') + word.text);
+    }));
 }

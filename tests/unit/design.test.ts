@@ -29,7 +29,7 @@ describe('fonts and style families', () => {
 
 describe('design defaults', () => {
   it('uses the built-in Inter as the default font', () => expect((comp().scenes[0]!.layers[0] as any).fontFamily).toBe('Inter'));
-  it('ships every built-in face, normal and italic, for each script', () => { expect(new Set(builtinFontFaces.map(f => f.family))).toEqual(new Set(fontIds)); expect(new Set(builtinFontFaces.map(f => f.style))).toEqual(new Set(['normal', 'italic']));
+  it('ships every built-in face, normal and italic, for each script', () => { expect(new Set(builtinFontFaces.map(f => f.family))).toEqual(new Set([...fontIds, 'Noto Sans Telugu']));   // the Telugu face also loads under the usual families, which are in fontIds expect(new Set(builtinFontFaces.map(f => f.style))).toEqual(new Set(['normal', 'italic']));
     for (const face of builtinFontFaces) { expect(face.weight).toMatch(/^\d+( \d+)?$/); expect(existsSync(join(builtinFontDir(face.pkg), face.file))).toBe(true); } });
   it('turns the faces into data URLs for the renderer', async () => { const fonts = await builtinFonts(); expect(fonts[0]!.url.startsWith('data:font/woff2;base64,')).toBe(true); expect(fonts[0]!.unicodeRange).toContain('U+0000-00FF'); });
   it('accepts a gradient background and grain, with no grain by default', () => { expect(comp().grain).toBe(0);

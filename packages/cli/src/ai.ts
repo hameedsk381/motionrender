@@ -36,6 +36,8 @@ const usage = `Usage:
   ove ai edit <clip.mp4> --out reel-dir [--max-silence 0.5] [--keep-fillers] [--width 1080] [--height 1920]
       [--fps 30] [--no-captions] [--language en] [--force]
       transcribe the clip, cut silences and filler words, and write an edited reel project
+      --local-transcription uses cached faster-whisper weights and writes assets/source-transcript.json
+      --transcript words.json [--corrected-text line.txt] reuses existing source timings without a provider
   ove ai shorts <long.mp4> --out dir [--count 3] [--min 15] [--max 60] [--no-cut] [--no-captions]
       [--width 1080] [--height 1920] [--fps 30] [--language en]
       transcribe once, score candidate clips, and write the best ones as vertical reel projects
@@ -360,12 +362,19 @@ async function editCommand(argv: string[]): Promise<number> {
   if (!clip || clip.startsWith('--')) throw new Error('Usage: ove ai edit <clip.mp4> --out reel-dir [--max-silence 0.5] [--keep-fillers] [--no-captions]');
   const out = option(argv, '--out');
   if (!out) throw new Error('ove ai edit needs --out <dir> for the project it writes');
-  const provider = providerFrom(argv);
+  const local = flag(argv, '--local-transcription');
+  const transcriptPath = option(argv, '--transcript');
+  const correctedText = option(argv, '--corrected-text');
+  if (correctedText && !transcriptPath) throw new Error('--corrected-text requires --transcript with source word timings');
+  if (local && transcriptPath) throw new Error('Choose either --local-transcription or --transcript');
+  const transcript = transcriptPath ? await (await import('./edit-transcript')).readEditTranscript(transcriptPath, correctedText) : undefined;
+  const provider = transcript ? undefined : local ? (await import('./local-transcription')).localTranscriptionProvider() : providerFrom(argv);
   const width = numberOption(argv, '--width', 1080), height = numberOption(argv, '--height', 1920);
   const result = await editVideo(provider, {
     clip: resolve(clip), outDir: resolve(out), width, height, fps: numberOption(argv, '--fps', 30),
     maxSilence: numberOption(argv, '--max-silence', 0.5), keepFillers: flag(argv, '--keep-fillers'),
     captions: !flag(argv, '--no-captions'), language: option(argv, '--language'), force: flag(argv, '--force'),
+    transcript, saveTranscript: local || Boolean(transcript),
     onProgress: message => console.log(message),
   });
   const saved = (result.sourceSeconds - result.durationSeconds);

@@ -76,6 +76,24 @@ With Groq and no model chosen, a rate-limited call moves on to the next Groq cha
 
 `OVE_AI_FALLBACK_PROVIDER` (with optional `OVE_AI_FALLBACK_MODEL`) names a second provider that answers a chat request when the first is rate limited, for example when a daily token cap runs out. It is used only when the caller has not brought their own key or gateway.
 
+### Local transcription for talking-head edits
+
+Install uv, then cache the Python runtime, dependencies, and multilingual model before processing a clip.
+
+```sh
+uv run --no-project --python 3.11 --with faster-whisper==1.2.1 python -c "from faster_whisper.utils import download_model; download_model('large-v3-turbo')"
+mr ai edit input.mp4 --out reel-dir --local-transcription --keep-fillers
+```
+
+The edit command runs uv offline and loads cached model files. `--language` can specify the spoken language and `OVE_LOCAL_WHISPER_MODEL` can select another cached model or a local model directory. Review `assets/source-transcript.json` for source timestamps. Correct on-screen words in `assets/edit-captions.json`, whose timestamps already account for the cuts. Those edited timestamps also give you cue points for graphics.
+
+To rebuild from corrections without retranscribing, pass the source-timed JSON to
+`mr ai edit input.mp4 --out corrected-edit --transcript assets/source-transcript.json --keep-fillers`.
+Add `--corrected-text exact-line.txt` for spelling replacements that keep the same word count and order.
+When words need to be added, removed, or retimed, edit the source transcript JSON first. The text option reuses
+the existing word slots. It does not re-align words from the audio. Drive a graphic from the resulting
+`assets/edit-captions.json` with `Math.round(word.start * fps)` on the edited timeline.
+
 Other environment variables: `OVE_AI_PROVIDER`, `OVE_AI_API_KEY`, `OVE_AI_BASE_URL`, `OVE_AI_MODEL`,
 `OVE_AI_TRANSCRIPTION_MODEL`, `OVE_AI_IMAGE_MODEL`, plus the per-vendor keys above and
 `FREELLMAPI_BASE_URL`, `FREELLMAPI_MODEL`, `GROQ_BASE_URL`, `NVIDIA_BASE_URL`, `LITELLM_BASE_URL`, `OPENROUTER_API_KEY`.

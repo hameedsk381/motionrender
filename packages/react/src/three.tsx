@@ -33,3 +33,5 @@ export function ThreeCanvas({ children, style, camera, gl, ...rest }: ThreeCanva
       h(TimeContext.Provider, { value: time }, children),
       h(Stepper, { time, onDrawn: () => continueRender(handle) })));
 }
+
+export * from './lowpoly';

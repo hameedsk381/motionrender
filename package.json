@@ -26,7 +26,8 @@
     "dev:desktop": "pnpm --filter @ove/desktop dev",
     "build:package": "pnpm build:studio && tsx scripts/build-package.mjs",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "eval:ai": "tsx scripts/eval-briefs.ts"
+    "eval:ai": "tsx scripts/eval-briefs.ts",
+    "eval:agent": "node scripts/agent-eval.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",

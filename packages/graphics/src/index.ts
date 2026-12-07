@@ -92,6 +92,10 @@ export const builtinFontFaces: BuiltinFontFace[] = [
   { family: 'Instrument Serif', file: 'instrument-serif-latin-400-italic.woff2', weight: '400', style: 'italic', unicodeRange: LATIN, pkg: INSTRUMENT },
   { family: 'Instrument Serif', file: 'instrument-serif-latin-ext-400-italic.woff2', weight: '400', style: 'italic', unicodeRange: LATIN_EXT, pkg: INSTRUMENT },
 ];
+// Telugu. Noto Sans Telugu under its own name and under the families a video most often sets, so Telugu text in `fontFamily: 'Inter'` or 'Space Grotesk' is drawn with it
+// (the unicode range sends only Telugu letters to this file) instead of whatever the machine happens to have: on Linux or in Docker that was empty boxes.
+const TELUGU = 'U+0951-0952,U+0964-0965,U+0C00-0C7F,U+1CDA,U+1CF2,U+200C-200D,U+25CC', TELUGU_PKG = '@fontsource-variable/noto-sans-telugu', TELUGU_FILE = 'noto-sans-telugu-telugu-wght-normal.woff2';
+for (const family of ['Noto Sans Telugu', 'Inter', 'Space Grotesk', 'Manrope', 'DM Sans', 'Archivo', 'Syne']) builtinFontFaces.push({ family, file: TELUGU_FILE, weight: '100 900', style: 'normal', unicodeRange: TELUGU, pkg: TELUGU_PKG });
 export const fontStack = (family: string) => family.split(',').map(f => f.trim()).filter(Boolean).map(f => /^["']/.test(f) || genericFamilies.has(f.toLowerCase()) ? f : `"${f.replace(/"/g, '')}"`).join(', ');
 export const cssFont = (layer: { fontStyle?: string; fontWeight?: number | string; fontFamily: string }, fontSize: number) => `${layer.fontStyle ?? 'normal'} ${layer.fontWeight ?? 400} ${fontSize}px ${fontStack(layer.fontFamily)}`;
 

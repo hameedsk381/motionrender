@@ -1,0 +1,15 @@
+{
+  "title": "పానీ పూరీ లాభం",
+  "format": "vertical",
+  "voice": "te-IN-ShrutiNeural",
+  "rate": 8,
+  "palette": "obsidian-ember",
+  "font": "Space Grotesk",
+  "cutSound": true,
+  "lines": [
+    { "say": "పానీ పూరీ బండి నడిపితే ఎంత లాభం వస్తుంది?", "illustration": "truck", "kicker": "స్ట్రీట్ ఫుడ్ లెక్కలు", "title": "పానీ పూరీ" },
+    { "say": "ఒక్క ప్లేట్ ఇరవై రూపాయలు.", "illustration": "coin", "title": "₹20 ప్లేట్" },
+    { "say": "పిండి, నీళ్లు, మసాలా అన్నీ కలిపి ఖర్చు కేవలం ఎనిమిది రూపాయలు.", "illustration": "bars", "title": "ఖర్చు ₹8" },
+    { "say": "అంటే ప్రతి ప్లేట్‌కి పన్నెండు రూపాయల లాభం.", "illustration": "bolt", "title": "లాభం ₹12" }
+  ]
+}

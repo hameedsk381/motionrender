@@ -1,0 +1,23 @@
+{
+  "title": "How a lift stays up",
+  "format": "vertical",
+  "voice": "en-US-AriaNeural",
+  "rate": 0,
+  "palette": "alabaster-ink",
+  "font": "Space Grotesk",
+  "cutSound": false,
+  "music": "sfx:bed-calm",
+  "musicVolume": 0.14,
+  "lines": [
+    { "say": "If you hang a bucket on a rope over a beam, and pull, you've lifted something.",
+      "camera": { "from": { "pos": [-31, 6, 25], "look": [-24, 4.5, 6], "fov": 52 }, "to": { "pos": [-20, 5, 19], "look": [-24, 5, 6], "fov": 48 } } },
+    { "say": "But a rope that carries people every day must never snap.",
+      "camera": { "from": { "pos": [16, 12, 36], "look": [0, 14, 0], "fov": 50 }, "to": { "pos": [-1, 26, 17], "look": [-1, 27, 0], "fov": 44 } } },
+    { "say": "So the car hangs against a counterweight, and the motor only moves the difference.", "tag": "counterweight",
+      "camera": { "from": { "pos": [8, 16, 26], "look": [0, 15, 0], "fov": 50 }, "to": { "pos": [-3, 21, 23], "look": [0, 17, 0], "fov": 46 } } },
+    { "say": "And if every cable still failed, a safety brake grips the guide rails.", "tag": "safety brake",
+      "camera": { "from": { "pos": [8, 14, 22], "look": [-1.6, 12, 0], "fov": 46 }, "to": { "pos": [2, 10, 16], "look": [-1.6, 9.5, 0], "fov": 44 } } },
+    { "say": "So the safest part of your day is the ride up.",
+      "camera": { "from": { "pos": [22, 15, 40], "look": [0, 14, 0], "fov": 50 }, "to": { "pos": [36, 28, 56], "look": [0, 16, 0], "fov": 50 } } }
+  ]
+}

@@ -30,7 +30,7 @@ export type ImageOptions = { size?: string; signal?: AbortSignal };
 export type ImageResult = { data: Uint8Array; extension: string };
 export type SpeakOptions = { voice?: string; language?: string; /** Speed as a percentage change: -30 slower, +25 faster. */ rate?: number; signal?: AbortSignal };
 export type AudioResult = { data: Uint8Array; extension: string };
-export type TranscriptWord = { text: string; start: number; end: number };
+export type TranscriptWord = { text: string; start: number; end: number; confidence?: number };
 export type TranscriptCue = { text: string; start: number; end: number };
 export type Transcript = { text: string; words: TranscriptWord[]; cues: TranscriptCue[] };
 

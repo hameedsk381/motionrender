@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 try { process.loadEnvFile?.(); } catch { /* .env is optional */ }
-import { explainerJsonSchema } from '@ove/schema'; import { readFile, writeFile } from 'node:fs/promises'; import { existsSync } from 'node:fs'; import { resolve, dirname, join } from 'node:path'; import { prepareComposition, reviewComposition, measureMedia, captionTrack, formatCaptions, compositionJsonSchema, variablesSchema, resolveVariables, interpolate, describeError, outputFormats, renderMedia, renderStill, defaultConcurrency, x264Presets, defaultPreset, checkFfmpeg, describeBrowser, ffprobePath, renderDistributed, httpWorker, cacheUsage, cleanCache, ensureChromium, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, type Composition, type OutputFormat, type X264Preset } from '@ove/core'; import { initProject } from './init'; import { checkArgs, commandHelp, wantsHelp, wantsVersion } from './args'; import { startDevServer } from './dev'; import { startWorker } from './worker'; import { spawnSync } from 'node:child_process';
+import { explainerJsonSchema } from '@ove/schema'; import { readFile, writeFile } from 'node:fs/promises'; import { existsSync, appendFileSync } from 'node:fs'; import { resolve, dirname, join } from 'node:path'; import { prepareComposition, reviewComposition, measureMedia, captionTrack, formatCaptions, compositionJsonSchema, variablesSchema, resolveVariables, interpolate, describeError, outputFormats, renderMedia, renderStill, defaultConcurrency, x264Presets, defaultPreset, checkFfmpeg, describeBrowser, ffprobePath, renderDistributed, httpWorker, cacheUsage, cleanCache, ensureChromium, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, type Composition, type OutputFormat, type X264Preset } from '@ove/core'; import { initProject } from './init'; import { checkArgs, commandHelp, wantsHelp, wantsVersion } from './args'; import { startDevServer } from './dev'; import { startWorker } from './worker'; import { spawnSync } from 'node:child_process';
 const launchReelUsage = `mr launch-reel <url|image.png> [--name "Name"] [--brand "#38bdf8"]
     [--style keynote|terminal|editorial|blueprint|neon|bento] [--engine react|json] [--aspect 9:16|16:9|1:1]
     [--tagline "Verified description"] [--cta "Your call to action"] [--shot screenshot.png] [--output-dir project]
@@ -13,8 +13,9 @@ Usage:
 
 Commands:
   mr voice "<what is said>" [--voice en-US-AriaNeural] [--rate 0] [--dir .]   a spoken line for a code-first video: audio plus word timings in assets/ (free, needs internet)
+  mr reel init <dir> [--voice te-IN-ShrutiNeural] | voice <dir> | build <dir> [--draft|--final]   a faceless short: reel.json is the script, a picture or clip per spoken line, word-timed pop captions
   mr palette [name | --brand "#hex" --accent "#hex" --mode dark|light]   designed colour: presets, or a full palette (ground, surfaces, text, accent, ramps) from your colours
-  mr guide [floor|layout|pictures|narration|motion|libraries|design]   the craft guides: what every video is held to, and how to lay one out, picture it, narrate it, move it, and use npm libraries in it
+  mr guide [floor|layout|pictures|narration|motion|libraries|design|reel]   the craft guides: what every video is held to, and how to lay one out, picture it, narrate it, move it, and use npm libraries in it
   mr stock "<what you want>" [--kind photo|video] [--aspect 9:16] [--dir .]   a real photo or clip saved to assets/ with its credit (needs PIXABAY_API_KEY)
   mr init <dir> [--force] [--no-skill] [--composition]   a code-first video.tsx project (--composition: a composition.json one)
   mr schema [--explainer] [--output composition.schema.json]   the JSON Schema of a composition, or of an explainer script
@@ -93,6 +94,9 @@ if (wantsVersion(process.argv.slice(2))) {
   process.exit(0);
 }
 let argv: string[]; try { argv=checkArgs(process.argv.slice(2)); } catch (error) { console.error(`${(error as Error).message}\nRun "mr --help" for options.`); process.exit(1); }
+// An opt-in trace for agent evaluations (scripts/agent-eval.mjs): with MR_TRACE_FILE set, every command appends one JSON line (what was run, how long it took, how it ended),
+// so a run can be read afterwards as attempts and failures instead of guessed at. Nothing is written without the variable.
+if (process.env.MR_TRACE_FILE) { const started = Date.now(); process.on('exit', code => { try { appendFileSync(process.env.MR_TRACE_FILE!, JSON.stringify({ at: new Date(started).toISOString(), argv, ms: Date.now() - started, exit: code }) + '\n'); } catch { /* a trace must never break a command */ } }); }
 const [command,file]=argv; const option=(name:string)=>{ const index=argv.indexOf(name); return index < 0 ? undefined : argv[index+1]; }; const flag=(name:string)=>argv.includes(name);
 const readJson=async (path:string) => JSON.parse(await readFile(resolve(path),'utf8'));
 async function suppliedValues(): Promise<Record<string, unknown>> { const fromFile=option('--vars') ? await readJson(option('--vars')!) : {}; if (typeof fromFile !== 'object' || fromFile === null || Array.isArray(fromFile)) throw new Error('--vars must be a JSON object of name: value'); const fromFlags=Object.fromEntries(argv.flatMap((arg, i) => { if (arg !== '--var') return []; const pair=argv[i+1] ?? '', at=pair.indexOf('='); if (at < 1) throw new Error(`--var expects name=value, got "${pair}"`); return [[pair.slice(0, at), pair.slice(at+1).replace(/\\n/g, '\n')]]; })); return { ...fromFile, ...fromFlags }; } // a typed \n in --var is a line break
@@ -240,6 +244,7 @@ Press Ctrl+C to stop.`);
   else if (command === 'stock') await (await import('./stock-command')).runStock(argv);
   else if (command === 'guide') await (await import('./guide-command')).runGuide(argv);
   else if (command === 'palette') await (await import('./palette-command')).runPalette(argv);
+  else if (command === 'reel') await (await import('./reel-command')).runReel(argv);
   else if (command === 'voice') await (await import('./voice-command')).runVoice(argv);
   else if (command === 'make') await (await import('./make-command')).runMake(argv);
   else { if (!command || !file) throw new Error(usage);

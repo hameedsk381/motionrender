@@ -209,13 +209,15 @@ const reactEntries=new Map(),liveHosts=new Map();let liveBaseline;
 function reviewRgb(value){const match=/^rgba?\(([^)]+)\)$/.exec(value);if(!match)return;const parts=match[1].split(/[\s,/]+/).filter(Boolean).map(Number);return parts.length>=3?parts:undefined}
 function liveContrast(el,box,colour){const foreground=reviewRgb(colour);if(!foreground||foreground[3]!==undefined&&foreground[3]<.99)return;
   const luminance=rgb=>rgb.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0),ratio=background=>{const a=luminance(foreground),b=luminance(background);return(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+  // Outlined text (a stroke of 2 px or more, as bold captions over a picture have) is read against its outline as well: the better of the two counts.
+  const own=getComputedStyle(el),strokeWidth=parseFloat(own.webkitTextStrokeWidth)||0,stroke=strokeWidth>=2?reviewRgb(own.webkitTextStrokeColor):undefined,finish=r=>stroke&&(stroke[3]===undefined||stroke[3]>=.99)?Math.max(r,ratio(stroke)):r;
   // The nearest solid background colour behind the text. A gradient or a soft glow over it does not stop the search: the colour under the glow is the ground
   // the text mostly sits on (text over glows was otherwise never checked). A filter or a blend mode makes the colour unknowable, so nothing is reported.
-  for(let p=el;p;p=p.parentElement){const css=getComputedStyle(p);if(css.filter!=='none'||css.mixBlendMode!=='normal')return;const background=reviewRgb(css.backgroundColor);if(background&&(background[3]===undefined||background[3]>=.99))return ratio(background);if(p===box)break}
+  for(let p=el;p;p=p.parentElement){const css=getComputedStyle(p);if(css.filter!=='none'||css.mixBlendMode!=='normal')return;const background=reviewRgb(css.backgroundColor);if(background&&(background[3]===undefined||background[3]>=.99))return finish(ratio(background));if(p===box)break}
   // No solid colour inside the component: the video's own ground (config.background), when it is one colour.
   const ground=globalThis.__oveGround;if(typeof ground!=='string')return;let rgb=reviewRgb(ground);
   if(!rgb){const hex=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(ground.trim());if(!hex)return;const h=hex[1].length===3?hex[1].split('').map(x=>x+x).join(''):hex[1];rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))}
-  return ratio(rgb)}
+  return finish(ratio(rgb))}
 // Only mark fully covering opaque positioned siblings with an explicit higher z-index.
 // Complex stacking contexts and partial occlusion remain unknown rather than guessed.
 function liveOccluded(el,box,rect){for(let branch=el;branch&&branch!==box;branch=branch.parentElement){const parent=branch.parentElement;if(!parent)break;const z=Number.parseInt(getComputedStyle(branch).zIndex)||0;for(const sibling of parent.children){if(sibling===branch)continue;const s=getComputedStyle(sibling),colour=reviewRgb(s.backgroundColor);if(s.display==='none'||s.visibility==='hidden'||s.position==='static'||Number(s.opacity)<.99||!(Number.parseInt(s.zIndex)>z)||!colour||(colour[3]!==undefined&&colour[3]<.99))continue;const r=sibling.getBoundingClientRect();if(r.left<=rect.left&&r.top<=rect.top&&r.right>=rect.right&&r.bottom>=rect.bottom)return true}}return false}

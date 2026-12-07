@@ -34,6 +34,8 @@ export type PlanCutsOptions = {
   keepFillers?: boolean;
   /** Breathing room kept before the first and after the last word, in seconds (default 0.3). */
   padding?: number;
+  /** Bound the final padded segment to the source duration when known. */
+  sourceSeconds?: number;
 };
 
 const normalize = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, '');
@@ -41,7 +43,11 @@ const normalize = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}']+/
 /** Turns word timings into a cut list: speech runs join across pauses up to maxSilence, longer pauses become cuts. */
 export function planCuts(transcript: Transcript, options: PlanCutsOptions = {}): CutPlan {
   const maxSilence = options.maxSilence ?? 0.5, padding = options.padding ?? 0.3;
-  const words = transcript.words.filter(w => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end >= w.start).sort((a, b) => a.start - b.start);
+  const sourceEnd = options.sourceSeconds ?? Infinity;
+  const words = transcript.words
+    .filter(w => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end >= w.start && w.start < sourceEnd)
+    .map(w => ({ ...w, end: Math.min(w.end, sourceEnd) }))
+    .sort((a, b) => a.start - b.start);
   if (!words.length) throw new Error('No word timings to cut with; the transcription produced no words');
   const kept: TranscriptWord[] = [];
   let fillersCut = 0;
@@ -60,14 +66,15 @@ export function planCuts(transcript: Transcript, options: PlanCutsOptions = {}):
     else segments.push({ from: word.start, to: word.end });
   }
   segments[0]!.from = Math.max(0, segments[0]!.from - padding);
-  segments[segments.length - 1]!.to += padding;
+  const last = segments[segments.length - 1]!;
+  last.to = Math.min(last.to + padding, sourceEnd);
   // Remap the kept words onto the edited timeline: everything before their segment was cut.
-  let offset = 0; const remapped: TranscriptWord[] = [];
+  let offset = segments[0]!.from; const remapped: TranscriptWord[] = [];
   for (const [i, segment] of segments.entries()) {
     if (i > 0) offset += segment.from - segments[i - 1]!.to;
     for (const word of kept) if (word.start >= segment.from && word.start <= segment.to) remapped.push({ text: word.text, start: word.start - offset, end: word.end - offset });
   }
-  return { segments, words: remapped, cut: offset, fillers: fillersCut };
+  return { segments, words: remapped, cut: offset - segments[0]!.from, fillers: fillersCut };
 }
 
 export type EditCompositionOptions = {
@@ -109,6 +116,10 @@ export function editComposition(options: EditCompositionOptions): Composition {
 export type EditOptions = {
   /** Path to the raw clip (any file FFmpeg reads). */
   clip: string;
+  /** Save the original, source-timed transcript for inspection and correction. */
+  saveTranscript?: boolean;
+  /** Previously reviewed source-timed words, reused without calling a transcription provider. */
+  transcript?: Transcript;
   /** Project directory to write: composition.json, composition.schema.json, assets/. */
   outDir: string;
   width?: number;
@@ -138,8 +149,7 @@ export type EditResult = {
 };
 
 /** Transcribes a raw clip, cuts its fillers and silences, and writes the edited reel as a project. */
-export async function editVideo(provider: AiProvider, options: EditOptions): Promise<EditResult> {
-  if (!provider.transcribe) throw new Error(`The ${provider.id} provider cannot transcribe (or add a transcribe() adapter)`);
+export async function editVideo(provider: AiProvider | undefined, options: EditOptions): Promise<EditResult> {
   const clip = resolve(options.clip);
   const outDir = resolve(options.outDir);
   const width = options.width ?? 1080, height = options.height ?? 1920, fps = options.fps ?? 30;
@@ -147,14 +157,19 @@ export async function editVideo(provider: AiProvider, options: EditOptions): Pro
   if (await hasAudioStream(clip) === false) throw new Error(`${basename(clip)} has no audio track; there is nothing to transcribe`);
   const sourceSeconds = Number(await probe(clip)) || 0;
   await mkdir(join(outDir, 'assets'), { recursive: true });
-  const audioFile = join(outDir, 'assets', 'source-audio.m4a');
-  options.onProgress?.('Extracting the audio…');
-  await extractAudio(clip, audioFile);
-  options.onProgress?.('Transcribing…');
-  const transcript = await provider.transcribe(new Uint8Array(await readFile(audioFile)), basename(audioFile), { language: options.language, signal: options.signal });
+  let transcript = options.transcript;
+  if (!transcript) {
+    if (!provider?.transcribe) throw new Error('This edit requires a transcription provider or reviewed word timings');
+    const audioFile = join(outDir, 'assets', 'source-audio.m4a');
+    options.onProgress?.('Extracting the audio…');
+    await extractAudio(clip, audioFile);
+    options.onProgress?.('Transcribing…');
+    transcript = await provider.transcribe(new Uint8Array(await readFile(audioFile)), basename(audioFile), { language: options.language, signal: options.signal });
+  }
   if (!transcript.words.length) throw new Error('No speech was recognised in that clip');
+  if (options.saveTranscript) await writeFile(join(outDir, 'assets', 'source-transcript.json'), JSON.stringify(transcript, null, 2) + '\n');
   options.onProgress?.('Cutting silences and fillers…');
-  const plan = planCuts(transcript, { maxSilence: options.maxSilence, keepFillers: options.keepFillers, padding: options.padding });
+  const plan = planCuts(transcript, { maxSilence: options.maxSilence, keepFillers: options.keepFillers, padding: options.padding, sourceSeconds: sourceSeconds || undefined });
   let captionsFile: string | undefined;
   if (options.captions !== false) {
     captionsFile = join(outDir, 'assets', 'edit-captions.json');

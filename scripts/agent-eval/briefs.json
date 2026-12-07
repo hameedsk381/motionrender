@@ -1,0 +1,56 @@
+{
+  "briefs": [
+    {
+      "id": "launch-15s",
+      "title": "Product launch, 15 s landscape",
+      "network": false,
+      "prompt": "Make a 15-second landscape (1920x1080) product launch video for \"Relay\", a tool that turns support tickets into shipped fixes. Open with the problem (support tickets pile up, 1,284 open), then show three connected steps (Capture, Triage, Resolve), then a call to action \"Start free at relay.dev\". Use sound effects but no stock media. It must look designed, not generic.",
+      "must": { "width": 1920, "height": 1080, "seconds": 15, "tolerance": 1.5, "audio": true, "loudness": -14, "copy": ["Relay", "Capture", "Triage", "Resolve", "relay.dev"] }
+    },
+    {
+      "id": "data-story",
+      "title": "Data story, 10 s landscape",
+      "network": false,
+      "prompt": "Make a 10-second landscape (1920x1080) data story: life expectancy at birth in 2024 (World Bank): Japan 84.0, United States 78.9, Brazil 76.0, India 72.2, Nigeria 54.6 years. Headline \"A 29-year gap\", ranked bars that grow in, the gap between the longest and the shortest bar marked, and the source named on screen. Silent is fine, but it must keep moving.",
+      "must": { "width": 1920, "height": 1080, "seconds": 10, "tolerance": 1.5, "copy": ["A 29-year gap", "Japan", "Nigeria", "World Bank"] }
+    },
+    {
+      "id": "explainer-narrated",
+      "title": "Narrated vertical explainer",
+      "network": true,
+      "prompt": "Make a vertical (1080x1920) explainer under 25 seconds with a spoken voiceover and word-timed captions: what happens when you pay with UPI. Steps: your app asks NPCI, NPCI asks your bank to debit you and the shop's bank to credit them, it settles in seconds. End on one statistic with its source: \"over 250 billion annual transactions\" (Wikipedia, Unified Payments Interface, 2025).",
+      "must": { "width": 1080, "height": 1920, "seconds": 20, "tolerance": 5, "audio": true, "loudness": -14, "copy": ["NPCI", "250 billion", "Wikipedia"] }
+    },
+    {
+      "id": "reel-telugu",
+      "title": "Telugu faceless reel",
+      "network": true,
+      "prompt": "Make a faceless vertical (1080x1920) short in Telugu about how much a pani puri cart earns: one plate sells for 20 rupees, costs 8 to make, so 12 rupees profit per plate. Telugu voiceover with bold word-timed captions, a new visual for every line, no one on camera. Write the narration in Telugu script.",
+      "must": { "width": 1080, "height": 1920, "seconds": 14, "tolerance": 6, "audio": true, "loudness": -14, "copy": ["₹20", "₹8", "₹12"] }
+    },
+    {
+      "id": "explainer-3d",
+      "title": "3D low-poly explainer",
+      "network": true,
+      "prompt": "Make a vertical (1080x1920) 3D explainer, 20 to 30 seconds, in a bright low-poly world with a camera that keeps moving and bold captions in the upper third: how a lift (elevator) is held up. Start with the simplest version (a bucket on a rope over a beam), say why a rope alone is not enough, then the counterweight, then the safety brake.",
+      "must": { "width": 1080, "height": 1920, "seconds": 24, "tolerance": 8, "audio": true, "loudness": -14, "copy": [] },
+      "extraPackages": ["@react-three/fiber", "three"]
+    }
+  ],
+  "selftest": [
+    {
+      "id": "selftest-starter",
+      "title": "Self-test: the starter video renders and is judged",
+      "network": false,
+      "prompt": "Self-test: render the starter video as out.mp4.",
+      "must": { "width": 1920, "height": 1080, "seconds": 10, "tolerance": 1.5 }
+    },
+    {
+      "id": "selftest-nothing",
+      "title": "Self-test: an agent that delivers nothing fails",
+      "network": false,
+      "prompt": "Self-test: deliver nothing.",
+      "must": { "width": 1920, "height": 1080, "seconds": 10 }
+    }
+  ]
+}

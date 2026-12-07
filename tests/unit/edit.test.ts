@@ -35,6 +35,16 @@ describe('planCuts', () => {
   it('rejects a transcript without word timings', () => {
     expect(() => planCuts({ text: '', cues: [], words: [] })).toThrow(/No word timings/);
   });
+
+  it('keeps word timings and padding inside the source clip', () => {
+    const result = planCuts({
+      text: '', cues: [], words: words([['last', 4.8, 5.2], ['outside', 5.3, 5.5]]),
+    }, { sourceSeconds: 5 });
+    expect(result.segments).toEqual([{ from: 4.5, to: 5 }]);
+    expect(result.words[0]?.text).toBe('last');
+    expect(result.words[0]?.start).toBeCloseTo(0.3);
+    expect(result.words[0]?.end).toBeCloseTo(0.5);
+  });
 });
 
 describe('editComposition', () => {

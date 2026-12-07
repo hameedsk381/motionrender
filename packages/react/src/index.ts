@@ -42,6 +42,7 @@ export * from './illustrations';
 export * from './captions';
 export * from './palette';
 export * from './backdrop';
+export * from './kenburns';
 export type VideoConfig = { id?: string; width: number; height: number; fps: number; durationInFrames: number };
 
 // The contexts live on globalThis so the bundle's render function and your components share them whichever copy of this file each imported.

@@ -29,6 +29,13 @@ Cut only for pace, clarity, errors, or a stated duration. Use B-roll, punch-ins,
 
 When visual polish needs a richer layout, add a React scene or composition layer after the base edit. Keep original footage, transcript, and edit decisions together so another editor can audit them.
 
+## Finish a talking-head edit
+
+1. Save the rough cut as the baseline. For local transcription, use `--local-transcription` after caching the model (see `docs/ai.md`). Read the transcript against the audio before styling captions. To reuse corrected source timings, pass `--transcript words.json`; add `--corrected-text exact-line.txt` only for corrections that preserve word count and order.
+2. Keep one continuous dialogue track across visual switches. Choose full camera for the speaker, split layout when a graphic clarifies the point, and a cutaway when the visual gives the viewer something new to see. Position a switch at the relevant word in the **edited** captions timeline so it stays in sync after cuts.
+3. In a MotionRender source checkout, `scripts/reframe-phone.py` can produce an editable crop for short upright one-speaker footage. `scripts/talking-head-layouts.mjs` can build the three layouts from a cue config, reviewed captions, and the crop project. Use `examples/phone-mic-edit/layouts/README.md` for the config and commands.
+4. Render the baseline and the finished edit with the same canvas and dialogue level. Watch both at normal speed. Check whether each graphic clarifies the spoken point, whether the crop stays steady through camera movement, and whether the caption highlight and visual cue land on the intended word.
+
 ## Verify
 
 Read the rendered transcript once, then run `mr review` and inspect the contact sheet. Render a draft and watch it at normal speed for caption timing, jump-cut rhythm, subject framing, and audio continuity before final output.
