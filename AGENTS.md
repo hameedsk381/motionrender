@@ -97,6 +97,11 @@ Add to `.cursor/mcp.json`:
 | `motionrender_environment` | *(none)* | Checks Node, FFmpeg and the browser, and says what is missing. Run it first if a render fails. |
 | `motionrender_init` | `dir`, `force?` | Starts a project folder with a starter composition and the agent instructions and skills. |
 | `motionrender_import_figma` | `input`, `token?`, `outputTheme?`, `outputComp?` | Imports design tokens (colours, type, radii) and scene layers from a Figma file or exported tokens JSON. |
+| `motionrender_guide` | `name?` | Reads a house guide (`floor`, `design`, `layout`, `motion`, `narration`, `pictures`, `reel`, `libraries`), or lists them. Same as `mr guide`. |
+| `motionrender_palette` | `name?`, `brand?`, `accent?`, `mode?`, `harmony?` | Every colour token of a named palette, or one derived from brand colours; lists the palettes without arguments. Same as `mr palette`. |
+| `motionrender_reel` | `action` (`init`/`voice`/`build`), `dir`, `voice?`, `format?`, `template?`, `render?` | The faceless voiced short route (any language, pictures or `3d`). Same as `mr reel`. |
+| `motionrender_voice` | `text`, `voice?`, `rate?`, `output?`, `dir?`, `fps?` | Speaks one line with a free Edge voice into a WAV with word timings (needs internet, no key). Same as `mr voice`. |
+| `motionrender_stock` | `query`, `kind?`, `aspect?`, `dir?` | Saves a free Pixabay photo or clip under `assets/` (needs `PIXABAY_API_KEY`). Same as `mr stock`. |
 
 ---
 

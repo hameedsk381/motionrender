@@ -43,6 +43,11 @@ describe('rendering', () => {
       for (const [got, want] of [[r, 0xe0], [g, 0x40], [b, 0x2a]] as const) expect(Math.abs(got! - want), `${file}: ${[r, g, b].map(v => v!.toString(16)).join('')}`).toBeLessThanOrEqual(5);
     }
   });
+  it('draws supersampled frames larger and writes the video at its own size', async () => {
+    const output = join(dir, 'super.mp4'); await renderMedia(composition, { baseDir: dir, output, frameRange: [0, 4], supersample: 2 });
+    expect(run(ffprobePath(), ['-v','error','-select_streams','v','-show_entries','stream=width,height,color_space','-of','csv=p=0',output]).toString().trim()).toBe('160,90,bt709');
+    await expect(renderMedia(composition, { baseDir: dir, output: join(dir, 'super-frames'), frameRange: [0, 1], supersample: 2 })).rejects.toThrow(/supersample/);
+  });
   it('writes H.265 when asked', async () => { const output=join(dir, 'h265.mp4'); await renderMedia(composition, { baseDir: dir, output, codec: 'h265' }); expect(streams(output)[0]).toBe('hevc'); });
   it('writes numbered PNG frames for a folder output', async () => { const output=join(dir, 'frames'); await renderMedia(composition, { baseDir: dir, output, frameRange: [10, 14] }); expect((await readdir(output)).sort()).toEqual(['frame-000010.png','frame-000011.png','frame-000012.png','frame-000013.png','frame-000014.png']); });
   it('keeps transparency in webm, mov and png', async () => { const clear={ ...composition, export: { ...composition.export, transparent: true } };

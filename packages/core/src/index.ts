@@ -1,6 +1,6 @@
 // The public Node API: load a composition, render it to any output format or render single frames. The CLI is built on these.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'; import { dirname, extname, join, resolve } from 'node:path';
-import { exportSchema, outputFormats, type Composition } from '@ove/schema'; import { prepareComposition } from './media'; import { createRenderer, renderFrames, defaultConcurrency } from '@ove/renderer'; import { createEncoder, probe, defaultPreset, ensureFfmpeg, type X264Preset } from '@ove/ffmpeg'; import { masterAudio } from './audio'; import { adaptCompositionAspect } from './aspect';
+import { exportSchema, outputFormats, type Composition } from '@ove/schema'; import { prepareComposition } from './media'; import { createRenderer, renderFrames, defaultConcurrency, scaledSize } from '@ove/renderer'; import { createEncoder, probe, defaultPreset, ensureFfmpeg, type X264Preset } from '@ove/ffmpeg'; import { masterAudio } from './audio'; import { adaptCompositionAspect } from './aspect';
 import { cachedSceneFrames } from './frame-cache';
 import { checkRenderDiskSpace } from './disk-space';
 export { reviewRenderedVideo } from './rendered-review';
@@ -30,6 +30,8 @@ export type RenderMediaOptions = {
   format?: OutputFormat; codec?: 'h264' | 'h265'; transparent?: boolean;
   /** Overrides export.crf / bitrate / audioBitrate / scale / loudness. */ crf?: number; bitrate?: string; audioBitrate?: string; scale?: number; loudness?: number;
   /** false renders without the composition's motion blur, for quick drafts. */ motionBlur?: boolean;
+  /** Draw every frame this many times larger (2 or 3) and scale it down when encoding: smoother thin strokes and small type, for a final render; drawing
+   *  takes roughly the square of it longer. Video and GIF output only. */ supersample?: number;
   /** First and last frame to render, inclusive. Defaults to the whole composition. */
   frameRange?: [number, number];
   concurrency?: number; preset?: X264Preset; onProgress?: (progress: RenderProgress) => void; signal?: AbortSignal;
@@ -51,8 +53,11 @@ export async function renderMedia(composition: Composition, options: RenderMedia
   await checkRenderDiskSpace(format === 'png' ? output : dirname(output));   // a nearly full drive fails minutes in with a bare ENOSPC: say so first
   // The sound is planned before the browser starts: a missing sound file then fails at once, instead of leaving a launched browser open behind the error (the process never exited).
   const audio=format === 'png' || format === 'gif' || options.audio === false ? undefined : await masterAudio(target, baseDir).then(mix => mix && { ...mix, durationSeconds: total/fps, offsetSeconds: first/fps });
-  const renderer=await createRenderer(target, { baseDir, concurrency: options.concurrency ?? defaultConcurrency(), scale: settings.scale, motionBlur: options.motionBlur, allowCode: options.allowCode });
-  const encoder=format === 'png' ? undefined : createEncoder(fps, output, audio, { format, codec: settings.codec, preset: options.preset ?? defaultPreset, transparent: settings.transparent, crf: settings.crf, bitrate: settings.bitrate, audioBitrate: settings.audioBitrate });
+  const supersample=options.supersample ?? 1;
+  if (!Number.isInteger(supersample) || supersample < 1 || supersample > 3) throw new Error('supersample must be 1, 2 or 3');
+  if (supersample > 1 && format === 'png') throw new Error('supersample applies to video and GIF output; PNG frames are written at the size they are drawn');
+  const renderer=await createRenderer(target, { baseDir, concurrency: options.concurrency ?? defaultConcurrency(), scale: settings.scale * supersample, motionBlur: options.motionBlur, allowCode: options.allowCode });
+  const encoder=format === 'png' ? undefined : createEncoder(fps, output, audio, { format, codec: settings.codec, preset: options.preset ?? defaultPreset, transparent: settings.transparent, crf: settings.crf, bitrate: settings.bitrate, audioBitrate: settings.audioBitrate, ...(supersample > 1 ? { size: scaledSize(target, settings.scale) } : {}) });
   const frames = options.frameCache ? cachedSceneFrames(renderer, target, options.frameCache.directory, options.frameCache.namespace) : renderer;
   try { let frame=first; for await (const png of renderFrames(frames, first, last+1)) { throwIfAborted(); if (encoder) await encoder.write(png); else await writeFile(join(output, `frame-${String(frame).padStart(6, '0')}.png`), png); frame++; options.onProgress?.({ frame: frame-1, rendered: frame-first, total }); }
     await encoder?.finish(); } catch (error) { encoder?.abort(); throw error; } finally { await renderer.close(); }

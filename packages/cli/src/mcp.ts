@@ -12,6 +12,7 @@ import { readScript, scriptMarkdown } from './script';
 import { readProduction, summaryText } from './production';
 import { assetNoteLines, collectAssetNotes } from './asset-notes';
 import { AGENT_TOOLS, handleAgentTool, listResources, readResource } from './mcp-agent-tools';
+import { CLI_TOOLS, handleCliTool } from './mcp-cli-tools';
 import { buildReact } from './build';
 
 const TOOLS = [
@@ -291,7 +292,7 @@ export async function runMcp(_argv: string[]) {
         send({
           jsonrpc: '2.0',
           id,
-          result: { tools: [...TOOLS, ...AGENT_TOOLS] }
+          result: { tools: [...TOOLS, ...AGENT_TOOLS, ...CLI_TOOLS] }
         });
       } else if (method === 'resources/list') {
         send({ jsonrpc: '2.0', id, result: { resources: await listResources() } });
@@ -329,6 +330,8 @@ export async function runMcp(_argv: string[]) {
 async function handleToolCall(name: string, args: Record<string, any>) {
   const agentTool = await handleAgentTool(name, args);
   if (agentTool) return agentTool;
+  const cliTool = await handleCliTool(name, args);
+  if (cliTool) return cliTool;
   switch (name) {
     case 'motionrender_create_video': {
       const prompt = String(args.prompt || '').trim();

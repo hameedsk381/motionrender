@@ -65,6 +65,7 @@ Render options:
   --frames 30-89                  render only these frames (inclusive)
   --crf 18 | --bitrate 8M         video quality: constant quality (lower = better) or a data rate; --audio-bitrate 256k
   --scale 0.5                     render smaller for a quick draft
+  --supersample 2                 draw each frame 2x (or 3x) larger and scale it down: smoother edges and small type, slower
   --loudness -14                  make the sound this loud overall (LUFS), with peaks limited
   --no-motion-blur                skip the composition's motion blur, for a quicker draft
   --concurrency n --preset veryfast
@@ -105,7 +106,7 @@ function renderSettings() { const concurrency=Number(option('--concurrency') ?? 
   const frames=option('--frames'), range=frames === undefined ? undefined : /^(\d+)-(\d+)$/.exec(frames); if (frames !== undefined && !range) throw new Error('--frames takes first-last, e.g. --frames 30-89');
   const number=(name: string) => { const v=option(name); if (v === undefined) return undefined; const n=Number(v); if (!Number.isFinite(n)) throw new Error(`${name} needs a number`); return n; };
   return { concurrency, preset, format, codec: codec as 'h264' | 'h265' | undefined, transparent: flag('--transparent') ? true : undefined, frameRange: range ? [Number(range[1]), Number(range[2])] as [number, number] : undefined,
-    crf: number('--crf'), bitrate: option('--bitrate'), audioBitrate: option('--audio-bitrate'), scale: number('--scale'), loudness: number('--loudness'), motionBlur: flag('--no-motion-blur') ? false : undefined }; }
+    crf: number('--crf'), bitrate: option('--bitrate'), audioBitrate: option('--audio-bitrate'), scale: number('--scale'), loudness: number('--loudness'), motionBlur: flag('--no-motion-blur') ? false : undefined, supersample: number('--supersample') }; }
 const workerToken=() => { const token=option('--token') ?? process.env.OVE_WORKER_TOKEN; if (!token) throw new Error("--workers needs the workers' token: --token T or OVE_WORKER_TOKEN"); return token; };
 async function renderVideo(composition: Composition, baseDir: string, output: string, settings: ReturnType<typeof renderSettings>) { const started=Date.now(); let lastReport=0, lastPct=-1; const isTty=Boolean(process.stdout.isTTY);
   const cacheDirectory = option('--frame-cache'), namespace = option('--cache-namespace');

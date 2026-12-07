@@ -76,7 +76,7 @@ export type VideoFormat = 'mp4' | 'webm' | 'mov' | 'gif';
 // Quality: crf is constant quality (lower = better and larger; defaults 20 for H.264, 24 for H.265, 32 for VP9); bitrate such as "8M"
 // targets a data rate instead (capped, for predictable sizes) and wins over crf; audioBitrate such as "256k". ProRes and GIF ignore them.
 export type QualityOptions = { crf?: number; bitrate?: string; audioBitrate?: string };
-export type VideoEncodeOptions = EncodeOptions & QualityOptions & { format?: VideoFormat; codec?: 'h264' | 'h265'; transparent?: boolean };
+export type VideoEncodeOptions = EncodeOptions & QualityOptions & { format?: VideoFormat; codec?: 'h264' | 'h265'; transparent?: boolean; /** Scale frames down to this size (supersampled frames). */ size?: OutputSize };
 // Per-format video and audio codec settings. x265 shares x264's preset names. VP9 uses constant quality (crf 32, the libvpx
 // default range's middle) and row multithreading; ProRes uses 4444 (with alpha) when transparent, HQ otherwise. GIF builds a palette
 // from all frames (palettegen) before writing, and loops forever. Motion graphics are mostly smooth gradients on dark backgrounds,
@@ -85,14 +85,18 @@ export type VideoEncodeOptions = EncodeOptions & QualityOptions & { format?: Vid
 // The frames are sRGB pictures. Left to itself FFmpeg turns them into YUV with the BT.601 matrix and writes no tag, and players read untagged HD as
 // BT.709, so colours shift on playback (brand red E0402A came back as ED4C26). The conversion is made explicitly with BT.709, limited range, and the
 // file says so, so every player decodes the colours that were drawn.
-export const bt709 = (pixelFormat: string) => ['-vf',`scale=out_color_matrix=bt709:out_range=tv,format=${pixelFormat},setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`];
+// `size` scales the frames down to the output size first (Lanczos, in the same pass): frames drawn larger than the video (supersampling) come out
+// with smoother edges on thin strokes and small type than frames drawn at size.
+export type OutputSize = { width: number; height: number };
+const downscale = (size?: OutputSize) => size ? `${size.width}:${size.height}:flags=lanczos:` : '';
+export const bt709 = (pixelFormat: string, size?: OutputSize) => ['-vf',`scale=${downscale(size)}out_color_matrix=bt709:out_range=tv,format=${pixelFormat},setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`];
 function formatArgs(fps: number, options: VideoEncodeOptions): { video: string[]; audio: string[] | undefined } { const preset=options.preset ?? defaultPreset, rate=['-r',String(fps)];
   const x26x=(defaultCrf: number) => options.bitrate ? ['-b:v',options.bitrate,'-maxrate',options.bitrate,'-bufsize',options.bitrate] : ['-crf',String(options.crf ?? defaultCrf)];
   switch (options.format ?? 'mp4') {
-    case 'webm': return { video: [...bt709(options.transparent ? 'yuva420p' : 'yuv420p'),'-c:v','libvpx-vp9','-b:v',options.bitrate ?? '0','-crf',String(options.crf ?? 32),'-row-mt','1','-deadline','good','-cpu-used','4',...rate], audio: ['-c:a','libopus','-b:a',options.audioBitrate ?? '160k'] };
-    case 'mov': return { video: [...bt709(options.transparent ? 'yuva444p10le' : 'yuv422p10le'),'-c:v','prores_ks','-profile:v',options.transparent ? '4' : '3','-vendor','apl0',...rate], audio: ['-c:a','pcm_s16le'] };
-    case 'gif': return { video: ['-vf','split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a','-loop','0',...rate], audio: undefined };
-    default: return { video: options.codec === 'h265' ? [...bt709('yuv420p'),'-c:v','libx265','-preset',preset,...x26x(24),'-tag:v','hvc1','-x265-params','log-level=error:aq-mode=3','-movflags','+faststart',...rate] : [...bt709('yuv420p'),'-c:v','libx264','-preset',preset,...x26x(20),'-x264-params','aq-mode=3','-movflags','+faststart',...rate], audio: ['-c:a','aac','-b:a',options.audioBitrate ?? '192k'] }; } }
+    case 'webm': return { video: [...bt709(options.transparent ? 'yuva420p' : 'yuv420p', options.size),'-c:v','libvpx-vp9','-b:v',options.bitrate ?? '0','-crf',String(options.crf ?? 32),'-row-mt','1','-deadline','good','-cpu-used','4',...rate], audio: ['-c:a','libopus','-b:a',options.audioBitrate ?? '160k'] };
+    case 'mov': return { video: [...bt709(options.transparent ? 'yuva444p10le' : 'yuv422p10le', options.size),'-c:v','prores_ks','-profile:v',options.transparent ? '4' : '3','-vendor','apl0',...rate], audio: ['-c:a','pcm_s16le'] };
+    case 'gif': return { video: ['-vf',`${options.size ? `scale=${options.size.width}:${options.size.height}:flags=lanczos,` : ''}split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a`,'-loop','0',...rate], audio: undefined };
+    default: return { video: options.codec === 'h265' ? [...bt709('yuv420p', options.size),'-c:v','libx265','-preset',preset,...x26x(24),'-tag:v','hvc1','-x265-params','log-level=error:aq-mode=3','-movflags','+faststart',...rate] : [...bt709('yuv420p', options.size),'-c:v','libx264','-preset',preset,...x26x(20),'-x264-params','aq-mode=3','-movflags','+faststart',...rate], audio: ['-c:a','aac','-b:a',options.audioBitrate ?? '192k'] }; } }
 function run(args: string[], stdin: 'ignore'|'pipe') { const child=spawn(ffmpegPath(),args,{stdio:[stdin,'ignore','pipe']}); let error=''; child.stderr!.on('data',d=>error+=d); const done=new Promise<void>((resolve,reject)=>{child.on('error',e=>reject((e as NodeJS.ErrnoException).code === 'ENOENT' ? notFound('ffmpeg','OVE_FFMPEG_PATH') : e)); child.on('close',code=>code===0?resolve():reject(new Error(`FFmpeg exited ${code}: ${error.slice(-1000)}`)));}); return { child, done }; }
 const encodeArgs = (fps: number, audio: AudioMix | undefined, options: VideoEncodeOptions) => { const { video, audio: audioCodec }=formatArgs(fps, options); return [...(audioCodec ? audioMixArgs(audio, audioCodec) : []), ...video]; };
 export function encodeMp4(framesPattern: string, fps: number, output: string, audio?: AudioMix, options: VideoEncodeOptions = {}): Promise<void> { return run(['-y','-framerate',String(fps),'-i',framesPattern,...encodeArgs(fps,audio,options),output],'ignore').done; }
