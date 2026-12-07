@@ -151,6 +151,7 @@ for (const brief of briefs) {
     process.stdout.write('judging… ');
     const trace = summariseTrace(existsSync(join(dir, '.agent-trace.jsonl')) ? readFileSync(join(dir, '.agent-trace.jsonl'), 'utf8') : '');
     const verdict = judge(brief, measure(brief, dir));
+    if (ran.agentSeconds === undefined && trace.spanSeconds !== undefined) ran.agentSeconds = trace.spanSeconds;   // judged by hand: the trace's span stands in for the agent's time
     record = { id: brief.id, ...ran, trace, verdict };
     mkdirSync(join(outRoot, brief.id), { recursive: true });
     for (const name of ['.agent-trace.jsonl', 'out.mp4']) if (existsSync(join(dir, name)) && (name !== 'out.mp4' || flag('--keep'))) copyFileSync(join(dir, name), join(outRoot, brief.id, name.replace(/^\./, '')));

@@ -8,6 +8,7 @@ import { runBuild } from '../../packages/cli/src/build';
 let dir = '', raw: any;
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'ove-media-'));
+  await writeFile(join(dir, 'clip.mp4'), '');   // the build refuses a declared asset with no file; this test reads only the layers it writes
   await runBuild(['build', join(process.cwd(), 'tests/integration/fixtures/media-fixture.tsx'), '--output', join(dir, 'composition.json')]);
   raw = JSON.parse(await readFile(join(dir, 'composition.json'), 'utf8'));
 }, 120_000);

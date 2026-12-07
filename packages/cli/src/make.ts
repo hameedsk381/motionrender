@@ -31,7 +31,7 @@ export type MakeResult = {
   /** Problems that stopped the build, with their paths. Empty when the file was built. */ problems: string[];
   composition?: string;
   summary?: { scenes: number; seconds: number; width: number; height: number; fps: number; spoken?: number };
-  review?: { checkpoints?: Awaited<ReturnType<typeof reviewComposition>>["checkpoints"]; sheet: string; sheetFrames: number[]; errors: ReviewIssue[]; warnings: ReviewIssue[]; notes: ReviewIssue[]; repairs: ReviewRepairTask[]; planRepairs?: PlanRepairProposal[]; loudness?: { integrated: number; truePeak: number } };
+  review?: { checkpoints?: Awaited<ReturnType<typeof reviewComposition>>["checkpoints"]; sheet: string; seams?: string; sheetFrames: number[]; errors: ReviewIssue[]; warnings: ReviewIssue[]; notes: ReviewIssue[]; repairs: ReviewRepairTask[]; planRepairs?: PlanRepairProposal[]; loudness?: { integrated: number; truePeak: number } };
   video?: { output: string; draft: boolean; seconds: number; frames: number; renderSeconds: number; /** What reading the finished file found: size, length, sound, black and frozen stretches. */ checks: VideoCheck[] };
   notes: string[];
   timings: Record<string, number>;
@@ -102,12 +102,14 @@ export async function makeVideo(options: MakeOptions): Promise<MakeResult> {
   log('Checking the design and drawing the contact sheet…');
   const motion = await loadMotionAssertions(file).catch((error: Error) => { notes.push(`Motion assertions not used: ${error.message}`); return undefined; });
   if (motion?.length) notes.push(`Checking ${motion.length} motion assertion${motion.length === 1 ? '' : 's'} from ${motionFileFor(file).split(/[\\/]/).pop()}.`);
-  const reviewed = await reviewComposition(composition, { baseDir, allowCode, every: options.every, motion, safeZonePreset: options.safeZone });
+  const reviewed = await reviewComposition(composition, { baseDir, allowCode, every: options.every, motion, safeZonePreset: options.safeZone, seams: true });
   const sheet = resolve(options.sheet ?? join(baseDir, 'review.png'));
   await writeFile(sheet, reviewed.sheet);
+  let seams: string | undefined;   // a strip around every cut: the contact sheet samples evenly and can step right over a jump
+  if (reviewed.seamSheet) { seams = sheet.replace(/(\.png)?$/i, '-seams.png'); await writeFile(seams, reviewed.seamSheet); }
   timings.review = seconds(started);
   const bySeverity = (severity: ReviewIssue['severity']) => reviewed.issues.filter(issue => issue.severity === severity);
-  const review = { checkpoints: reviewed.checkpoints, sheet, sheetFrames: reviewed.sheetFrames, errors: bySeverity('error'), warnings: bySeverity('warning'), notes: bySeverity('info'), repairs: reviewRepairTasks(composition, reviewed.issues), ...(plan ? { planRepairs: proposePlanRepairs(plan, reviewed.issues) } : {}), loudness: reviewed.loudness };
+  const review = { checkpoints: reviewed.checkpoints, sheet, ...(seams ? { seams } : {}), sheetFrames: reviewed.sheetFrames, errors: bySeverity('error'), warnings: bySeverity('warning'), notes: bySeverity('info'), repairs: reviewRepairTasks(composition, reviewed.issues), ...(plan ? { planRepairs: proposePlanRepairs(plan, reviewed.issues) } : {}), loudness: reviewed.loudness };
   const clean = review.errors.length === 0;
 
   // 3. Render, only when asked, and not over unresolved errors.
@@ -143,6 +145,7 @@ export function makeReport(result: MakeResult): string {
   lines.push(`${result.ok ? 'Built' : 'Built, with errors'}: ${result.composition} (${s.scenes} scene${s.scenes === 1 ? '' : 's'}, ${s.seconds} s, ${s.width}x${s.height}${s.spoken === undefined ? '' : `, ${s.spoken} spoken line${s.spoken === 1 ? '' : 's'}`})`);
   const r = result.review!;
   lines.push(`Review: ${r.errors.length} error${r.errors.length === 1 ? '' : 's'}, ${r.warnings.length} warning${r.warnings.length === 1 ? '' : 's'}, ${r.notes.length} note${r.notes.length === 1 ? '' : 's'}. Contact sheet of the whole video: ${r.sheet}`);
+  if (r.seams) lines.push(`Seams: ${r.seams} (a row of four frames per cut: 0.2 s before, just before, just after, 0.2 s after; look for a jump, a flash or a pop of the wrong colour)`);
   const show = (issue: ReviewIssue, label: string) => `  ${label} ${issue.frame === undefined ? '' : `frame ${issue.frame}: `}${issue.message}${issue.layer ? ` [${issue.layer}]` : ''}`;
   for (const issue of r.errors) lines.push(show(issue, 'ERROR'));
   for (const issue of r.warnings.slice(0, 8)) lines.push(show(issue, 'warn '));

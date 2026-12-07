@@ -466,8 +466,11 @@ Next actions you can take:
       const result = await reviewComposition(composition, {
         baseDir,
         showSafeZones: Boolean(args.showSafeZones),
+        seams: true,
       });
       await writeFile(output, result.sheet);
+      const seamOutput = result.seamSheet ? output.replace(/(\.png)?$/i, '-seams.png') : undefined;
+      if (seamOutput && result.seamSheet) await writeFile(seamOutput, result.seamSheet);
 
       const errors = result.issues.filter(i => i.severity === 'error');
       const warnings = result.issues.filter(i => i.severity === 'warning');
@@ -478,7 +481,7 @@ Next actions you can take:
           type: 'text',
           text: `Design review finished:
 - Contact sheet: ${output} (${result.sheetFrames.length} sampled frames)
-${(result.checkpoints ?? []).map(point => `- Check frame ${point.frame} (${point.scene}): ${point.visible}. Look for: ${point.takeaway}`).join("\n")}
+${seamOutput ? `- Seams: ${seamOutput} (a row of four frames per cut: 0.2 s before, just before, just after, 0.2 s after; look for a jump, a flash or a pop of the wrong colour)\n` : ''}${(result.checkpoints ?? []).map(point => `- Check frame ${point.frame} (${point.scene}): ${point.visible}. Look for: ${point.takeaway}`).join("\n")}
 - Results: ${errors.length} errors, ${warnings.length} warnings
 ${result.issues.length ? '\nIssues found:\n' + result.issues.map(i => `[${i.severity.toUpperCase()}] ${i.frame !== undefined ? `frame ${i.frame}: ` : ''}${i.message}`).join('\n') + '\n\nRepair tasks:\n' + repairs.map(task => `- ${task.id}${task.target.beatId ? ` [beat ${task.target.beatId}]` : task.target.sceneId ? ` [scene ${task.target.sceneId}]` : ''}: ${task.instruction}`).join('\n') : 'All automated design & contrast checks passed cleanly!'}`
         }],

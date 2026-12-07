@@ -203,6 +203,8 @@ export function NumberTicker({
 }: NumberTickerProps): ReactElement {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // A wrong prop name (`to={450}` instead of `value={450}`) used to draw the text "NaN" and still pass the review.
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`NumberTicker needs a numeric \`value\` prop (got ${String(value)}); the number it counts to is \`value\`, not \`to\`.`);
 
   const progress = springValue({ frame, fps, delay, preset, from: 0, to: 1 });
   const current = from + (value - from) * progress;

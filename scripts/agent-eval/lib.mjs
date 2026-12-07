@@ -8,7 +8,11 @@ export function summariseTrace(text) {
   const renders = commands.filter(c => (name(c) === 'make' && (c.argv.includes('--draft') || c.argv.includes('--final'))) || name(c) === 'render' || (name(c) === 'reel' && c.argv[1] === 'build'));
   const failed = commands.filter(c => c.exit !== 0);
   const read = commands.filter(c => name(c) === 'guide').map(c => c.argv[1] ?? '(list)');
+  // First command start to last command end: a floor for how long the agent worked, usable when the harness did not run the agent itself (--judge).
+  const starts = commands.map(c => Date.parse(c.at)).filter(Number.isFinite), ends = commands.map(c => Date.parse(c.at) + (c.ms || 0)).filter(Number.isFinite);
+  const spanSeconds = starts.length ? Math.round((Math.max(...ends) - Math.min(...starts)) / 100) / 10 : undefined;
   return {
+    spanSeconds,
     commands: commands.length, makes: makes.length, renders: renders.length, failed: failed.length,
     failedCommands: failed.slice(0, 8).map(c => [name(c), ...(c.argv.slice(1, 3))].join(' ')),
     firstMakeAt: makes[0]?.at, guidesRead: [...new Set(read)], seconds: Math.round(commands.reduce((sum, c) => sum + (c.ms || 0), 0) / 100) / 10,

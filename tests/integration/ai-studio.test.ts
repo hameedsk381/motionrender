@@ -73,9 +73,10 @@ describe('AI studio server', () => {
     expect(json(escape).error).toMatch(/inside/);
   });
 
-  it('writes React by default, says so plainly when the provider cannot, and still writes the layers when asked', async () => {
-    // Compose is React-only wherever the host can run code: the offline mock provider cannot write a React build, and there is no quiet fallback to a composition.
-    await expect(finished(await post('/api/compose', { brief: 'A launch reel', kind: 'reel', folder: 'planned' }))).rejects.toThrow(/React authoring failed/);
+  it('says plainly when the offline mock wrote a placeholder, and still writes the layers when asked', async () => {
+    // Since 0.11.0 the offline mock provider does not attempt React: it writes a JSON placeholder for testing the render workflow and warns that it did.
+    const planned = await finished(await post('/api/compose', { brief: 'A launch reel', kind: 'reel', duration: 0.5, fps: 10, folder: 'planned' }));
+    expect(planned.warnings.join('\n')).toMatch(/Offline mock output is a placeholder/);
     const written = await finished(await post('/api/compose', { brief: 'A launch reel', kind: 'reel', duration: 0.5, fps: 10, full: true, folder: 'full-layers' }));
     expect(written.frames).toBe(5);
   });

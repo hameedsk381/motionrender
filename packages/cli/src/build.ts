@@ -13,9 +13,18 @@ import { resolveBuildable, type Buildable } from '@ove/builder';
 import { selfClockedLibraries } from './own-clock.js';
 
 /** Bundles a React video: the component for the browser (the render function the `react` layer calls) and, separately, its exports for Node. */
+/** The path of the esbuild that sits in `dir`'s own node_modules, or undefined when the project has none. */
+export function projectEsbuildPath(dir: string): string | undefined {
+  try { return createRequire(resolve(dir, 'noop.js')).resolve('esbuild'); } catch { return undefined; }
+}
+
 export async function buildReact(source: string, output: string): Promise<void> {
   let esbuild: typeof import('esbuild');
-  try { esbuild = await import('esbuild'); } catch { throw new Error('Building a React video needs esbuild, react and react-dom in your project: npm install --save-dev esbuild react react-dom'); }
+  // The project's own esbuild wins (a global `mr` would otherwise look only beside itself); this install's copy is the fallback.
+  try {
+    const projectCopy = projectEsbuildPath(process.cwd());
+    esbuild = projectCopy ? createRequire(import.meta.url)(projectCopy) as typeof import('esbuild') : await import('esbuild');
+  } catch { throw new Error('Building a React video needs esbuild, react and react-dom in your project: npm install --save-dev esbuild react react-dom'); }
   const reactEntry = existsSync(fileURLToPath(new URL('./react.js', import.meta.url)))
     ? fileURLToPath(new URL('./react.js', import.meta.url))
     : fileURLToPath(new URL('../../react/src/index.ts', import.meta.url));
@@ -187,12 +196,14 @@ export const __render = (frame, props, cfg) => { let tree = __ce(__getComp(), pr
   }
   // A sound or clip the component names but the project does not hold used to fail minutes later inside ffmpeg. The build
   // is the right place to say so: built-in sounds are `sfx:` names, everything else is a path beside the component.
+  // Paths are kept as written and read beside the composition, so a file may sit beside the component or beside --output when that is elsewhere.
+  const present = (path: string) => existsSync(resolve(dirname(source), path)) || existsSync(resolve(dirname(output), path));
   const declaredAssets = new Set((Array.isArray(config.assets) ? config.assets : []).map((asset: any) => String(asset?.id)));
   const missingMedia = [...mediaLayers.audio, ...mediaLayers.video, ...mediaLayers.videoFront]
-    .map(layer => layer.src).filter((src): src is string => typeof src === 'string' && !declaredAssets.has(src) && !/^[a-z]+:/i.test(src) && !existsSync(resolve(dirname(source), src)));
+    .map(layer => layer.src).filter((src): src is string => typeof src === 'string' && !declaredAssets.has(src) && !/^[a-z]+:/i.test(src) && !present(src));
   if (missingMedia.length) throw new Error(`The video names media that is not in the project: ${[...new Set(missingMedia)].join(', ')}. Add the file beside ${basename(source)}, or use a built-in sound (sfx:whoosh, sfx:pop, sfx:ding, sfx:click, sfx:thump, sfx:tick) instead.`);
   // A picture or font declared in config.assets whose file is not there used to render as nothing (or fail late): the build says which.
-  const missingAssets = (Array.isArray(config.assets) ? config.assets : []).filter((asset: any) => typeof asset?.src === 'string' && !/^[a-z]+:/i.test(asset.src) && !existsSync(resolve(dirname(source), asset.src))).map((asset: any) => `${asset.id} (${asset.src})`);
+  const missingAssets = (Array.isArray(config.assets) ? config.assets : []).filter((asset: any) => typeof asset?.src === 'string' && !/^[a-z]+:/i.test(asset.src) && !present(asset.src)).map((asset: any) => `${asset.id} (${asset.src})`);
   if (missingAssets.length) throw new Error(`config.assets names files that are not in the project: ${missingAssets.join(', ')}. Put each file at that path beside ${basename(source)}, or fix the path (mr stock saves footage under assets/).`);
   const bundleName = `${basename(source).replace(/\.[jt]sx?$/, '')}.bundle.js`;
   const raw: Record<string, unknown> = { $schema: './composition.schema.json', version: '1.0', id, name: config.name ?? id, width: Number(config.width), height: Number(config.height), fps, durationFrames: Number(config.durationInFrames),

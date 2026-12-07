@@ -33,6 +33,16 @@ describe('rendering', () => {
   });
   it.each([['mp4', ['h264','aac']], ['webm', ['vp9','opus']], ['mov', ['prores','pcm_s16le']], ['gif', ['gif']]] as const)('%s has the expected streams and length', async (format, codecs) => {
     const output=join(dir, `out.${format}`); const result=await renderMedia(composition, { baseDir: dir, output, concurrency: 2 }); expect(result).toMatchObject({ format, frames: 30 }); expect(streams(output)).toEqual(codecs); expect(duration(output)).toBeCloseTo(1, 1); });
+  // Untagged BT.601 video read as BT.709 turned brand red E0402A into ED4C26: the conversion and the tags have to agree.
+  it('keeps colours in mp4, webm and mov, and tags them BT.709', async () => {
+    const red = loadComposition({ ...composition, id: 'red', background: '#e0402a', scenes: [{ ...composition.scenes[0]!, layers: composition.scenes[0]!.layers.filter(l => l.type === 'audio') }] });
+    for (const file of ['red.mp4', 'red.webm', 'red.mov']) {
+      const output = join(dir, file); await renderMedia(red, { baseDir: dir, output, frameRange: [0, 4] });
+      expect(run(ffprobePath(), ['-v','error','-select_streams','v','-show_entries','stream=color_space,color_transfer,color_primaries','-of','csv=p=0',output]).toString().trim()).toBe('bt709,bt709,bt709');
+      const [r, g, b] = [...run(ffmpegPath(), ['-v','error','-i',output,'-frames:v','1','-vf','crop=2:2:80:45,scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24','-f','rawvideo','-'])];
+      for (const [got, want] of [[r, 0xe0], [g, 0x40], [b, 0x2a]] as const) expect(Math.abs(got! - want), `${file}: ${[r, g, b].map(v => v!.toString(16)).join('')}`).toBeLessThanOrEqual(5);
+    }
+  });
   it('writes H.265 when asked', async () => { const output=join(dir, 'h265.mp4'); await renderMedia(composition, { baseDir: dir, output, codec: 'h265' }); expect(streams(output)[0]).toBe('hevc'); });
   it('writes numbered PNG frames for a folder output', async () => { const output=join(dir, 'frames'); await renderMedia(composition, { baseDir: dir, output, frameRange: [10, 14] }); expect((await readdir(output)).sort()).toEqual(['frame-000010.png','frame-000011.png','frame-000012.png','frame-000013.png','frame-000014.png']); });
   it('keeps transparency in webm, mov and png', async () => { const clear={ ...composition, export: { ...composition.export, transparent: true } };
