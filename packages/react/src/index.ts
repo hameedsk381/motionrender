@@ -2,7 +2,7 @@
 // size and length, and what it renders is drawn for that frame. `ove build video.tsx` bundles the component into a `react` layer, which
 // the renderer mounts it live in a page every frame (real effects, canvas and WebGL work) and draws the result as markup, so the output
 // stays frame-exact and goes through the same encoder, audio and review as any other composition. Derive everything from the frame.
-import { Children, createContext, createElement, isValidElement, useContext, useId, useRef, type Context, type CSSProperties, type HTMLAttributes, type ImgHTMLAttributes, type ReactElement, type ReactNode } from 'react';
+import { Children, Fragment, createContext, createElement, isValidElement, useContext, useId, useRef, type Context, type CSSProperties, type HTMLAttributes, type ImgHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { interpolate, spring as builderSpring } from '@ove/builder';
 import { sceneOpacity, type SceneFades } from '@ove/animation';
 
@@ -46,8 +46,26 @@ export * from './kenburns';
 export type VideoConfig = { id?: string; width: number; height: number; fps: number; durationInFrames: number };
 
 // The contexts live on globalThis so the bundle's render function and your components share them whichever copy of this file each imported.
-const shared = ((globalThis as any).__oveReact ??= { frame: createContext<number | null>(null), config: createContext<VideoConfig | null>(null) }) as { frame: Context<number | null>; config: Context<VideoConfig | null>; mediaStart?: Context<number> };
+const shared = ((globalThis as any).__oveReact ??= { frame: createContext<number | null>(null), config: createContext<VideoConfig | null>(null) }) as { frame: Context<number | null>; config: Context<VideoConfig | null>; mediaStart?: Context<number>; window?: Context<FrameWindow>; discover?: Discovery };
 const mediaStart = (shared.mediaStart ??= createContext(0));
+
+/**
+ * Discovery: what a video contains (its sound, footage, spoken captions and named scenes, and when each is on screen) is found by ONE render in which every
+ * Sequence, Loop and AbsoluteFill shows its children whatever the frame, and each Audio, Video, Captions and named Sequence says where it sits. The build used to
+ * find this by rendering every frame and watching for markers. Discovery is switched on by setting `globalThis.__oveReact.discover` to an empty registry for
+ * the duration of the render; outside discovery none of this runs and the components draw exactly as before.
+ */
+export type FrameWindow = { from: number; to: number };
+export type DiscoveredClip = { kind: 'audio' | 'video'; props: Record<string, unknown>; window: FrameWindow; start: number };
+export type DiscoveredCaptions = { words: { text: string; start: number; end: number }[]; maxWords: number; window: FrameWindow; start: number };
+export type DiscoveredMarker = { kind: 'scene'; name: string; from: number; to: number };
+export type Discovery = { clips: DiscoveredClip[]; captions: DiscoveredCaptions[]; markers: DiscoveredMarker[]; overflow?: boolean };
+const frameWindow = (shared.window ??= createContext<FrameWindow>({ from: 0, to: Infinity }));
+const narrow = (outer: FrameWindow, from: number, to: number): FrameWindow => ({ from: Math.max(outer.from, from), to: Math.min(outer.to, to) });
+/** For components that sit on the timeline (Captions): the registry while a render is discovering, with where this component starts and the frames it is on screen. */
+export function useDiscovery(): { registry: Discovery | undefined; start: number; window: FrameWindow } {
+  return { registry: shared.discover, start: useContext(mediaStart), window: useContext(frameWindow) };
+}
 
 /** The frame being drawn, counted from 0 (inside a Sequence: from the start of the sequence). */
 export function useCurrentFrame(): number {
@@ -93,11 +111,14 @@ const mediaMarker = (kind: 'audio' | 'video', props: MediaProps & Record<string,
 /** Plays a sound (an audio asset id, a file, or sfx:name) for as long as it is shown, counted from when it appears. */
 export function Audio(props: MediaProps): ReactElement {
   const instance = useId();
-  const start = useContext(mediaStart);
+  const start = useContext(mediaStart), window = useContext(frameWindow);
+  shared.discover?.clips.push({ kind: 'audio', props: { ...props }, window, start });
   return mediaMarker('audio', props, { 'data-instance': instance, 'data-start': start });
 }
 /** Plays a video clip under the component (or over it with layer="front"). left, top, width and height place it, and may change with the frame (the clip then moves or resizes); the default fills the video. */
 export function Video(props: MediaProps & { /** Corner radius in pixels. */ radius?: number; muted?: boolean; left?: number; top?: number; width?: number; height?: number; objectFit?: 'cover' | 'contain' | 'fill'; /** 'back' (default) draws the clip under the component, 'front' over it. */ layer?: 'back' | 'front' }): ReactElement {
+  const start = useContext(mediaStart), window = useContext(frameWindow);
+  shared.discover?.clips.push({ kind: 'video', props: { ...props }, window, start });
   return mediaMarker('video', props, { 'data-radius': props.radius ?? 0, 'data-left': props.left ?? 0, 'data-top': props.top ?? 0, 'data-width': props.width ?? 0, 'data-height': props.height ?? 0, 'data-fit': props.objectFit ?? 'cover', 'data-layer': props.layer ?? 'back', 'data-muted': props.muted ? 1 : 0 });
 }
 /** A picture: an asset id declared in config.assets, or a file path. Same as <img>. */
@@ -135,20 +156,27 @@ function placement(style: Placement | undefined): CSSProperties {
  * want to delay a layer.
  */
 export function AbsoluteFill({ style, from, durationInFrames, children, ...rest }: Omit<HTMLAttributes<HTMLDivElement>, 'style'> & { style?: Placement; from?: number; durationInFrames?: number }): ReactElement | null {
-  const frame = useContext(shared.frame);
-  if (frame !== null && from !== undefined && (frame < from || (durationInFrames !== undefined && frame >= from + durationInFrames))) return null;
-  return createElement('div', { style: placement(style), ...rest }, children);
+  const frame = useContext(shared.frame), start = useContext(mediaStart), outer = useContext(frameWindow);
+  const discovering = shared.discover !== undefined;
+  if (!discovering && frame !== null && from !== undefined && (frame < from || (durationInFrames !== undefined && frame >= from + durationInFrames))) return null;
+  // While discovering, a timed AbsoluteFill shows its children and narrows the frames they are on screen to its own (counted like Sequence's start).
+  const inner = discovering && from !== undefined ? createElement(frameWindow.Provider, { value: narrow(outer, start + from, durationInFrames === undefined ? Infinity : start + from + durationInFrames) }, children) : children;
+  return createElement('div', { style: placement(style), ...rest }, inner);
 }
 
 /** Shows its children from frame `from` for `durationInFrames`, with the frame counted from the start of the sequence. */
 type SequenceProps = SceneFades & { from?: number; durationInFrames?: number; layout?: 'absolute-fill' | 'none'; name?: string; children?: ReactNode };
-export function Sequence({ from = 0, durationInFrames = Infinity, layout = 'absolute-fill', children, opacity, fadeIn, fadeOut }: SequenceProps): ReactElement | null {
+export function Sequence({ from = 0, durationInFrames = Infinity, layout = 'absolute-fill', children, opacity, fadeIn, fadeOut, name }: SequenceProps): ReactElement | null {
   const frame = useCurrentFrame();
-  const start = useContext(mediaStart);
-  if (frame < from || frame >= from + durationInFrames) return null;
-  const local = frame - from;
-  const inner = createElement(mediaStart.Provider, { value: start + from },
-    createElement(shared.frame.Provider, { value: local }, children));
+  const start = useContext(mediaStart), outer = useContext(frameWindow);
+  const discovering = shared.discover !== undefined;
+  if (!discovering && (frame < from || frame >= from + durationInFrames)) return null;
+  const local = discovering ? 0 : frame - from;
+  // While discovering, the sequence shows its children at their first frame and says which frames it holds; a named one is a scene of the video.
+  const window = discovering ? narrow(outer, start + from, start + from + durationInFrames) : outer;
+  if (discovering && name) shared.discover!.markers.push({ kind: 'scene', name, from: window.from, to: window.to });
+  const inner = createElement(frameWindow.Provider, { value: window }, createElement(mediaStart.Provider, { value: start + from },
+    createElement(shared.frame.Provider, { value: local }, children)));
   if (opacity === undefined && !fadeIn && !fadeOut) return layout === 'none' ? inner : createElement(AbsoluteFill, null, inner);
   const style = { opacity: sceneOpacity(local, durationInFrames, { opacity, fadeIn, fadeOut }) };
   return layout === 'none' ? createElement('div', { style }, inner) : createElement(AbsoluteFill, { style }, inner);
@@ -157,16 +185,16 @@ export function Sequence({ from = 0, durationInFrames = Infinity, layout = 'abso
 /** A timed visual scene. Accepts the same props as Sequence, including fades in frames. */
 export const Scene = Sequence;
 
-type SeriesSequenceProps = SceneFades & { durationInFrames: number; offset?: number; children?: ReactNode };
+type SeriesSequenceProps = SceneFades & { durationInFrames: number; offset?: number; /** A scene of the video: found by the build, and used by review and the video's markers. */ name?: string; children?: ReactNode };
 /** Plays its Series.Sequence children one after another. */
 export function Series({ children }: { children?: ReactNode }): ReactElement {
   let start = 0;
   const parts = Children.toArray(children).map((child, i) => {
     if (!isValidElement(child)) return child;
-    const { durationInFrames, offset = 0, children: inner, opacity, fadeIn, fadeOut } = child.props as SeriesSequenceProps;
+    const { durationInFrames, offset = 0, children: inner, opacity, fadeIn, fadeOut, name } = child.props as SeriesSequenceProps;
     if (!(durationInFrames > 0)) throw new Error('Every Series.Sequence needs a durationInFrames');
     start += offset;
-    const element = createElement(Sequence, { key: i, from: start, durationInFrames, opacity, fadeIn, fadeOut }, inner);
+    const element = createElement(Sequence, { key: i, from: start, durationInFrames, opacity, fadeIn, fadeOut, name }, inner);
     start += durationInFrames;
     return element;
   });
@@ -199,7 +227,15 @@ export const staticFile = (src: string): string => src.replace(/^\/+/, '');
 /** Loops its children every `durationInFrames` frames. */
 export function Loop({ durationInFrames, times = Infinity, children }: { durationInFrames: number; times?: number; children?: ReactNode }): ReactElement | null {
   const frame = useCurrentFrame();
-  const start = useContext(mediaStart);
+  const start = useContext(mediaStart), outer = useContext(frameWindow), config = useContext(shared.config);
+  const discover = shared.discover;
+  if (discover) {
+    // Each pass of the loop is its own stretch of the video (the sound inside plays again from its start), so each is shown once, with its own window.
+    const limit = Math.min(times, Math.ceil(Math.max(0, Math.min(outer.to, config?.durationInFrames ?? outer.to) - start) / Math.max(1, durationInFrames)));
+    if (!(limit <= 4000)) { discover.overflow = true; return null; }
+    return createElement(Fragment, null, Array.from({ length: limit }, (_, k) => createElement(frameWindow.Provider, { key: k, value: narrow(outer, start + k * durationInFrames, start + (k + 1) * durationInFrames) },
+      createElement(mediaStart.Provider, { value: start + k * durationInFrames }, createElement(shared.frame.Provider, { value: 0 }, children)))));
+  }
   if (frame >= durationInFrames * times) return null;
   const looped = frame % durationInFrames;
   return createElement(mediaStart.Provider, { value: start + frame - looped },
@@ -241,4 +277,6 @@ export function Still<T = Record<string, unknown>>(props: Omit<CompositionProps<
 }
 
 export * from './composition';
+export * from './theme';
+export * from './layers';
 export * from './explainer-view';

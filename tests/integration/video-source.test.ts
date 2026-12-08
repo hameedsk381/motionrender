@@ -16,7 +16,9 @@ describe('make on a video source', () => {
     const result = await makeVideo({ file: join(dir, 'video.tsx'), every: 30 });
     expect(result.ok, makeReport(result)).toBe(true);
     expect(result.kind).toBe('source');
-    expect(result.composition).toBe(join(dir, '.motionrender', 'composition.json'));
+    expect(result.composition).toBe(join(dir, 'video.tsx'));   // what was built is the .tsx itself
+    expect(existsSync(join(dir, '.motionrender', 'composition.json'))).toBe(false);
+    expect(existsSync(join(dir, '.motionrender', 'manifest.json'))).toBe(true);
     expect(result.summary).toMatchObject({ width: 1920, height: 1080, seconds: 10 });
     expect((await stat(result.review!.sheet)).size).toBeGreaterThan(10_000);
     expect(existsSync(join(dir, 'composition.json'))).toBe(false);

@@ -1,0 +1,90 @@
+// Lower third: A name and role plate that slides in at the bottom left and out again.
+// An overlay block of 120 frames, drawn over whatever is playing. Put it in a <Sequence>; it is yours to edit.
+import { Layers, useTheme, useVideoConfig } from '@ove/react';
+
+export const meta = {
+  id: "lower-third",
+  name: "Lower third",
+  category: "overlay",
+  kind: "overlay",
+  durationFrames: 120,
+  description: "A name and role plate that slides in at the bottom left and out again.",
+  props: { name: "Mira Chen", role: "Creative director" },
+};
+export type LowerThirdProps = { name: string; role: string };
+
+export default function LowerThird({ name = "Mira Chen", role = "Creative director" }: Partial<LowerThirdProps>) {
+  const { width: W, height: H } = useVideoConfig(), canvas = { width: W, height: H };
+  const { round, min } = Math;   // what the block's expressions use
+  const { surface, text, muted, accent, radius, fontBody } = useTheme();
+  return <Layers items={[
+      {
+        id: "plate",
+        type: "group",
+        x: round(canvas.width * 0.06),
+        y: round(canvas.height * 0.78),
+        animations: [
+          {
+            property: "x",
+            keyframes: [
+              { frame: 0, value: round(-canvas.width * 0.5), easing: "land" },
+              { frame: 18, value: 0 },
+              { frame: 100, value: 0 },
+              { frame: 118, value: round(-canvas.width * 0.5), easing: "exit" },
+            ],
+          },
+        ],
+        children: [
+          {
+            id: "panel",
+            type: "rect",
+            x: 0,
+            y: 0,
+            width: round(canvas.width * 0.42),
+            height: round(min(canvas.width, canvas.height) * 0.15),
+            radius: radius,
+            fill: surface,
+            opacity: 0.92,
+          },
+          {
+            id: "bar",
+            type: "rect",
+            x: 0,
+            y: 0,
+            width: round(min(canvas.width, canvas.height) * 0.012),
+            height: round(min(canvas.width, canvas.height) * 0.15),
+            radius: radius,
+            fill: accent,
+          },
+          {
+            id: "name",
+            type: "text",
+            content: name,
+            fontSize: round(min(canvas.width, canvas.height) * 0.04),
+            color: text,
+            x: round(min(canvas.width, canvas.height) * 0.04),
+            y: round(min(canvas.width, canvas.height) * 0.026),
+            fontWeight: 800,
+            maxWidth: round(canvas.width * 0.42 - min(canvas.width, canvas.height) * 0.06),
+            maxLines: 1,
+            minFontSize: round(min(canvas.width, canvas.height) * 0.032),
+            fontFamily: fontBody,
+          },
+          {
+            id: "role",
+            type: "text",
+            content: role,
+            fontSize: round(min(canvas.width, canvas.height) * 0.032),
+            color: muted,
+            x: round(min(canvas.width, canvas.height) * 0.04),
+            y: round(min(canvas.width, canvas.height) * 0.088),
+            maxWidth: round(canvas.width * 0.42 - min(canvas.width, canvas.height) * 0.06),
+            maxLines: 1,
+            minFontSize: round(min(canvas.width, canvas.height) * 0.024),
+            fontFamily: fontBody,
+          },
+        ],
+      },
+      { id: "sfx-in", type: "audio", src: "sfx:whoosh", startFrame: 0, volume: 0.3 },
+    ]} />;
+}

@@ -21,12 +21,16 @@ describe('a video source', () => {
     copyFileSync(join(starterReactDir, 'video.tsx'), join(dir, 'video.tsx'));
     const built = await buildVideoSource(join(dir, 'video.tsx'));
     expect(built.baseDir).toBe(dir);
-    expect(built.compositionPath).toBe(join(dir, '.motionrender', 'composition.json'));
+    expect(built.folder).toBe(join(dir, '.motionrender'));
     const layers = (built.raw.scenes as any[]).flatMap(scene => scene.layers as any[]);
     const react = layers.find(layer => layer.type === 'react');
     expect(react.src).toBe('.motionrender/video.bundle.js');
     expect(existsSync(join(dir, '.motionrender', 'video.bundle.js'))).toBe(true);
     expect(existsSync(join(dir, 'composition.json'))).toBe(false);
+    // A video written as a .tsx has no composition.json at all: what it IS is the bundle, and manifest.json says what it contains.
+    expect(existsSync(join(dir, '.motionrender', 'composition.json'))).toBe(false);
+    expect(existsSync(join(dir, '.motionrender', 'manifest.json'))).toBe(true);
+    expect(built.manifest).toMatchObject({ media: expect.any(Array), captions: expect.any(Array), markers: expect.any(Array) });
     expect(built.raw).toMatchObject({ width: 1920, height: 1080, fps: 30, durationFrames: 300 });
   }, 60000);
 

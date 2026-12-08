@@ -213,7 +213,16 @@ function liveContrast(el,box,colour){const foreground=reviewRgb(colour);if(!fore
   const own=getComputedStyle(el),strokeWidth=parseFloat(own.webkitTextStrokeWidth)||0,stroke=strokeWidth>=2?reviewRgb(own.webkitTextStrokeColor):undefined,finish=r=>stroke&&(stroke[3]===undefined||stroke[3]>=.99)?Math.max(r,ratio(stroke)):r;
   // The nearest solid background colour behind the text. A gradient or a soft glow over it does not stop the search: the colour under the glow is the ground
   // the text mostly sits on (text over glows was otherwise never checked). A filter or a blend mode makes the colour unknowable, so nothing is reported.
-  for(let p=el;p;p=p.parentElement){const css=getComputedStyle(p);if(css.filter!=='none'||css.mixBlendMode!=='normal')return;const background=reviewRgb(css.backgroundColor);if(background&&(background[3]===undefined||background[3]>=.99))return finish(ratio(background));if(p===box)break}
+  let solid,solidBackground;for(let p=el;p;p=p.parentElement){const css=getComputedStyle(p);if(css.filter!=='none'||css.mixBlendMode!=='normal')return;const background=reviewRgb(css.backgroundColor);if(background&&(background[3]===undefined||background[3]>=.99)){solid=p;solidBackground=background;break}if(p===box)break}   // the nearest solid ancestor; a shape drawn after it and before the text takes over, below
+  // Nothing solid around the text itself, but it may sit on a shape drawn before it: a button, a badge or a card made of a rectangle or circle. The last opaque, solid-filled shape before the text
+  // in the page whose box holds the text's centre is what is behind it (later shapes draw over earlier ones). A shape that is faded, filtered or blended is unknowable, so none is guessed.
+  {const tr=el.getBoundingClientRect(),cx=(tr.left+tr.right)/2,cy=(tr.top+tr.bottom)/2;let behind;
+   for(const node of box.querySelectorAll('rect,circle,ellipse,path,div')){if(node===el||node.contains(el)||el.contains(node)||!(node.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING))continue;if(solid&&!solid.contains(node)&&!(solid.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING))continue;
+     const css=getComputedStyle(node),svg=node instanceof SVGElement,paint=svg?css.fill:css.backgroundColor;if(!paint||paint==='none'||paint.startsWith('url('))continue;
+     const color=reviewRgb(paint);if(!color||(color[3]!==undefined&&color[3]<.99))continue;
+     let faded=false;for(let q=node;q&&q!==box.parentElement;q=q.parentElement){const qs=getComputedStyle(q);if(Number(qs.opacity)<.99||qs.filter!=='none'||qs.mixBlendMode!=='normal'){faded=true;break}if(q===box)break}
+     if(faded)continue;const nr=node.getBoundingClientRect();if(nr.width>0&&nr.height>0&&cx>=nr.left&&cx<=nr.right&&cy>=nr.top&&cy<=nr.bottom)behind=color}
+   if(behind)return finish(ratio(behind))}if(solidBackground)return finish(ratio(solidBackground));
   // No solid colour inside the component: the video's own ground (config.background), when it is one colour.
   const ground=globalThis.__oveGround;if(typeof ground!=='string')return;let rgb=reviewRgb(ground);
   if(!rgb){const hex=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(ground.trim());if(!hex)return;const h=hex[1].length===3?hex[1].split('').map(x=>x+x).join(''):hex[1];rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))}

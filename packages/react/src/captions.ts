@@ -1,7 +1,7 @@
 // Spoken-word captions for a code-first video: a few words at a time, the word being said picked out. Give it the word timings `mr voice` writes beside a recording
 // (an array of { text, start, end } in seconds) and place it where the video wants it; put it in the same <Sequence> as the <Audio> so the clock starts together.
 import { createElement as h, type CSSProperties, type ReactElement } from 'react';
-import { useCurrentFrame, useVideoConfig } from './index';
+import { useCurrentFrame, useDiscovery, useVideoConfig } from './index';
 
 export type CaptionWordTiming = { text: string; start: number; end: number };
 export type CaptionsProps = {
@@ -31,7 +31,9 @@ export function captionLines(words: CaptionWordTiming[], maxWords = 5): { start:
 
 /** The line being said (or just said, for 0.3 s), each word coloured by whether it is to come, being said or said. Pure in the frame like the rest of the kit. */
 export function Captions({ words, maxWords = 5, upcoming = 'rgba(127,127,127,0.65)', color = '#111111', highlight, size = 54, variant = 'plain', outline, style }: CaptionsProps): ReactElement | null {
-  const frame = useCurrentFrame(), { fps } = useVideoConfig(), t = frame / fps;
+  const frame = useCurrentFrame(), { fps } = useVideoConfig(), t = frame / fps, where = useDiscovery();
+  // The words and where their clock starts are part of what the video contains (review reads them as caption cues).
+  where.registry?.captions.push({ words, maxWords, window: where.window, start: where.start });
   const lines = captionLines(words, maxWords);
   const line = lines.find(l => t >= l.start && t < l.end) ?? [...lines].reverse().find(l => l.end <= t && t - l.end < 0.3);
   if (!line) return null;

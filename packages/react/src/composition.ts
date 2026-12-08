@@ -20,6 +20,8 @@ export type CompositionData = { width: number; height: number; fps: number; dura
 const supportedTypes = new Set(['rect', 'circle', 'path', 'text', 'image', 'group', 'audio', 'react', 'captions']);
 /** The frame rate of the composition being drawn: a captions layer reads time in seconds, a layer has only frames. Set by CompositionView at the start of every render. */
 let drawingFps = 30;
+/** The frame rate a captions layer reads its seconds at; `Layers` and CompositionView set it before drawing. */
+export const setDrawingFps = (fps: number): void => { drawingFps = fps; };
 const supportedTransitions = new Set(['fade', 'slide', 'zoom', 'wipe', 'push', 'dip', 'blur', 'whip']);
 
 /** What in a composition this view cannot draw yet, in words. Empty means the composition converts without losing anything. */
@@ -230,7 +232,8 @@ function strokeProps(layer: Layer, frame: number, offset = 0): { props: Record<s
   return { props: { stroke: paint, strokeWidth: width, strokeLinecap: layer.lineCap ?? 'butt', strokeLinejoin: layer.lineJoin ?? 'miter', strokeDasharray: layer.strokeDash?.join(' ') }, defs };
 }
 
-function drawLayer(layer: Layer, frame: number, key: string | number, assets: Map<string, string>): ReactElement | null {
+/** One layer, drawn at a frame counted from the start of its scene (or block). */
+export function drawLayer(layer: Layer, frame: number, key: string | number, assets: Map<string, string>): ReactElement | null {
   if (layer.visible === false || layer.type === 'audio') return null;
   const start = num(layer.startFrame, 0);
   if (frame < start || (layer.endFrame !== undefined && frame >= layer.endFrame)) return null;

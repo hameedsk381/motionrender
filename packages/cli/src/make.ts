@@ -8,6 +8,7 @@ import { explainerSchema, videoPlanSchema, type Explainer } from '@ove/schema';
 import { compileVideoPlan, defaultConcurrency, loadComposition, parseVideoMarkdown, proposePlanRepairs, renderMedia, reviewComposition, reviewRepairTasks, type Composition, type PlanRepairProposal, type ReviewIssue, type ReviewRepairTask } from '@ove/core';
 import { buildExplainer } from './explainer';
 import { buildVideoSource } from './build';
+import { captionCues, sceneCuts, type ProgramManifest } from '@ove/program';
 import { verifyVideo, type VideoCheck } from './verify-video';
 import { loadMotionAssertions, motionFileFor } from './motion-file';
 
@@ -64,10 +65,10 @@ export async function makeVideo(options: MakeOptions): Promise<MakeResult> {
   if (!isSource) kind = kindOfFile(raw);
 
   // 1. Check and build.
-  let compositionPath = file, composition: Composition, plan: any, spoken: number | undefined, reacted = false, scriptScenes: number | undefined, sourceBase: string | undefined;
+  let compositionPath = file, composition: Composition, plan: any, spoken: number | undefined, reacted = false, scriptScenes: number | undefined, sourceBase: string | undefined, programManifest: ProgramManifest | undefined;
   if (kind === 'source') {
     log('Building the video…');
-    try { const built = await buildVideoSource(file); compositionPath = built.compositionPath; sourceBase = built.baseDir; composition = loadComposition(built.raw); }
+    try { const built = await buildVideoSource(file); sourceBase = built.baseDir; programManifest = built.manifest; composition = loadComposition(built.raw); }   // the .tsx is what was built: there is no composition file
     catch (error) { return fail([(error as Error).message]); }
   } else if (kind === 'explainer') {
     const parsed = explainerSchema.safeParse(raw);
@@ -102,7 +103,8 @@ export async function makeVideo(options: MakeOptions): Promise<MakeResult> {
   log('Checking the design and drawing the contact sheet…');
   const motion = await loadMotionAssertions(file).catch((error: Error) => { notes.push(`Motion assertions not used: ${error.message}`); return undefined; });
   if (motion?.length) notes.push(`Checking ${motion.length} motion assertion${motion.length === 1 ? '' : 's'} from ${motionFileFor(file).split(/[\\/]/).pop()}.`);
-  const reviewed = await reviewComposition(composition, { baseDir, allowCode, every: options.every, motion, safeZonePreset: options.safeZone, seams: true });
+  // A React video has one composition scene; its named scenes and <Captions> (from the manifest) are the cuts and the spoken lines review looks at.
+  const reviewed = await reviewComposition(composition, { baseDir, allowCode, every: options.every, motion, safeZonePreset: options.safeZone, seams: true, ...(programManifest ? { cuts: sceneCuts(programManifest), captionCues: captionCues(programManifest, composition.fps) } : {}) });
   const sheet = resolve(options.sheet ?? join(baseDir, 'review.png'));
   await writeFile(sheet, reviewed.sheet);
   let seams: string | undefined;   // a strip around every cut: the contact sheet samples evenly and can step right over a jump

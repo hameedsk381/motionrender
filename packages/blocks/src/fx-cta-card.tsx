@@ -1,0 +1,207 @@
+// Comment CTA end card: A dark closing card with a big call to action, animated chat bubbles and your footage cropped into a rounded window at the bottom.
+// A scene block of 150 frames, made to come in with a fade. Put it in a <Sequence>; it is yours to edit.
+// Props:
+//   footage: The video to put the effect on (asset id or relative path); the theme background shows without one
+import { Layers, useTheme, useVideoConfig } from '@ove/react';
+
+export const meta = {
+  id: "fx-cta-card",
+  name: "Comment CTA end card",
+  category: "effect",
+  kind: "scene",
+  durationFrames: 150,
+  description: "A dark closing card with a big call to action, animated chat bubbles and your footage cropped into a rounded window at the bottom.",
+  transition: { type: "fade", durationFrames: 12 },
+  props: { footage: "", line1: "CREATE WITH OVE", line2: "36 CREATIVE EFFECTS.", line3: "COMMENT 'OVE'" },
+};
+export type FxCtaCardProps = { footage: string; line1: string; line2: string; line3: string };
+
+export default function FxCtaCard({ footage = "", line1 = "CREATE WITH OVE", line2 = "36 CREATIVE EFFECTS.", line3 = "COMMENT 'OVE'" }: Partial<FxCtaCardProps>) {
+  const { width: W, height: H } = useVideoConfig(), canvas = { width: W, height: H };
+  const { round, min } = Math;   // what the block's expressions use
+  const { bg, accent, accent2, fontDisplay, fontBody, motion } = useTheme();
+  return <Layers items={[
+      { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
+      {
+        id: "glow",
+        type: "circle",
+        x: round(canvas.width * 0.5),
+        y: round(canvas.height * 0.35),
+        width: round(min(canvas.width, canvas.height) * 1.2),
+        fill: accent,
+        opacity: 0.2,
+        blur: 150,
+      },
+      {
+        id: "line1",
+        type: "text",
+        content: line1,
+        fontSize: round(min(canvas.width, canvas.height) * 0.095),
+        color: "#ffffff",
+        x: round(canvas.width * 0.5),
+        y: round(canvas.height * 0.1),
+        textAlign: "center",
+        fontWeight: 900,
+        maxWidth: round(canvas.width * 0.9),
+        maxLines: 2,
+        minFontSize: round(min(canvas.width, canvas.height) * 0.05),
+        lineHeight: 1,
+        split: { by: "words", stagger: 5, preset: motion, duration: 18 },
+        startFrame: 4,
+        fontFamily: fontDisplay,
+      },
+      {
+        id: "line2",
+        type: "text",
+        content: line2,
+        fontSize: round(min(canvas.width, canvas.height) * 0.045),
+        color: accent2,
+        x: round(canvas.width * 0.5),
+        y: round(canvas.height * 0.24),
+        textAlign: "center",
+        fontWeight: 800,
+        maxWidth: round(canvas.width * 0.9),
+        maxLines: 1,
+        minFontSize: round(min(canvas.width, canvas.height) * 0.025),
+        startFrame: 24,
+        animations: [
+          { property: "opacity", keyframes: [{ frame: 0, value: 0 }, { frame: 14, value: 1, easing: "glide" }] },
+          {
+            property: "y",
+            keyframes: [
+              { frame: 0, value: round(canvas.height * 0.24) + 20, easing: "land" },
+              { frame: 18, value: round(canvas.height * 0.24) },
+            ],
+          },
+        ],
+        fontFamily: fontBody,
+      },
+      {
+        id: "bubble-a",
+        type: "group",
+        x: round(canvas.width * 0.08),
+        y: round(canvas.height * 0.34),
+        width: round(canvas.width * 0.5),
+        height: round(min(canvas.width, canvas.height) * 0.1),
+        startFrame: 40,
+        originX: 0,
+        originY: "center",
+        animations: [
+          { property: "opacity", keyframes: [{ frame: 0, value: 0 }, { frame: 8, value: 1 }] },
+          { property: "scale", keyframes: [{ frame: 0, value: 0.7, easing: "pop" }, { frame: 14, value: 1 }] },
+        ],
+        children: [
+          {
+            id: "ba-bg",
+            type: "rect",
+            x: 0,
+            y: 0,
+            width: round(canvas.width * 0.5),
+            height: round(min(canvas.width, canvas.height) * 0.1),
+            radius: round(min(canvas.width, canvas.height) * 0.03),
+            fill: "rgba(255,255,255,0.14)",
+            stroke: "rgba(255,255,255,0.3)",
+            strokeWidth: 2,
+          },
+          {
+            id: "ba",
+            type: "text",
+            content: "Where can I get it?",
+            fontSize: round(min(canvas.width, canvas.height) * 0.028),
+            color: "#ffffff",
+            x: round(min(canvas.width, canvas.height) * 0.03),
+            y: round(min(canvas.width, canvas.height) * 0.03),
+            fontWeight: 600,
+            fontFamily: fontBody,
+          },
+        ],
+      },
+      {
+        id: "bubble-b",
+        type: "group",
+        x: round(canvas.width * 0.4),
+        y: round(canvas.height * 0.41),
+        width: round(canvas.width * 0.52),
+        height: round(min(canvas.width, canvas.height) * 0.1),
+        startFrame: 62,
+        originX: "center",
+        originY: "center",
+        animations: [
+          { property: "opacity", keyframes: [{ frame: 0, value: 0 }, { frame: 8, value: 1 }] },
+          { property: "scale", keyframes: [{ frame: 0, value: 0.7, easing: "pop" }, { frame: 14, value: 1 }] },
+        ],
+        children: [
+          {
+            id: "bb-bg",
+            type: "rect",
+            x: 0,
+            y: 0,
+            width: round(canvas.width * 0.52),
+            height: round(min(canvas.width, canvas.height) * 0.1),
+            radius: round(min(canvas.width, canvas.height) * 0.03),
+            fill: accent,
+          },
+          {
+            id: "bb",
+            type: "text",
+            content: line3,
+            fontSize: round(min(canvas.width, canvas.height) * 0.032),
+            color: "#ffffff",
+            x: round(min(canvas.width, canvas.height) * 0.03),
+            y: round(min(canvas.width, canvas.height) * 0.028),
+            fontWeight: 800,
+            maxWidth: round(canvas.width * 0.46),
+            maxLines: 1,
+            minFontSize: round(min(canvas.width, canvas.height) * 0.02),
+            fontFamily: fontBody,
+          },
+        ],
+      },
+      {
+        id: "window",
+        type: "group",
+        x: round(canvas.width * 0.08),
+        y: round(canvas.height * 0.52),
+        width: round(canvas.width * 0.84),
+        height: round(canvas.height * 0.42),
+        clip: { x: 0, y: 0, width: round(canvas.width * 0.84), height: round(canvas.height * 0.42) },
+        startFrame: 20,
+        animations: [
+          { property: "opacity", keyframes: [{ frame: 0, value: 0 }, { frame: 12, value: 1 }] },
+          {
+            property: "y",
+            keyframes: [
+              { frame: 0, value: round(canvas.height * 0.6), easing: "land" },
+              { frame: 24, value: round(canvas.height * 0.52) },
+            ],
+          },
+        ],
+        children: [
+          {
+            id: "win-bg",
+            type: "rect",
+            x: 0,
+            y: 0,
+            width: round(canvas.width * 0.84),
+            height: round(canvas.height * 0.42),
+            radius: round(min(canvas.width, canvas.height) * 0.03),
+            fill: "#10183a",
+          },
+          ...(footage ? [{
+            id: "win-video",
+            type: "video",
+            src: footage,
+            objectFit: "cover",
+            radius: round(min(canvas.width, canvas.height) * 0.03),
+            x: 0,
+            y: 0,
+            width: round(canvas.width * 0.84),
+            height: round(canvas.height * 0.42),
+          }] : []),
+        ],
+      },
+      { id: "sfx-1", type: "audio", src: "sfx:thump", startFrame: 4, volume: 0.4 },
+      { id: "sfx-2", type: "audio", src: "sfx:pop", startFrame: 40, volume: 0.3 },
+      { id: "sfx-3", type: "audio", src: "sfx:ding", startFrame: 62, volume: 0.35 },
+    ]} />;
+}

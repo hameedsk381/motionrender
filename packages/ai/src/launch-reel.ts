@@ -30,7 +30,7 @@ export type LaunchReelOptions = {
   ctaText?: string;
   screenshot?: string;
   outputDir?: string;
-  buildHelper?: (source: string, output: string) => Promise<void>;
+  buildHelper?: (source: string, output: string) => Promise<unknown>;
   onProgress?: (message: string) => void;
 };
 

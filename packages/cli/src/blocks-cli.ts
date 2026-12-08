@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { compositionJsonSchema, loadComposition } from '@ove/schema';
 import { labelKeyframes, type TrackPoint } from './track';
-import { addBlock, applyTheme, copyBlockFiles, emptyComposition, listBlocks, listThemes, readBlock, readTheme, themeDefaults } from './blocks';
+import { addBlock, addReactBlock, applyTheme, copyBlockFiles, emptyComposition, listBlocks, listThemes, readBlock, readTheme, themeDefaults } from './blocks';
 
 const sizes: Record<string, [number, number]> = { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080], '4:5': [1080, 1350] };
 const option = (argv: string[], name: string) => { const at = argv.indexOf(name); return at < 0 ? undefined : argv[at + 1]; };
@@ -27,6 +27,14 @@ export async function runBlocks(argv: string[]): Promise<void> {
 
 export async function runAdd(argv: string[]): Promise<void> {
   const [, blockId, target] = argv;
+  // `mr add <block> [folder | video.tsx]` copies the React block into the project; with a composition.json it still adds the JSON block, as before.
+  if (blockId && !blockId.startsWith('--') && !(target && /\.json$/i.test(target))) {
+    const where = target && !target.startsWith('--') ? resolve(target) : process.cwd();
+    const dir = /\.[jt]sx?$/i.test(where) ? dirname(where) : where;
+    const added = await addReactBlock(blockId, dir, { force: argv.includes('--force') });
+    console.log(added.lines.join('\n'));
+    return;
+  }
   if (!blockId || blockId.startsWith('--') || !target || target.startsWith('--')) throw new Error('Usage: ove add <block> <composition.json> [--set name=value] [--at frame] [--frames n] [--scene id] [--id name] [--aspect 16:9] [--theme id]');
   const file = resolve(target), block = await readBlock(blockId);
   const set: Record<string, unknown> = {};

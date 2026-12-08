@@ -186,7 +186,7 @@ export function extractCode(text: string): string {
 export async function runVideoAgent(
   provider: AiProvider,
   options: AgentOptions,
-  buildHelper?: (source: string, output: string) => Promise<void>
+  buildHelper?: (source: string, output: string) => Promise<unknown>
 ): Promise<AgentResult> {
   if (provider.id === 'mock') throw new Error('React authoring requires a configured text model. For an offline JSON placeholder, run mr ai compose demo --provider mock --brief "Preview".');
   let activeBrief = options.brief?.trim() || '';

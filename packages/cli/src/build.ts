@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compositionJsonSchema, describeError, loadComposition } from '@ove/core';
 import { resolveBuildable, type Buildable } from '@ove/builder';
 import { selfClockedLibraries } from './own-clock.js';
+import { buildManifest, clipsToLayers, type ManifestMode, type ProgramManifest } from '@ove/program';
 
 /** Bundles a React video: the component for the browser (the render function the `react` layer calls) and, separately, its exports for Node. */
 /** The path of the esbuild that sits in `dir`'s own node_modules, or undefined when the project has none. */
@@ -18,7 +19,13 @@ export function projectEsbuildPath(dir: string): string | undefined {
   try { return createRequire(resolve(dir, 'noop.js')).resolve('esbuild'); } catch { return undefined; }
 }
 
-export async function buildReact(source: string, output: string): Promise<void> {
+export type BuiltReact = { raw: Record<string, any>; manifest: ProgramManifest; found: ManifestMode; /** Why the sound and footage were not found by discovery (or at all), when they were not. */ note?: string };
+/**
+ * Bundles a React video. `emit: 'composition'` (the default) writes composition.json and composition.schema.json beside the bundle, as this always did (`mr build`, the
+ * AI composer, scripts). `emit: 'program'` writes only what the video IS: the bundle and manifest.json (what it contains), and returns the loaded composition in memory
+ * for the engine that still reads one, so no composition.json exists for a video written as a .tsx. MR_WRITE_COMPOSITION=1 writes it anyway (debugging, the evaluation judge).
+ */
+export async function buildReact(source: string, output: string, options: { emit?: 'composition' | 'program' } = {}): Promise<BuiltReact> {
   let esbuild: typeof import('esbuild');
   // The project's own esbuild wins (a global `mr` would otherwise look only beside itself); this install's copy is the fallback.
   try {
@@ -82,7 +89,8 @@ import * as __User from ${JSON.stringify(abs)};
 import { createElement as __ce } from 'react';
 import { renderToStaticMarkup as __rs } from 'react-dom/server';
 const __getComp = () => __User.default || __User.RemotionRoot || __User.Root || Object.values(__User).find(v => typeof v === 'function' && v.name !== '__render');
-export const __render = (frame, props, cfg) => { let tree = __ce(__getComp(), props); const s = globalThis.__oveReact; if (s) tree = __ce(s.config.Provider, { value: cfg }, __ce(s.frame.Provider, { value: frame }, tree)); return __rs(tree); };` : '');
+export const __render = (frame, props, cfg) => { let tree = __ce(__getComp(), props); const s = globalThis.__oveReact; if (s) tree = __ce(s.config.Provider, { value: cfg }, __ce(s.frame.Provider, { value: frame }, tree)); return __rs(tree); };
+export const __discover = (props, cfg) => { const s = globalThis.__oveReact, found = { clips: [], captions: [], markers: [] }; if (!s) return found; s.discover = found; try { let tree = __ce(__getComp(), props); tree = __ce(s.config.Provider, { value: cfg }, __ce(s.frame.Provider, { value: 0 }, tree)); __rs(tree); } finally { s.discover = undefined; } return found; };` : '');
     const nodeBuild = (withHelper: boolean) => esbuild.build({ ...common, stdin: { contents: entry(withHelper), resolveDir: dirname(source), loader: 'ts', sourcefile: 'ove-config.ts' }, platform: 'node', format: 'esm', target: 'node22', outdir: 'out', banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(process.cwd() + '/');" } });
     // Looking for Audio and Video needs react and react-dom/server next to the file; without them the video is still built, just without that scan.
     const node = await nodeBuild(true).catch(() => nodeBuild(false));
@@ -133,7 +141,7 @@ export const __render = (frame, props, cfg) => { let tree = __ce(__getComp(), pr
 
   if (!config || typeof config !== 'object') throw new Error('The file must export const config = { id, width, height, fps, durationInFrames } or a Remotion Root component');
   const hasDefault = typeof exported.default === 'function';
-  const hasNamed = componentName || Object.entries(exported).some(([k, v]) => typeof v === 'function' && k !== '__render' && k !== 'config');
+  const hasNamed = componentName || Object.entries(exported).some(([k, v]) => typeof v === 'function' && k !== '__render' && k !== '__discover' && k !== 'config');
   if (!hasDefault && !hasNamed) throw new Error('The file must export the video component as its default or named export');
   for (const key of ['width', 'height', 'durationInFrames']) if (!(Number(config[key]) > 0)) throw new Error(`config.${key} must be a positive number`);
   const id = String(config.id ?? basename(source).replace(/\.[jt]sx?$/, '')), fps = Number(config.fps ?? 30);
@@ -144,6 +152,8 @@ export const __render = (frame, props, cfg) => { let tree = __ce(__getComp(), pr
     'const make = ({ frame, fps, width, height, durationInFrames, props }) => {', '  let tree = createElement(getComponent(), props);', '  const shared = globalThis.__oveReact;',
     `  if (shared) tree = createElement(shared.config.Provider, { value: { id: ${JSON.stringify(id)}, width, height, fps, durationInFrames } }, createElement(shared.frame.Provider, { value: frame }, tree));`,
     '  return tree;', '};', 'window.__oveReactRender = o => renderToStaticMarkup(make(o));',
+    // What the video contains (sound, footage, captions, scenes) from one render that shows every Sequence's children; see discovery in @ove/react.
+    'window.__oveReactDiscover = o => { const s = globalThis.__oveReact, found = { clips: [], captions: [], markers: [] }; if (!s) return found; s.discover = found; try { renderToStaticMarkup(make({ ...o, frame: 0 })); } finally { s.discover = undefined; } return found; };',
     // Live mount: the real component in a real page, so effects, canvas, WebGL and any library work. Frames wait for delayRender handles.
     ...(config.live === false ? [] : ['const roots = new WeakMap();', 'window.__oveReactMount = async o => {', '  let root = roots.get(o.container); if (!root) { root = createRoot(o.container); roots.set(o.container, root); }',
       '  flushSync(() => root.render(make(o)));', '  const began = Date.now();', '  while (globalThis.__oveDelays && globalThis.__oveDelays.size > 0) {', "    if (Date.now() - began > 28000) throw new Error('delayRender() was not released within 28 seconds: ' + [...globalThis.__oveDelays.values()].join(', '));", '    await new Promise(r => setTimeout(r, 4));', '  }', '};'])].join('\n');
@@ -157,43 +167,25 @@ export const __render = (frame, props, cfg) => { let tree = __ce(__getComp(), pr
     if (css) bundle = `(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(css)};document.head.appendChild(s)})();` + bundle;
   }
   catch (error) { throw new Error(`Could not bundle ${source}: ${failed(error).message}`); }
-  // Audio and Video components: render the component for every frame, and make a layer of each run of frames where one is shown.
-  const mediaLayers: { audio: Record<string, unknown>[]; video: Record<string, unknown>[]; videoFront: Record<string, unknown>[] } = { audio: [], video: [], videoFront: [] };
+  // Sound and footage (the Audio and Video components): found by discovery, one render in which every Sequence shows its children, checked against ordinary
+  // renders at the frames where something starts or stops; when the check fails (media that depends on the frame) by rendering every frame, as this build always did.
   const total = Number(config.durationInFrames), cfg = { id, width: Number(config.width), height: Number(config.height), fps, durationInFrames: total };
-  type Run = { kind: 'audio' | 'video'; attrs: Record<string, string>; start: number; last: number; boxes: Record<string, number>[] };
-  const seen = new Map<string, Run[]>();
   const usesMedia = /\b(Audio|Video)\b/.test(await readFile(source, 'utf8').catch(() => ''));
   const scanStart = Date.now();
-  let scanFailed: string | undefined;
-  if (typeof exported.__render === 'function') for (let frame = 0; frame < Math.min(total, 100_000); frame++) {
-    let html: string;
-    try { html = exported.__render(frame, config.props ?? {}, cfg); } catch (error) { scanFailed = `frame ${frame}: ${describeError(error)}`; break; }
-    const counts = new Map<string, number>();
-    for (const tag of html.matchAll(/<i\b[^>]*data-ove-media="(audio|video)"[^>]*>/g)) {
-      const attrs: Record<string, string> = {}; for (const a of tag[0].matchAll(/data-([a-z-]+)="([^"]*)"/g)) attrs[a[1]!] = a[2]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-      const identity = attrs.name || attrs.instance;
-      const base = JSON.stringify([tag[1], attrs.src, identity, attrs.start]);
-      const n = counts.get(base) ?? 0; counts.set(base, n + 1);
-      const runs = seen.get(`${base}|${n}`) ?? []; seen.set(`${base}|${n}`, runs);
-      const box = { x: Number(attrs.left) || 0, y: Number(attrs.top) || 0, width: Number(attrs.width) || Number(config.width), height: Number(attrs.height) || Number(config.height) };
-      const run = runs[runs.length - 1];
-      if (run && run.last === frame - 1) { run.last = frame; run.boxes.push(box); } else runs.push({ kind: tag[1] as 'audio' | 'video', attrs, start: frame, last: frame, boxes: [box] });
-    }
+  const props = config.props ?? {};
+  const found = typeof exported.__render === 'function'
+    ? buildManifest({ render: frame => exported.__render(frame, props, cfg), discover: typeof exported.__discover === 'function' ? () => exported.__discover(props, cfg) : undefined }, total, { width: cfg.width, height: cfg.height }, { scanAlways: process.env.MR_SCAN_MEDIA === 'all' })   // MR_SCAN_MEDIA=all: look at every frame, as this build always did
+    : undefined;
+  if (found?.mode === 'none') {
+    // The component threw while rendering in Node: sound and footage cannot be read, and the same error may stop it drawing at all, so it is always said.
+    if (!usesMedia) console.warn(`Warning: the component could not be rendered in Node (${String(found.note).slice(0, 300)}). If it also draws nothing in the video, that is the error.`);
+    if (usesMedia) console.warn(`Warning: the Audio and Video components were not read, because the component could not be rendered in Node (${String(found.note).slice(0, 200)}). Code that needs window or document should run in an effect, not while rendering. Add the sound and footage as layers instead.`);
+  } else if (found?.mode === 'scan') {
+    if (usesMedia && found.note) console.log(`Sound and footage found by looking at every frame: ${found.note}`);
+    if (Date.now() - scanStart > 1500) console.log(`Looked for Audio and Video in ${total} frames (${((Date.now() - scanStart) / 1000).toFixed(1)} s)`);
   }
-  if (scanFailed) {
-    seen.clear();
-    if (usesMedia) console.warn(`Warning: the Audio and Video components were not read, because the component could not be rendered in Node (${scanFailed.slice(0, 200)}). Code that needs window or document should run in an effect, not while rendering. Add the sound and footage as layers instead.`);
-  } else if (Date.now() - scanStart > 1500) console.log(`Looked for Audio and Video in ${total} frames (${((Date.now() - scanStart) / 1000).toFixed(1)} s)`);
-  // A clip that moves or resizes gets keyframes (counted from where the clip starts); frames where the value stays put are dropped.
-  const keyframes = (values: number[]) => values.map((value, i) => ({ frame: i, value })).filter((k, i) => i === 0 || i === values.length - 1 || k.value !== values[i - 1] || k.value !== values[i + 1]);
-  let serial = 0;
-  for (const runs of seen.values()) for (const run of runs) {
-    const a = run.attrs, base = { startFrame: run.start, endFrame: run.last + 1, src: a.src!, trimStart: Math.round(Number(a.trim) || 0), volume: Number(a.volume), playbackRate: Number(a.rate) || 1, loop: a.loop === '1' };
-    if (run.kind === 'audio') { mediaLayers.audio.push({ id: `audio-${++serial}`, type: 'audio', ...base }); continue; }
-    const first = run.boxes[0]!, moving = (['x', 'y', 'width', 'height'] as const).filter(key => run.boxes.some(box => box[key] !== first[key]));
-    const layer = { id: `video-${++serial}`, type: 'video', ...base, muted: a.muted === '1', objectFit: a.fit, ...(Number(a.radius) > 0 ? { radius: Number(a.radius) } : {}), ...first, ...(moving.length ? { animations: moving.map(property => ({ property, keyframes: keyframes(run.boxes.map(box => box[property])) })) } : {}) };
-    (a.layer === 'front' ? mediaLayers.videoFront : mediaLayers.video).push(layer);
-  }
+  const manifest = found?.manifest ?? { media: [], captions: [], markers: [] };
+  const mediaLayers = clipsToLayers(manifest.media);
   // A sound or clip the component names but the project does not hold used to fail minutes later inside ffmpeg. The build
   // is the right place to say so: built-in sounds are `sfx:` names, everything else is a path beside the component.
   // Paths are kept as written and read beside the composition, so a file may sit beside the component or beside --output when that is elsewhere.
@@ -213,31 +205,35 @@ export const __render = (frame, props, cfg) => { let tree = __ce(__getComp(), pr
   try { composition = loadComposition(raw); } catch (error) { throw new Error(`The video does not pass the schema:\n${describeError(error)}`); }
   await mkdir(dirname(output), { recursive: true });
   await writeFile(resolve(dirname(output), bundleName), bundle);
+  await writeFile(resolve(dirname(output), 'manifest.json'), JSON.stringify({ found: found?.mode ?? 'none', ...manifest }, null, 2) + '\n');
+  const built: BuiltReact = { raw, manifest, found: found?.mode ?? 'none', ...(found?.note ? { note: found.note } : {}) };
+  if (options.emit === 'program' && process.env.MR_WRITE_COMPOSITION !== '1') return built;
   await writeFile(output, JSON.stringify(raw, null, 2) + '\n');
   await writeFile(resolve(dirname(output), 'composition.schema.json'), JSON.stringify(compositionJsonSchema, null, 2) + '\n');
+  if (options.emit === 'program') return built;
   console.log(`Wrote ${output} and ${bundleName} (${(bundle.length / 1024).toFixed(0)} KB)\n  ${composition.width}x${composition.height}, ${(composition.durationFrames / composition.fps).toFixed(1)} s, a React video`);
   console.log(`\nNext:\n  ove still ${output} --allow-code --frame 30 --output still.png\n  ove review ${output} --allow-code --output review.png\n  ove render ${output} --allow-code --output out.mp4\n\nThe component runs JavaScript while rendering: render only files you trust. Pictures it uses must be declared in config.assets (type "image") and named by id or path in <img src>.`);
+  return built;
 }
 
 /** Whether a path is a React video source (video.tsx or video.jsx) rather than a composition or a script. */
 export const isVideoSource = (file: string): boolean => /\.[jt]sx$/i.test(file);
 
 /**
- * Builds a React video (video.tsx) into a hidden `.motionrender/` folder beside it and returns the composition to run, so a video is written as code and no
- * composition.json has to exist in the project: render, still, review and make take the .tsx itself. The bundle is the only thing the composition points at,
- * so its path is made relative to the video's own folder, which stays the place its pictures, clips and sounds are found.
+ * Builds a React video (video.tsx) into a hidden `.motionrender/` folder beside it (the bundle and manifest.json) and returns the composition to run IN MEMORY, so a
+ * video is written as code and no composition.json exists in the project: render, still, review and make take the .tsx itself. The bundle is the only thing the
+ * composition points at, so its path is made relative to the video's own folder, which stays the place its pictures, clips and sounds are found.
  */
-export async function buildVideoSource(source: string): Promise<{ raw: any; baseDir: string; compositionPath: string }> {
-  const file = resolve(source), baseDir = dirname(file), folder = resolve(baseDir, '.motionrender'), compositionPath = resolve(folder, 'composition.json');
+export async function buildVideoSource(source: string): Promise<{ raw: any; baseDir: string; folder: string; manifest: ProgramManifest; found: ManifestMode; note?: string }> {
+  const file = resolve(source), baseDir = dirname(file), folder = resolve(baseDir, '.motionrender');
   await mkdir(folder, { recursive: true });
-  await buildReact(file, compositionPath);
-  const raw = JSON.parse(await readFile(compositionPath, 'utf8'));
+  const { raw, manifest, found, note } = await buildReact(file, resolve(folder, 'composition.json'), { emit: 'program' });
   const point = (layers: any[] | undefined) => layers?.forEach(layer => {
     if (layer.type === 'react' && typeof layer.src === 'string' && !isAbsolute(layer.src) && !layer.src.startsWith('.motionrender/')) layer.src = `.motionrender/${layer.src}`;
     if (Array.isArray(layer.children)) point(layer.children);
   });
   raw.scenes?.forEach((scene: any) => point(scene.layers)); point(raw.overlay);
-  return { raw, baseDir, compositionPath };
+  return { raw, baseDir, folder, manifest, found, ...(note ? { note } : {}) };
 }
 
 export async function runBuild(argv: string[]): Promise<void> {
@@ -245,7 +241,7 @@ export async function runBuild(argv: string[]): Promise<void> {
   const file = argv[1];
   if (!file || file.startsWith('--')) throw new Error('Usage: ove build <video.ts|video.js|video.tsx> [--output composition.json]');
   const source = resolve(file);
-  if (/\.[jt]sx$/.test(source)) return buildReact(source, resolve(option('--output') ?? resolve(dirname(source), 'composition.json')));
+  if (/\.[jt]sx$/.test(source)) { await buildReact(source, resolve(option('--output') ?? resolve(dirname(source), 'composition.json'))); return; }
   let loaded: Record<string, unknown>;
   try { loaded = await import(pathToFileURL(source).href); }
   catch (error) {

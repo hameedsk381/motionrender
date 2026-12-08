@@ -8,6 +8,8 @@ import { resolve, dirname } from 'node:path';
 import { createProvider, refineVideo, writeCompositionProject, planBatch, renderBatch, captionAudio, createLaunchReel, type ComposeOptions } from '@ove/ai';
 import { loadComposition, renderMedia, renderStill, reviewComposition, reviewRepairTasks, measureMedia, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, compileProduction } from '@ove/core';
 import { composeSmart } from './compose-source';
+import { buildVideoSource, isVideoSource } from './build';
+import { captionCues, sceneCuts, type ProgramManifest } from '@ove/program';
 import { listThemes, listBlocks } from './blocks';
 import { readScript, scriptMarkdown } from './script';
 import { readProduction, summaryText } from './production';
@@ -76,11 +78,11 @@ const TOOLS = [
   },
   {
     name: 'motionrender_render_video',
-    description: 'Render a MotionRender composition.json into an MP4, WebM, or PNG sequence using the headless renderer.',
+    description: 'Render a MotionRender video (a video.tsx or a composition.json) into an MP4, WebM, or PNG sequence using the headless renderer.',
     inputSchema: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: 'Path to composition.json file' },
+        file: { type: 'string', description: 'Path to a video.tsx (a React video, the default way to write one) or a composition.json' },
         output: { type: 'string', description: 'Path to write output video (defaults to out.mp4 in the same directory)' },
         format: { type: 'string', enum: ['mp4', 'webm', 'mov', 'gif', 'png'], description: 'Output container format (defaults to mp4)' },
         scale: { type: 'number', description: 'Render scale: 0.5 for fast draft, 1 for full 1080p resolution' },
@@ -95,7 +97,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: 'Path to composition.json' },
+        file: { type: 'string', description: 'Path to a video.tsx or a composition.json' },
         frame: { type: 'number', description: 'Frame number to capture (defaults to 0)' },
         output: { type: 'string', description: 'Destination PNG image path (defaults to still.png)' },
         aspect: { type: 'string', description: 'Optional aspect ratio to dynamically adapt frame to (e.g. "9:16", "16:9", "1:1")' }
@@ -109,7 +111,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: 'Path to composition.json' },
+        file: { type: 'string', description: 'Path to a video.tsx or a composition.json' },
         output: { type: 'string', description: 'Destination contact sheet path (defaults to review.png)' },
         showSafeZones: { type: 'boolean', description: 'Whether to overlay social media (TikTok/Reels/Shorts) UI safe zones' },
         aspect: { type: 'string', description: 'Optional aspect ratio to adapt review checks to (e.g. "9:16", "16:9")' }
@@ -198,7 +200,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: 'Path to composition.json to validate' }
+        file: { type: 'string', description: 'Path to a video.tsx or a composition.json to validate' }
       },
       required: ['file']
     }
@@ -209,7 +211,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: 'Path to composition.json' }
+        file: { type: 'string', description: 'Path to a video.tsx or a composition.json (for a video.tsx it also says what the video contains: sounds, footage, captions and named scenes)' }
       },
       required: ['file']
     }
@@ -348,6 +350,15 @@ export async function runMcp(_argv: string[]) {
   });
 }
 
+/**
+ * A video file for a tool: a video.tsx is built (its work kept in .motionrender/, no composition.json) and run with its own code allowed, as `mr` does; a composition.json is read as JSON.
+ * `manifest` says what a React video contains (sound, footage, captions, named scenes).
+ */
+async function readVideo(file: string): Promise<{ raw: any; baseDir: string; manifest?: ProgramManifest; allowCode: boolean }> {
+  if (isVideoSource(file)) { const built = await buildVideoSource(file); return { raw: built.raw, baseDir: built.baseDir, manifest: built.manifest, allowCode: true }; }
+  return { raw: JSON.parse(await readFile(file, 'utf8')), baseDir: dirname(file), allowCode: false };
+}
+
 async function handleToolCall(name: string, args: Record<string, any>) {
   const agentTool = await handleAgentTool(name, args);
   if (agentTool) return agentTool;
@@ -429,8 +440,7 @@ Next actions you can take:
 
     case 'motionrender_render_video': {
       const file = resolve(String(args.file || ''));
-      const raw = JSON.parse(await readFile(file, 'utf8'));
-      const baseDir = dirname(file);
+      const { raw, baseDir, allowCode } = await readVideo(file);
       let composition = loadComposition(raw);
       if (args.aspect) composition = adaptCompositionAspect(composition, args.aspect);
       const output = resolve(args.output || resolve(baseDir, 'out.mp4'));
@@ -440,6 +450,7 @@ Next actions you can take:
       const started = Date.now();
       const res = await renderMedia(composition, {
         baseDir,
+        allowCode,
         output,
         format,
         scale,
@@ -461,14 +472,13 @@ Next actions you can take:
 
     case 'motionrender_render_still': {
       const file = resolve(String(args.file || ''));
-      const raw = JSON.parse(await readFile(file, 'utf8'));
-      const baseDir = dirname(file);
+      const { raw, baseDir, allowCode } = await readVideo(file);
       let composition = loadComposition(raw);
       if (args.aspect) composition = adaptCompositionAspect(composition, args.aspect);
       const frame = Number(args.frame) || 0;
       const output = resolve(args.output || resolve(baseDir, `still-${frame}.png`));
 
-      await renderStill(composition, { frame, output, baseDir });
+      await renderStill(composition, { frame, output, baseDir, allowCode });
 
       return {
         content: [{
@@ -481,14 +491,16 @@ Next actions you can take:
 
     case 'motionrender_review_video': {
       const file = resolve(String(args.file || ''));
-      const raw = JSON.parse(await readFile(file, 'utf8'));
-      const baseDir = dirname(file);
+      const { raw, baseDir, manifest, allowCode } = await readVideo(file);
       let composition = loadComposition(raw);
       if (args.aspect) composition = adaptCompositionAspect(composition, args.aspect);
       const output = resolve(args.output || resolve(baseDir, 'review.png'));
 
+      // A React video has one composition scene: its named scenes are the cuts and its <Captions> the spoken lines review looks at.
       const result = await reviewComposition(composition, {
         baseDir,
+        allowCode,
+        ...(manifest ? { cuts: sceneCuts(manifest), captionCues: captionCues(manifest, composition.fps) } : {}),
         showSafeZones: Boolean(args.showSafeZones),
         seams: true,
       });
@@ -547,9 +559,9 @@ Next actions you can take:
 
     case 'motionrender_validate': {
       const file = resolve(String(args.file || ''));
-      const raw = JSON.parse(await readFile(file, 'utf8'));
+      const { raw, baseDir } = await readVideo(file);
       const composition = loadComposition(raw);
-      const assetLines = assetNoteLines(await collectAssetNotes(composition.assets, dirname(file)));
+      const assetLines = assetNoteLines(await collectAssetNotes(composition.assets, baseDir));
       return {
         content: [{
           type: 'text',
@@ -564,12 +576,12 @@ Next actions you can take:
 
     case 'motionrender_inspect': {
       const file = resolve(String(args.file || ''));
-      const raw = JSON.parse(await readFile(file, 'utf8'));
-      const baseDir = dirname(file);
+      const { raw, baseDir, manifest } = await readVideo(file);
       const composition = loadComposition(raw);
       const measured = await measureMedia(raw, baseDir);
 
       const summary = {
+        ...(manifest ? { contains: { sounds: manifest.media.filter(c => c.kind === 'audio').map(c => ({ src: c.src, from: c.from, to: c.to })), footage: manifest.media.filter(c => c.kind === 'video').map(c => ({ src: c.src, from: c.from, to: c.to })), captions: manifest.captions.length, scenes: manifest.markers.map(m => ({ name: m.label, from: m.from, to: m.to })) } } : {}),
         id: composition.id,
         name: composition.name,
         width: composition.width,

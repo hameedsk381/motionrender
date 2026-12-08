@@ -86,3 +86,19 @@ export function lookForTopic(topic: string): ExplainerLook {
   for (const ch of topic.trim().toLowerCase()) { hash ^= ch.codePointAt(0)!; hash = Math.imul(hash, 16777619); }
   return explainerLooks[(hash >>> 0) % explainerLooks.length]!;
 }
+
+/** What blocks read from a theme: colours, type, shape, texture, motion and layout. A block asks for `bg` or `accent`, never a hex. */
+export type ThemeTokens = {
+  bg: string; surface: string; text: string; muted: string; accent: string; accent2: string;
+  radius: number; headWeight: number; fontDisplay: string; fontBody: string;
+  texture: string; textureColor: string; textureOpacity: number; motion: string; transition: string; layout: string; density: number;
+};
+/** The theme a block gets when nothing sets one (the midnight theme). */
+export const defaultTokens: ThemeTokens = { bg: '#0b1020', surface: '#151c33', text: '#f5f7fb', muted: '#9aa6c4', accent: '#22d3ee', accent2: '#a78bfa', radius: 20, headWeight: 800, fontDisplay: 'Space Grotesk', fontBody: 'Inter', texture: 'grid', textureColor: '#ffffff', textureOpacity: 0.035, motion: 'blur', transition: 'fade', layout: 'left', density: 1 };
+const cornerRadius = { sharp: 4, soft: 18, round: 30 } as const;
+/** A look as theme tokens: the same design the explainer wears, for a block-built video. */
+export function lookTokens(id: ExplainerLook): ThemeTokens {
+  const { colors: c, design: d } = explainerLookDefs[id];
+  return { bg: c.bg, surface: c.surface, text: c.text, muted: c.muted, accent: c.accent, accent2: c.accent2, radius: cornerRadius[d.corners], headWeight: Math.min(explainerWeightValue[d.weight], explainerFontMaxWeight[d.fontDisplay] ?? 900),
+    fontDisplay: d.fontDisplay, fontBody: d.fontBody, texture: d.texture, textureColor: c.textureColor, textureOpacity: c.textureOpacity, motion: d.motion === 'drop' ? 'rise' : d.motion, transition: d.transition, layout: d.layout === 'card' ? 'center' : 'editorial', density: 1 };
+}

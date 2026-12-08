@@ -2,13 +2,16 @@
 // (a lower third, a badge…) written as a component with parameters, sized from the canvas so it fits any aspect ratio. `ove add`
 // copies it into a composition as plain JSON (a component plus a placement), so it can be edited afterwards like anything else.
 // A theme is a set of colour and style variables the blocks read ({{bg}}, {{text}}, {{accent}}…); `ove theme` switches them.
-import { copyFile, readdir, readFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { coerceVariable, explainerFontMaxWeight, explainerLookDefs, explainerLooks, explainerWeightValue, loadComposition, themeTokenNames, themeTokenType, variablesSchema, type VariableDeclaration } from '@ove/schema';
+import { coerceVariable, explainerLookDefs, explainerLooks, loadComposition, lookTokens, themeTokenNames, themeTokenType, variablesSchema, type VariableDeclaration } from '@ove/schema';
 
 export const blocksDir = fileURLToPath(new URL('../blocks', import.meta.url));
 export const themesDir = fileURLToPath(new URL('../themes', import.meta.url));
+/** The blocks as React source: beside the CLI in the repo (packages/blocks/src), next to the published package's blocks folder otherwise. */
+export const reactBlocksDir = ['../../blocks/src', '../blocks-react'].map(rel => fileURLToPath(new URL(rel, import.meta.url))).find(dir => existsSync(join(dir, 'index.ts')) || existsSync(join(dir, 'big-stat.tsx'))) ?? fileURLToPath(new URL('../blocks-react', import.meta.url));
 
 export type Block = { id: string; name: string; description: string; category: string; kind: 'scene' | 'overlay'; durationFrames: number;
   transition?: { type: string; durationFrames: number }; /** Scene settings the block brings along, such as a slow camera push. */ scene?: Record<string, unknown>; params: Record<string, VariableDeclaration>; layers: unknown[];
@@ -27,16 +30,9 @@ export const listBlocks = (root = blocksDir) => listJson<Block>(root, 'Block');
 
 // The designed looks (the explainer's, mr explainer looks) are the themes too, so a JSON video built from blocks and an explainer share one set of
 // designs: each a ground, inks checked for contrast, one colour that shouts and one that supports it, a type pairing, a texture and a way of moving.
-const CORNER_RADIUS = { sharp: 4, soft: 18, round: 30 } as const;
 const titleCase = (id: string) => id.split('-').map(word => word[0]!.toUpperCase() + word.slice(1)).join(' ');
 export function lookThemes(): Theme[] {
-  return explainerLooks.map(id => {
-    const { note, colors: c, design: d } = explainerLookDefs[id];
-    return { id, name: titleCase(id), description: `${note[0]!.toUpperCase()}${note.slice(1)}.`, variables: {
-      bg: c.bg, surface: c.surface, text: c.text, muted: c.muted, accent: c.accent, accent2: c.accent2, radius: CORNER_RADIUS[d.corners], headWeight: Math.min(explainerWeightValue[d.weight], explainerFontMaxWeight[d.fontDisplay] ?? 900),
-      fontDisplay: d.fontDisplay, fontBody: d.fontBody, texture: d.texture, textureColor: c.textureColor, textureOpacity: c.textureOpacity, motion: d.motion === 'drop' ? 'rise' : d.motion,
-      transition: d.transition, layout: d.layout === 'card' ? 'center' : 'editorial', density: 1 } };
-  });
+  return explainerLooks.map(id => ({ id, name: titleCase(id), description: `${explainerLookDefs[id].note[0]!.toUpperCase()}${explainerLookDefs[id].note.slice(1)}.`, variables: { ...lookTokens(id) } }));
 }
 /** The designed looks, then the hand-made themes in the themes folder that no look has replaced (midnight, signal, espresso). */
 export const listThemes = async (root = themesDir) => { const files = await listJson<Theme>(root, 'Theme'); if (root !== themesDir) return files; const looks = lookThemes(), ids = new Set(looks.map(t => t.id)); return [...files.filter(t => !ids.has(t.id)), ...looks]; };
@@ -139,3 +135,35 @@ export function emptyComposition(name: string, width: number, height: number, fp
 
 // The theme used for tokens a composition does not have yet. Kept in step with themes/midnight.json (a test checks it).
 export const themeDefaults: Theme = { id: 'midnight', name: 'Midnight', description: '', variables: { bg: '#0b1020', surface: '#151c33', text: '#f5f7fb', muted: '#9aa6c4', accent: '#22d3ee', accent2: '#a78bfa', radius: 20, headWeight: 800, fontDisplay: 'Space Grotesk', fontBody: 'Inter', texture: 'grid', textureColor: '#ffffff', textureOpacity: 0.035, motion: 'blur', transition: 'fade', layout: 'left', density: 1 } };
+
+
+/** The React blocks there are: the file names in the blocks folder (each is a block id). */
+export async function listReactBlocks(root = reactBlocksDir): Promise<string[]> {
+  return (await readdir(root).catch(() => [])).filter(name => name.endsWith('.tsx')).map(name => name.replace(/\.tsx$/, '')).sort();
+}
+
+const pascal = (id: string) => id.split('-').map(part => part[0]!.toUpperCase() + part.slice(1)).join('');
+/**
+ * Copies a block's React source into a project (`<dir>/blocks/<id>.tsx`), pointed at `motionrender/react`, and says how to use it. The copy is the project's own file to edit;
+ * adding the same block again refuses to overwrite it unless `force`.
+ */
+export async function addReactBlock(id: string, dir: string, options: { force?: boolean; root?: string } = {}): Promise<{ file: string; lines: string[] }> {
+  const root = options.root ?? reactBlocksDir, source = join(root, `${id}.tsx`);
+  if (!existsSync(source)) { const known = await listReactBlocks(root); throw new Error(`There is no block "${id}". Blocks: ${known.join(', ') || '(none found)'}`); }
+  const target = join(dir, 'blocks', `${id}.tsx`);
+  if (existsSync(target) && !options.force) throw new Error(`${target} is already there (it may have your edits). Use --force to replace it.`);
+  const text = (await readFile(source, 'utf8')).replace(/from '@ove\/react'/g, "from 'motionrender/react'");
+  await mkdir(join(dir, 'blocks'), { recursive: true });
+  await writeFile(target, text);
+  const meta = /export const meta = (\{[\s\S]*?\n\});/.exec(text)?.[1], info = meta ? (new Function(`return ${meta}`)() as { name: string; kind: string; durationFrames: number; transition?: { type: string }; props?: Record<string, unknown> }) : undefined;
+  const name = pascal(id), props = Object.keys(info?.props ?? {});
+  const example = props.slice(0, 2).map(p => `${p}=${JSON.stringify(info!.props![p])}`).join(' ');
+  return { file: target, lines: [
+    `Added blocks/${id}.tsx${info ? ` (${info.name}: a ${info.kind} of ${info.durationFrames} frames${info.transition ? `, comes in with a ${info.transition.type}` : ''})` : ''}. It is your file now: edit it freely.`,
+    'Use it in your video:',
+    `  import ${name} from './blocks/${id}';`,
+    info?.kind === 'overlay' ? `  <Sequence from={0} durationInFrames={${info.durationFrames}}><${name} ${example} /></Sequence>   // over whatever is playing` : `  <Sequence from={0} durationInFrames={${info?.durationFrames ?? 90}}><${name} ${example} /></Sequence>`,
+    ...(props.length ? [`Props: ${props.join(', ')}`] : []),
+    'It reads colours and type from the theme: wrap your video in <ThemeProvider theme="swiss"> (import it from motionrender/react; mr explainer looks lists the looks).',
+  ] };
+}

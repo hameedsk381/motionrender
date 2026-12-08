@@ -42,3 +42,12 @@ it('draws a strip of four frames around every cut when seams are asked for', asy
   expect(result.seamSheet?.length).toBeGreaterThan(1000);
   expect((await reviewComposition(two, { sheetFrames: 2, every: 30, audio: false })).seamSheet).toBeUndefined();
 });
+
+// A React video has one composition scene, so its named scenes (from the manifest) are handed in as cuts, and its <Captions> lines as caption cues.
+it('draws the strip around cuts given from outside, and checks the speed of caption lines given from outside', async () => {
+  const one = loadComposition({ version: '1.0', id: 'one', name: 'One', width: 320, height: 180, fps: 30, durationFrames: 90, background: '#16181d',
+    scenes: [{ id: 's', name: 'S', durationFrames: 90, layers: [{ id: 't', type: 'text', content: 'Hello', x: 40, y: 80, fontSize: 48, color: '#f4efe6' }] }] });
+  const result = await reviewComposition(one, { sheetFrames: 2, every: 30, audio: false, seams: true, cuts: [60, 30], captionCues: [{ text: 'A very long line of words that nobody can read in a blink', start: 1, end: 1.3 }] });
+  expect(result.seamFrames).toEqual([24, 29, 30, 36, 54, 59, 60, 66]);
+  expect(result.issues.some((i: any) => i.code === 'caption-speed' || i.code === 'caption-flash')).toBe(true);
+});

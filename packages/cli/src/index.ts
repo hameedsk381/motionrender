@@ -27,7 +27,8 @@ Commands:
   mr build <video.ts|video.js> [--output composition.json]   run a video written as code (motionrender/builder) and write its composition JSON
   mr track <matte> [--fps 30] [--output track.json]   follow the speaker through a matte video (for fx-tracked-label)
   mr blocks [--json]             list the ready-made scenes and overlays and the themes
-  mr add <block> <composition.json> [--set name=value] [--at frame] [--scene id]   copy a block into a video (creates the file if it is new: --aspect 9:16 --theme neon)
+  mr add <block> [folder | video.tsx] [--force]   copy a block (React source) into your project's blocks/ folder, and print how to use it
+  mr add <block> <composition.json> [--set name=value] [--at frame] [--scene id]   copy a block into a video (the JSON blocks) (creates the file if it is new: --aspect 9:16 --theme neon)
   mr theme [id] [composition.json]   list themes, or switch a composition to one
   ${launchReelUsage}
     Prepare an editable 15-second reel from a website or screenshot. Review the copy and capture before publishing.
@@ -255,8 +256,8 @@ Press Ctrl+C to stop.`);
   else if (command === 'make') await (await import('./make-command')).runMake(argv);
   else { if (!command || !file) throw new Error(usage);
     // A React video source (video.tsx) is built first, into a hidden folder beside it. Running your own source is trusting it, as the build already ran it.
-    let raw: any, baseDir: string;
-    if (/\.[jt]sx$/i.test(file)) { const build = await import('./build'); ({ raw, baseDir } = await build.buildVideoSource(file)); if (!argv.includes('--allow-code')) argv.push('--allow-code'); }
+    let raw: any, baseDir: string, manifest: import('@ove/program').ProgramManifest | undefined;
+    if (/\.[jt]sx$/i.test(file)) { const build = await import('./build'); ({ raw, baseDir, manifest } = await build.buildVideoSource(file)); if (!argv.includes('--allow-code')) argv.push('--allow-code'); }
     else { raw=await readJson(file); baseDir=dirname(resolve(file)); }
     if (command === 'render' && option('--batch')) await renderBatch(raw, baseDir);
     else { const values=await suppliedValues(), targetAspect=option('--aspect');
@@ -264,7 +265,7 @@ Press Ctrl+C to stop.`);
       if (targetAspect) composition=adaptCompositionAspect(composition, targetAspect);
       if (command === 'validate') { console.log(`Valid: ${composition.name} (${composition.durationFrames} frames, ${composition.width}x${composition.height})`); const { assetNoteLines, collectAssetNotes } = await import('./asset-notes'); for (const line of assetNoteLines(await collectAssetNotes(composition.assets, baseDir))) console.log(`  ${line}`); }
       else if (command === 'inspect') console.log(JSON.stringify({id:composition.id, durationSeconds:composition.durationFrames/composition.fps, durationFrames:composition.durationFrames, scenes:composition.scenes.map(s=>({ id: s.id, startFrame: s.startFrame, durationFrames: s.durationFrames })), script: composition.content, export:composition.export, variables:composition.variables, assets:composition.assets.map(({ cues, ...asset }: any)=>asset), media: await measureMedia(raw, baseDir)},null,2));
-      else if (command === 'captions') { const output=resolve(option('--output') ?? 'captions.srt'), format=output.toLowerCase().endsWith('.vtt') ? 'vtt' : 'srt', cues=captionTrack(composition); if (!cues.length) throw new Error('This composition has no captions layers with any lines'); await writeFile(output, formatCaptions(cues, format)); console.log(`Wrote ${cues.length} captions to ${output}`); }
+      else if (command === 'captions') { const output=resolve(option('--output') ?? 'captions.srt'), format=output.toLowerCase().endsWith('.vtt') ? 'vtt' : 'srt', cues=[...captionTrack(composition), ...(manifest ? (await import('@ove/program')).captionCues(manifest, composition.fps) : [])].sort((a, b) => a.start - b.start); if (!cues.length) throw new Error(manifest ? 'This video has no <Captions> with any words' : 'This composition has no captions layers with any lines'); await writeFile(output, formatCaptions(cues, format)); console.log(`Wrote ${cues.length} captions to ${output}`); }
       else if (command === 'still') {
         const frame=Number(option('--frame') ?? 0);
         if (!Number.isInteger(frame) || frame < 0 || frame >= composition.durationFrames) throw new Error(`--frame must be an integer from 0 to ${composition.durationFrames-1}`);
@@ -295,7 +296,7 @@ Press Ctrl+C to stop.`);
         if (safeZonePreset !== undefined && safeZonePreset !== 'social' && safeZonePreset !== 'strict') throw new Error('--safe-zone must be social or strict');
         if (target !== undefined && target !== 'social' && target !== 'web') throw new Error('--target must be social or web');
         if (every !== undefined && !(Number.isInteger(every) && every > 0)) throw new Error('--every must be a whole number of frames'); if (sheetFrames !== undefined && !(Number.isInteger(sheetFrames) && sheetFrames > 0 && sheetFrames <= 60)) throw new Error('--sheet-frames must be from 1 to 60');
-        const motion=await (await import('./motion-file')).loadMotionAssertions(file!, option('--motion')); const result=await reviewComposition(composition, { baseDir, allowCode: flag('--allow-code'), target, every, sheetFrames, showSafeZones: flag('--show-safe-zones'), motion, safeZonePreset, seams: true, onProgress: (done, total) => { if (!flag('--json') && (done === total || done % 10 === 0)) process.stderr.write(`Checked ${done}/${total} frames\r`); } }); await writeFile(output, result.sheet); if (result.seamSheet) await writeFile(output.replace(/(\.png)?$/i, '-seams.png'), result.seamSheet);
+        const motion=await (await import('./motion-file')).loadMotionAssertions(file!, option('--motion')); const program=manifest ? await import('@ove/program') : undefined; const result=await reviewComposition(composition, { ...(program && manifest ? { cuts: program.sceneCuts(manifest), captionCues: program.captionCues(manifest, composition.fps) } : {}), baseDir, allowCode: flag('--allow-code'), target, every, sheetFrames, showSafeZones: flag('--show-safe-zones'), motion, safeZonePreset, seams: true, onProgress: (done, total) => { if (!flag('--json') && (done === total || done % 10 === 0)) process.stderr.write(`Checked ${done}/${total} frames\r`); } }); await writeFile(output, result.sheet); if (result.seamSheet) await writeFile(output.replace(/(\.png)?$/i, '-seams.png'), result.seamSheet);
         const clips: { scene: string; output: string }[] = [];
         const clipsDir = option('--clips-dir');
         if (clipsDir) {

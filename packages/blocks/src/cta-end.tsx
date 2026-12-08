@@ -1,0 +1,163 @@
+// Call to action: Closing scene: a headline, a button and a web address.
+// A scene block of 120 frames, made to come in with a push. Put it in a <Sequence>; it is yours to edit.
+// Props:
+//   variant: Layout: center (centred stack), left (aligned left) or panel (full accent panel with inverted text)
+import { Layers, useTheme, useVideoConfig } from '@ove/react';
+
+export const meta = {
+  id: "cta-end",
+  name: "Call to action",
+  category: "cta",
+  kind: "scene",
+  durationFrames: 120,
+  description: "Closing scene: a headline, a button and a web address.",
+  transition: { type: "push", durationFrames: 16, direction: "left", easing: "glide" },
+  props: { headline: "Ready to start?", button: "Get started", url: "example.com", variant: "center" },
+};
+export type CtaEndProps = { headline: string; button: string; url: string; variant: string };
+
+export default function CtaEnd({ headline = "Ready to start?", button = "Get started", url = "example.com", variant = "center" }: Partial<CtaEndProps>) {
+  const { width: W, height: H } = useVideoConfig(), canvas = { width: W, height: H };
+  const { round, min } = Math;   // what the block's expressions use
+  const { bg, text, muted, accent, accent2, headWeight, fontDisplay, fontBody, motion, density } = useTheme();
+  return <Layers camera={{
+      animations: [{ property: "zoom", keyframes: [{ frame: 0, value: 1 }, { frame: 120, value: 1.06, easing: "drift" }] }],
+    }} items={[
+      { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
+      {
+        id: "glow",
+        type: "circle",
+        x: round(canvas.width * 0.5),
+        y: round(canvas.height * 0.4),
+        width: round(min(canvas.width, canvas.height) * 1.1),
+        fill: accent,
+        opacity: 0.16,
+        blur: 120,
+        animations: [
+          { property: "scale", keyframes: [{ frame: 0, value: 0.9 }, { frame: 150, value: 1.1, easing: "drift" }] },
+          {
+            property: "x",
+            keyframes: [
+              { frame: 0, value: round(canvas.width * 0.5) },
+              { frame: 180, value: round(canvas.width * 0.4), easing: "drift" },
+            ],
+          },
+        ],
+      },
+      {
+        id: "glow2",
+        type: "circle",
+        x: round(canvas.width * 0.5),
+        y: round(canvas.height * 0.6),
+        width: round(min(canvas.width, canvas.height) * 0.8),
+        fill: accent2,
+        opacity: 0.096,
+        blur: 140,
+        animations: [
+          {
+            property: "y",
+            keyframes: [
+              { frame: 0, value: round(canvas.height * 0.6) },
+              { frame: 180, value: round(canvas.height * 0.5), easing: "drift" },
+            ],
+          },
+          { property: "scale", keyframes: [{ frame: 0, value: 1.1 }, { frame: 150, value: 0.9, easing: "drift" }] },
+        ],
+      },
+      ...(variant == 'panel' ? [{
+        id: "panel",
+        type: "rect",
+        x: 0,
+        y: 0,
+        width: canvas.width,
+        height: canvas.height,
+        fill: accent,
+        opacity: 1,
+      }] : []),
+      {
+        id: "stack",
+        type: "group",
+        x: variant == 'left' ? round(canvas.width * 0.08) : 0,
+        y: 0,
+        width: round(canvas.width * (variant == 'left' ? 0.84 : 1)),
+        height: canvas.height,
+        layout: {
+          direction: "column",
+          gap: round(min(canvas.width, canvas.height) * 0.05 * density),
+          align: variant == 'left' ? 'start' : 'center',
+          justify: "center",
+        },
+        children: [
+          {
+            id: "headline",
+            type: "text",
+            content: headline,
+            fontSize: round(min(canvas.width, canvas.height) * 0.1),
+            color: variant == 'panel' ? bg : text,
+            fontWeight: headWeight,
+            textAlign: variant == 'left' ? 'left' : 'center',
+            maxWidth: round(canvas.width * 0.84),
+            maxLines: 3,
+            minFontSize: round(min(canvas.width, canvas.height) * 0.06),
+            lineHeight: 1.05,
+            split: { by: "words", stagger: 4, preset: motion, duration: 18 },
+            fontFamily: fontDisplay,
+          },
+          {
+            id: "btn",
+            type: "group",
+            width: round(canvas.width * 0.42),
+            height: round(min(canvas.width, canvas.height) * 0.13),
+            startFrame: 24,
+            animations: [
+              { property: "scale", keyframes: [{ frame: 0, value: 0.85, easing: "pop" }, { frame: 16, value: 1 }] },
+              { property: "opacity", keyframes: [{ frame: 0, value: 0 }, { frame: 8, value: 1 }] },
+            ],
+            children: [
+              {
+                id: "pill",
+                type: "rect",
+                x: 0,
+                y: 0,
+                width: round(canvas.width * 0.42),
+                height: round(min(canvas.width, canvas.height) * 0.13),
+                radius: round(min(canvas.width, canvas.height) * 0.065),
+                fill: variant == 'panel' ? bg : accent,
+              },
+              {
+                id: "label",
+                type: "text",
+                content: button,
+                x: round(canvas.width * 0.21),
+                y: round(min(canvas.width, canvas.height) * 0.065 - min(canvas.width, canvas.height) * 0.03),
+                fontSize: round(min(canvas.width, canvas.height) * 0.05),
+                fontWeight: 800,
+                color: variant == 'panel' ? accent : bg,
+                textAlign: "center",
+                maxWidth: round(canvas.width * 0.38),
+                maxLines: 1,
+                minFontSize: round(min(canvas.width, canvas.height) * 0.032),
+                fontFamily: fontDisplay,
+              },
+            ],
+          },
+          {
+            id: "url",
+            type: "text",
+            content: url,
+            fontSize: round(min(canvas.width, canvas.height) * 0.04),
+            color: variant == 'panel' ? bg : muted,
+            textAlign: variant == 'left' ? 'left' : 'center',
+            maxWidth: round(canvas.width * 0.8),
+            startFrame: 34,
+            animations: [
+              { property: "opacity", keyframes: [{ frame: 0, value: 0 }, { frame: 14, value: 1, easing: "glide" }] },
+              { property: "y", keyframes: [{ frame: 0, value: 16, easing: "land" }, { frame: 18, value: 0 }] },
+            ],
+            fontFamily: fontBody,
+          },
+        ],
+      },
+      { id: "sfx-btn", type: "audio", src: "sfx:ding", startFrame: 24, volume: 0.45 },
+    ]} />;
+}

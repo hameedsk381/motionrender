@@ -75,11 +75,11 @@ Add to `.cursor/mcp.json`:
 | Tool Name | Parameters | Description |
 |---|---|---|
 | `motionrender_create_video` | `prompt`, `outputDir?`, `kind?`, `duration?`, `full?`, `review?`, `strict?`, `sources?`, `research?`, `script?` | Generates a complete video composition from a natural language brief. It writes the content script first and stores it in `composition.json`; `sources` is material the script may quote, `script` is a written content block to use instead, and research is on unless `research: false`. `review: true` runs the renderer design check and reports unresolved errors (`isError`); without it the composition is unchecked. `strict: true` refuses an answer that only worked because invented animation properties or unusable keyframes were repaired; by default those repairs are made and listed under Notes. |
-| `motionrender_render_video` | `file`, `output?`, `format?`, `scale?` | Renders a `composition.json` to MP4, WebM, or PNG sequence. |
-| `motionrender_render_still` | `file`, `frame?`, `output?` | Renders a single frame still as a PNG image for visual inspection. |
-| `motionrender_review_video` | `file`, `output?`, `showSafeZones?` | Automated design, type scale, safe-zone, and contrast checks with contact sheet. |
-| `motionrender_validate` | `file` | Validates `composition.json` against schema and returns errors. |
-| `motionrender_inspect` | `file` | Returns structured summary of duration, scenes, layers, and assets. |
+| `motionrender_render_video` | `file`, `output?`, `format?`, `scale?` | Renders a `video.tsx` (or a `composition.json`) to MP4, WebM, or PNG sequence. |
+| `motionrender_render_still` | `file`, `frame?`, `output?` | Renders a single frame still of a `video.tsx` or `composition.json` as a PNG image for visual inspection. |
+| `motionrender_review_video` | `file`, `output?`, `showSafeZones?` | Automated design, type scale, safe-zone, and contrast checks with a contact sheet (and, for a `video.tsx` with named scenes, a strip around each cut) of a `video.tsx` or `composition.json`. |
+| `motionrender_validate` | `file` | Validates a `video.tsx` (it builds) or a `composition.json` (against the schema) and returns errors. |
+| `motionrender_inspect` | `file` | Returns a structured summary of duration, scenes, layers, and assets; for a `video.tsx` also what it contains (sounds, footage, captions, named scenes). |
 | `motionrender_list_blocks` | *(none)* | Lists the scene blocks and colour themes. |
 | `motionrender_refine_video` | `file`, `instruction`, `review?` | Applies natural language edits to an existing `composition.json`. |
 | `motionrender_script` | `file`, `script?`, `output?`, `format?` | Reads the video's content script (spoken lines, on-screen copy, figures and their sources) or, when `script` is given, validates and imports a replacement. Claims must cite quotes that appear in the cited source. |

@@ -27,6 +27,9 @@ importers:
       '@ove/assets':
         specifier: workspace:*
         version: link:packages/assets
+      '@ove/blocks':
+        specifier: workspace:*
+        version: link:packages/blocks
       '@ove/builder':
         specifier: workspace:*
         version: link:packages/builder
@@ -45,6 +48,9 @@ importers:
       '@ove/jobs':
         specifier: workspace:*
         version: link:packages/jobs
+      '@ove/program':
+        specifier: workspace:*
+        version: link:packages/program
       '@ove/react':
         specifier: workspace:*
         version: link:packages/react
@@ -169,6 +175,12 @@ importers:
         specifier: workspace:*
         version: link:../schema
 
+  packages/blocks:
+    dependencies:
+      '@ove/react':
+        specifier: workspace:*
+        version: link:../react
+
   packages/builder:
     dependencies:
       '@ove/schema':
@@ -201,6 +213,9 @@ importers:
       '@ove/player':
         specifier: workspace:*
         version: link:../player
+      '@ove/program':
+        specifier: workspace:*
+        version: link:../program
       '@ove/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -362,6 +377,12 @@ importers:
       '@ove/timeline':
         specifier: workspace:*
         version: link:../timeline
+
+  packages/program:
+    dependencies:
+      '@ove/schema':
+        specifier: workspace:*
+        version: link:../schema
 
   packages/react:
     dependencies:

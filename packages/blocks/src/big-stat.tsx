@@ -1,0 +1,118 @@
+// Big stat: One huge number with a line of context.
+// A scene block of 90 frames, made to come in with a push. Put it in a <Sequence>; it is yours to edit.
+// Props:
+//   variant: Layout: center (one centred column), left (aligned left) or split (number left, label right)
+import { Layers, useTheme, useVideoConfig } from '@ove/react';
+
+export const meta = {
+  id: "big-stat",
+  name: "Big stat",
+  category: "data",
+  kind: "scene",
+  durationFrames: 90,
+  description: "One huge number with a line of context.",
+  transition: { type: "push", durationFrames: 16, direction: "left", easing: "glide" },
+  props: { value: "87%", label: "of viewers keep watching until the end", variant: "center" },
+};
+export type BigStatProps = { value: string; label: string; variant: string };
+
+export default function BigStat({ value = "87%", label = "of viewers keep watching until the end", variant = "center" }: Partial<BigStatProps>) {
+  const { width: W, height: H } = useVideoConfig(), canvas = { width: W, height: H };
+  const { round, min } = Math;   // what the block's expressions use
+  const { bg, text, accent, accent2, fontDisplay, density } = useTheme();
+  return <Layers camera={{
+      animations: [{ property: "zoom", keyframes: [{ frame: 0, value: 1.1 }, { frame: 90, value: 1, easing: "drift" }] }],
+    }} items={[
+      { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
+      {
+        id: "glow",
+        type: "circle",
+        x: round(canvas.width * 0.1),
+        y: round(canvas.height * 0.5),
+        width: round(min(canvas.width, canvas.height) * 1.1),
+        fill: accent,
+        opacity: 0.12,
+        blur: 120,
+        animations: [
+          { property: "scale", keyframes: [{ frame: 0, value: 0.9 }, { frame: 150, value: 1.1, easing: "drift" }] },
+          {
+            property: "x",
+            keyframes: [
+              { frame: 0, value: round(canvas.width * 0.1) },
+              { frame: 180, value: round(canvas.width * 0), easing: "drift" },
+            ],
+          },
+        ],
+      },
+      {
+        id: "glow2",
+        type: "circle",
+        x: round(canvas.width * 0.9),
+        y: round(canvas.height * 0.5),
+        width: round(min(canvas.width, canvas.height) * 0.8),
+        fill: accent2,
+        opacity: 0.072,
+        blur: 140,
+        animations: [
+          {
+            property: "y",
+            keyframes: [
+              { frame: 0, value: round(canvas.height * 0.5) },
+              { frame: 180, value: round(canvas.height * 0.4), easing: "drift" },
+            ],
+          },
+          { property: "scale", keyframes: [{ frame: 0, value: 1.1 }, { frame: 150, value: 0.9, easing: "drift" }] },
+        ],
+      },
+      {
+        id: "stack",
+        type: "group",
+        x: variant == 'left' ? round(canvas.width * 0.08) : 0,
+        y: 0,
+        width: round(canvas.width * (variant == 'left' ? 0.84 : 1)),
+        height: canvas.height,
+        layout: {
+          direction: variant == 'split' ? 'row' : 'column',
+          gap: round(min(canvas.width, canvas.height) * (variant == 'split' ? 0.06 : 0.03) * density),
+          align: variant == 'left' ? 'start' : 'center',
+          justify: "center",
+        },
+        children: [
+          {
+            id: "value",
+            type: "text",
+            content: value,
+            fontSize: round(min(canvas.width, canvas.height) * (variant == 'split' ? 0.22 : 0.3)),
+            color: accent,
+            fontWeight: 900,
+            textAlign: variant == 'left' ? 'left' : 'center',
+            maxWidth: round(canvas.width * (variant == 'split' ? 0.5 : 0.9)),
+            lineHeight: 1,
+            animations: [
+              { property: "scale", keyframes: [{ frame: 0, value: 0.8, easing: "pop" }, { frame: 22, value: 1 }] },
+              { property: "opacity", keyframes: [{ frame: 0, value: 0 }, { frame: 10, value: 1 }] },
+            ],
+            fontFamily: fontDisplay,
+          },
+          {
+            id: "label",
+            type: "text",
+            content: label,
+            fontSize: round(min(canvas.width, canvas.height) * 0.05),
+            color: text,
+            textAlign: variant == 'left' ? 'left' : 'center',
+            maxWidth: round(canvas.width * (variant == 'split' ? 0.36 : 0.72)),
+            maxLines: 3,
+            minFontSize: round(min(canvas.width, canvas.height) * 0.032),
+            startFrame: 14,
+            animations: [
+              { property: "opacity", keyframes: [{ frame: 0, value: 0 }, { frame: 14, value: 1, easing: "glide" }] },
+              { property: "y", keyframes: [{ frame: 0, value: 24, easing: "land" }, { frame: 18, value: 0 }] },
+            ],
+            fontFamily: fontDisplay,
+          },
+        ],
+      },
+      { id: "sfx-hit", type: "audio", src: "sfx:pop", startFrame: 4, volume: 0.5 },
+    ]} />;
+}

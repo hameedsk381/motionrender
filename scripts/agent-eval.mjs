@@ -142,7 +142,8 @@ function measure(brief, dir) {
   const source = candidates.find(file => existsSync(join(dir, file)));
   facts.review = null;
   if (source) {
-    const made = mr(dir, ['make', source, '--json', '--every', '30'], { timeout: 600_000 });
+    // MR_WRITE_COMPOSITION=1: a .tsx has no composition.json any more; the judge's screen-text reader wants the built composition, so it is written for this one run.
+    const made = mr(dir, ['make', source, '--json', '--every', '30'], { timeout: 600_000, env: { ...process.env, MR_WRITE_COMPOSITION: '1' } });
     try {
       const json = JSON.parse(made.stdout.slice(made.stdout.indexOf('{')));
       facts.review = { errors: (json.review?.errors?.length ?? 0) + (json.problems?.length ?? 0), warnings: json.review?.warnings?.length ?? 0, problems: [...(json.problems ?? []), ...(json.review?.errors ?? []).map(e => e.message)] };
