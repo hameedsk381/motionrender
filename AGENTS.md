@@ -88,7 +88,7 @@ Add to `.cursor/mcp.json`:
 | `motionrender_adapt_aspect` | `file`, `aspect`, `output?` | Adapts a composition to another aspect ratio (`9:16`, `16:9`, `1:1`, `4:5`, `3:4` or `WIDTHxHEIGHT`). Overwrites the input unless `output` is given. |
 | `motionrender_batch_render` | `file`, `data`, `outputPattern`, `limit?`, `scale?` | Renders one personalised video per row of a JSON array (or a `rows.json` path) from a template composition; `outputPattern` can use `{{variables}}`, e.g. `out/{{name}}.mp4`. |
 | `motionrender_transcribe_audio` | `audio`, `output?`, `language?` | Transcribes an audio file into word-level timestamps and subtitle cues for kinetic captions. |
-| `motionrender_schema` | `kind?` | The JSON Schema of a `composition` or an `explainer` script. Read it before writing either by hand. |
+| `motionrender_schema` | `kind?`, `scene?`, `layer?`, `list?` | The JSON Schema of a `composition` or an `explainer` script, or one scene kind or layer type of it (the whole composition schema is about 450 KB). |
 | `motionrender_explainer_kinds` | *(none)* | Every explainer scene kind with what it shows, when to use it and a valid example. |
 | `motionrender_explainer_validate` | `file` or `script` | Checks an explainer script and lists every problem with its path. |
 | `motionrender_make_video` | `file` or `script`+`outputDir`, `render?` (`draft`/`final`), `voice?`, `output?`, `allowCode?` | **The quick path.** Validates, builds, runs the design review and returns every problem at once plus one contact-sheet image of the whole video; optionally renders a quick half-size draft or the final MP4. Nothing is rendered over review errors. Use this instead of separate validate, compile, still, review and render calls. |
@@ -176,7 +176,7 @@ For a video that teaches one idea, write the script instead of the layers:
        ↓
 Real numbers: `mr facts country India internet_users` (or `wikipedia`, `exchange`), or the motionrender_facts tool
        ↓
-Write explainer.json   (`mr schema --explainer` lists every field)
+Write explainer.json   (`mr schema --explainer --kind stat` gives one scene kind's fields; `--list` names the kinds)
        ↓
 `mr make explainer.json --no-voice`   (ONE call: validates, builds, reviews and draws one contact sheet of the whole video; every problem at once)
        ↓

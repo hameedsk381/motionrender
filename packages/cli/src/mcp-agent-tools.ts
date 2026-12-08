@@ -11,6 +11,7 @@ import { gatherFacts, lookupSchema } from '@ove/ai';
 import { buildExplainer } from './explainer';
 import { makeReport, makeVideo, type MakeRender } from './make';
 import { initProject, skillsRoot } from './init';
+import { schemaSlice, sliceNames } from './schema-slice';
 
 type ToolResult = { content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[]; isError: boolean };
 const reply = (text: string, isError = false): ToolResult => ({ content: [{ type: 'text', text }], isError });
@@ -34,8 +35,8 @@ export const AGENT_TOOLS = [
   },
   {
     name: 'motionrender_schema',
-    description: 'The JSON Schema for a MotionRender composition or an explainer script. Read it before writing either by hand; it lists every field, default and limit.',
-    inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['composition', 'explainer', 'video-plan'], description: 'Which schema (default composition)' } } },
+    description: 'The JSON Schema for a MotionRender composition or an explainer script: every field, default and limit. The whole composition schema is about 450 KB, so ask for the part you are writing: scene (an explainer scene kind, e.g. "stat") or layer (a composition layer type, e.g. "text"); list: true names them.',
+    inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['composition', 'explainer', 'video-plan'], description: 'Which schema (default composition)' }, scene: { type: 'string', description: 'One explainer scene kind only (with kind explainer), e.g. stat' }, layer: { type: 'string', description: 'One composition layer type only, e.g. text' }, list: { type: 'boolean', description: 'Name the scene kinds (explainer) or layer types (composition) instead' } } },
   },
   {
     name: 'motionrender_plan_validate',
@@ -139,8 +140,13 @@ const problems = (error: z.ZodError) => error.issues.map(issue => `${issue.path.
 
 export async function handleAgentTool(name: string, args: Record<string, any>): Promise<ToolResult | undefined> {
   switch (name) {
-    case 'motionrender_schema':
-      return reply(json(args.kind === 'explainer' ? explainerJsonSchema : args.kind === 'video-plan' ? videoPlanJsonSchema : compositionJsonSchema));
+    case 'motionrender_schema': {
+      const whole: Record<string, any> = args.kind === 'explainer' || args.scene ? explainerJsonSchema : args.kind === 'video-plan' ? videoPlanJsonSchema : compositionJsonSchema, key = whole === explainerJsonSchema ? 'kind' : 'type';
+      if (whole === videoPlanJsonSchema) return reply(json(whole));
+      if (args.list) return reply(sliceNames(whole, key).join(', '));
+      const part = key === 'kind' ? args.scene : args.layer;
+      try { return reply(json(part ? schemaSlice(whole, key, String(part)) : whole)); } catch (error) { return reply((error as Error).message, true); }
+    }
 
     case 'motionrender_plan_validate': {
       const { spec } = await readPlan(args), parsed = videoPlanSchema.safeParse(spec);

@@ -3,6 +3,7 @@
 // to create, inspect, validate, review, and render video compositions via stdio JSON-RPC 2.0.
 import readline from 'node:readline';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { appendFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { createProvider, refineVideo, writeCompositionProject, planBatch, renderBatch, captionAudio, createLaunchReel, type ComposeOptions } from '@ove/ai';
 import { loadComposition, renderMedia, renderStill, reviewComposition, reviewRepairTasks, measureMedia, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, compileProduction } from '@ove/core';
@@ -18,7 +19,7 @@ import { buildReact } from './build';
 const TOOLS = [
   {
     name: 'motionrender_create_video',
-    description: 'Create a new motion graphics video composition from a prompt or creative brief. Generates a valid composition.json with typography, animations, camera moves, and themes.',
+    description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Create a new motion graphics video composition from a prompt or creative brief. Generates a valid composition.json with typography, animations, camera moves, and themes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -173,7 +174,7 @@ const TOOLS = [
   },
   {
     name: 'motionrender_launch_reel',
-    description: 'Generate an end-to-end 15-second kinetic product launch video from a website URL or screenshot image. Automatically captures hero section, parses brand colors & typography, and synthesizes 4 synchronized narrative beats with voiceover.',
+    description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Generate an end-to-end 15-second kinetic product launch video from a website URL or screenshot image. Automatically captures hero section, parses brand colors & typography, and synthesizes 4 synchronized narrative beats with voiceover.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -223,7 +224,7 @@ const TOOLS = [
   },
   {
     name: 'motionrender_refine_video',
-    description: 'Apply natural language edits to an existing composition.json (e.g. "make the title larger and change accent color to gold").',
+    description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Apply natural language edits to an existing composition.json (e.g. "make the title larger and change accent color to gold").',
     inputSchema: {
       type: 'object',
       properties: {
@@ -235,6 +236,23 @@ const TOOLS = [
     }
   }
 ];
+
+/**
+ * With MR_TRACE_FILE set (agent evaluations), each tool call is one trace line, like a command on the command line: the main tools are written as the
+ * command they stand for (motionrender_make_video as `make`), so an agent working through MCP is measured the same way as one using `mr`.
+ */
+function traceToolCall(name: string, args: Record<string, any>, started: number, error?: string) {
+  const file = process.env.MR_TRACE_FILE; if (!file) return;
+  const as: Record<string, () => string[]> = {
+    motionrender_make_video: () => ['make', String(args.file ?? 'script'), ...(args.render === 'draft' || args.render === 'final' ? [`--${args.render}`] : [])],
+    motionrender_render_video: () => ['render', String(args.file ?? '')], motionrender_review_video: () => ['review', String(args.file ?? '')],
+    motionrender_guide: () => ['guide', ...(args.name ? [String(args.name)] : [])], motionrender_reel: () => ['reel', String(args.action ?? ''), String(args.dir ?? '')],
+    motionrender_schema: () => ['schema', ...(args.kind ? [`--${args.kind}`] : [])],
+  };
+  const argv = as[name]?.() ?? [`mcp:${name}`];
+  const reason = error?.split(/\r?\n/).filter(Boolean).pop()?.slice(0, 200);
+  try { appendFileSync(file, JSON.stringify({ at: new Date(started).toISOString(), argv, ms: Date.now() - started, exit: error ? 1 : 0, via: 'mcp', ...(reason ? { error: reason } : {}) }) + '\n'); } catch { /* the trace never breaks a tool */ }
+}
 
 export async function runMcp(_argv: string[]) {
   // During stdio MCP communication, standard stdout is reserved exclusively for JSON-RPC messages.
@@ -301,7 +319,10 @@ export async function runMcp(_argv: string[]) {
       } else if (method === 'tools/call') {
         const toolName = params?.name;
         const args = params?.arguments ?? {};
-        const result = await handleToolCall(toolName, args);
+        const started = Date.now();
+        let result;
+        try { result = await handleToolCall(toolName, args); } catch (error) { traceToolCall(toolName, args, started, (error as Error).message); throw error; }
+        traceToolCall(toolName, args, started, result?.isError ? String((result.content?.find(c => c.type === 'text') as { text?: string } | undefined)?.text ?? 'failed') : undefined);
         send({
           jsonrpc: '2.0',
           id,

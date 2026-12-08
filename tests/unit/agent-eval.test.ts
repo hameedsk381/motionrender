@@ -58,9 +58,28 @@ describe('renderReport', () => {
     const text = renderReport([{ id: 'launch-15s', agentSeconds: 240, trace: summariseTrace(trace), verdict, agent: { costUsd: 1.234, summary: 'Made a launch video.' } }], { package: 'motionrender@0.12.5', runner: 'claude', at: Date.UTC(2026, 11, 7, 10, 0) });
     expect(text).toContain('| launch-15s | FAIL |');
     expect(text).toContain('$1.23');
-    expect(text).toContain('FAIL copy: missing: relay.dev');
+    expect(text).toContain('FAIL copy: missing from the source: relay.dev');
     expect(text).toContain('Failed commands: make video.tsx --every');
-    expect(text).toContain('0 of 1 briefs passed');
+    expect(text).toContain('0 of 1 runs passed');
+  });
+  it('lists a run whose agent never started apart, without counting it, and gives a pass rate per brief over repeats', () => {
+    const ok = judge(brief, good), bad = judge(brief, { ...good, seconds: 22 });
+    const broken = { pass: false, score: 0, runnerError: true, checks: [{ id: 'runner', ok: false, detail: 'the agent did not run: exit 1 after 5.1 s and no mr commands' }] };
+    const text = renderReport([
+      { id: 'x#1', brief: 'x', trace: {}, verdict: ok }, { id: 'x#2', brief: 'x', trace: {}, verdict: bad }, { id: 'x#3', brief: 'x', trace: {}, verdict: broken },
+    ], { package: 'p', runner: 'codex', at: 0 });
+    expect(text).toContain('| x#3 | RUNNER ERROR |');
+    expect(text).toContain('- x: 1 of 2');
+    expect(text).toContain('**1 of 2 runs passed.** 1 run could not start the agent and is not counted');
+  });
+});
+
+describe('copy on screen', () => {
+  it('judges the copy by what was drawn when the screen could be read, and by the source otherwise', () => {
+    const drawnOnly = judge(brief, { ...good, copyMissing: [], copyOffScreen: ['relay.dev'] }).checks.find((c: { id: string }) => c.id === 'copy');
+    expect(drawnOnly).toMatchObject({ ok: false, detail: 'missing on screen: relay.dev' });
+    expect(judge(brief, { ...good, copyOffScreen: [] }).checks.find((c: { id: string }) => c.id === 'copy').detail).toContain('drawn on screen');
+    expect(judge(brief, good).checks.find((c: { id: string }) => c.id === 'copy').detail).toContain('found in the source');
   });
 });
 

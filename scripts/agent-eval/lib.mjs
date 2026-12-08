@@ -33,7 +33,11 @@ export function judge(brief, facts) {
   if (need.audio) add('sound', facts.audio, facts.audio ? 'has an audio track' : 'no audio track');
   if (need.audio && need.loudness !== undefined && facts.audio) add('loudness', facts.loudness !== undefined && Math.abs(facts.loudness - need.loudness) <= 3, `${facts.loudness?.toFixed?.(1) ?? 'unmeasured'} LUFS, wanted ${need.loudness} ±3`);
   add('review', facts.review && facts.review.errors === 0, facts.review ? `${facts.review.errors} errors, ${facts.review.warnings} warnings${facts.review.problems?.length ? `; ${facts.review.problems[0]}` : ''}` : 'the source could not be found or built');
-  if (need.copy?.length) add('copy', facts.copyMissing.length === 0, facts.copyMissing.length ? `missing: ${facts.copyMissing.join(' | ')}` : `${need.copy.length} required phrases found`);
+  // On screen when the screen could be read (facts.copyOffScreen), otherwise in the source: a phrase written into a file but never drawn is not delivered.
+  if (need.copy?.length) {
+    const onScreen = Array.isArray(facts.copyOffScreen), missing = onScreen ? facts.copyOffScreen : facts.copyMissing;
+    add('copy', missing.length === 0, missing.length ? `missing ${onScreen ? 'on screen' : 'from the source'}: ${missing.join(' | ')}` : `${need.copy.length} required phrases ${onScreen ? 'drawn on screen' : 'found in the source (the screen could not be read)'}`);
+  }
   add('not black', (facts.blackSeconds ?? 0) < 1.5, `${(facts.blackSeconds ?? 0).toFixed(1)} s of black`);
   add('not frozen', (facts.frozenShare ?? 0) < 0.4, `${Math.round((facts.frozenShare ?? 0) * 100)}% of the picture frozen`);
   const passed = checks.filter(c => c.ok).length;
@@ -45,7 +49,7 @@ export function renderReport(runs, meta) {
     '| Brief | Result | Score | Agent time | Commands | Failed | make / render | Cost |', '|---|---|---|---|---|---|---|---|'];
   for (const run of runs) {
     const t = run.trace ?? {}, a = run.agent ?? {};
-    lines.push(`| ${run.id} | ${run.verdict.pass ? 'pass' : 'FAIL'} | ${run.verdict.score}% | ${run.agentSeconds ?? '?'} s | ${t.commands ?? 0} | ${t.failed ?? 0} | ${t.makes ?? 0} / ${t.renders ?? 0} | ${a.costUsd !== undefined ? `$${a.costUsd.toFixed(2)}` : 'n/a'} |`);
+    lines.push(`| ${run.id} | ${run.verdict.runnerError ? 'RUNNER ERROR' : run.verdict.pass ? 'pass' : 'FAIL'} | ${run.verdict.score}% | ${run.agentSeconds ?? '?'} s | ${t.commands ?? 0} | ${t.failed ?? 0} | ${t.makes ?? 0} / ${t.renders ?? 0} | ${a.costUsd !== undefined ? `$${a.costUsd.toFixed(2)}` : 'n/a'} |`);
   }
   for (const run of runs) {
     lines.push('', `## ${run.id}`, '', ...run.verdict.checks.map(c => `- ${c.ok ? 'ok  ' : 'FAIL'} ${c.id}: ${c.detail}`));
@@ -53,7 +57,11 @@ export function renderReport(runs, meta) {
     if (run.trace?.guidesRead) lines.push(`Guides read: ${run.trace.guidesRead.join(', ') || 'none'}`);
     if (run.agent?.summary) lines.push('', `Agent's own summary: ${String(run.agent.summary).slice(0, 400).replace(/\s+/g, ' ')}`);
   }
-  const passed = runs.filter(r => r.verdict.pass).length;
-  lines.push('', `**${passed} of ${runs.length} briefs passed.**`);
+  // A run whose agent never started says nothing about the agent: it is listed, not counted.
+  const scored = runs.filter(r => !r.verdict.runnerError), broken = runs.length - scored.length, passed = scored.filter(r => r.verdict.pass).length;
+  const byBrief = new Map();
+  for (const run of scored) { const id = run.brief ?? run.id, entry = byBrief.get(id) ?? { pass: 0, runs: 0 }; entry.runs++; if (run.verdict.pass) entry.pass++; byBrief.set(id, entry); }
+  if ([...byBrief.values()].some(entry => entry.runs > 1)) lines.push('', '## Pass rate by brief', '', ...[...byBrief].map(([id, e]) => `- ${id}: ${e.pass} of ${e.runs}`));
+  lines.push('', `**${passed} of ${scored.length} runs passed.**${broken ? ` ${broken} run${broken === 1 ? '' : 's'} could not start the agent and ${broken === 1 ? 'is' : 'are'} not counted: fix the runner and run ${broken === 1 ? 'it' : 'them'} again.` : ''}`);
   return lines.join('\n') + '\n';
 }

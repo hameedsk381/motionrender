@@ -6,7 +6,7 @@ const variables = ['--var', '--vars'];
 const renderValues = ['--output', '--format', '--codec', '--frames', '--crf', '--bitrate', '--audio-bitrate', '--scale', '--supersample', '--loudness', '--concurrency', '--preset', '--workers', '--chunk-size', '--token', '--batch', '--aspect'];
 export const commandSpecs: Record<string, Spec> = {
   init: { values: [], flags: ['--force', '--no-skill', '--react', '--composition'], positionals: 1 },
-  schema: { values: ['--output'], flags: ['--explainer'] },
+  schema: { values: ['--output', '--kind', '--layer'], flags: ['--explainer', '--list'] },
   soundtrack: { values: ['--audio', '--output'], positionals: 1 },
   doctor: {},
   cache: { values: ['--older-than'], positionals: 1 },

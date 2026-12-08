@@ -9,6 +9,16 @@ import { skillsRoot } from './init';
 export const MCP_COMMAND = { command: 'npx', args: ['-y', 'motionrender', 'mcp'] };
 /** For a machine or image that already has motionrender installed: no download on first use. */
 export const MCP_COMMAND_LOCAL = { command: 'mr', args: ['mcp'] };
+/**
+ * The MCP command for a project, pinned to one version: the motionrender installed in the project when there is one (npx then runs that copy
+ * without downloading), otherwise the version doing the setup. An unpinned `npx -y motionrender` would fetch whatever npm has that day, so the
+ * MCP server could disagree with the project's own `mr` about the schema, the looks and the checks.
+ */
+export async function pinnedMcpCommand(dir: string): Promise<{ command: string; args: string[] }> {
+  const versionOf = async (file: string | URL) => { try { const pkg = JSON.parse(await readFile(file, 'utf8')); return pkg.name === 'motionrender' && typeof pkg.version === 'string' ? pkg.version as string : undefined; } catch { return undefined; } };
+  const version = await versionOf(join(dir, 'node_modules', 'motionrender', 'package.json')) ?? await versionOf(new URL('../package.json', import.meta.url));
+  return version ? { command: 'npx', args: ['-y', `motionrender@${version}`, 'mcp'] } : MCP_COMMAND;
+}
 export type McpClient = 'claude-code' | 'claude-desktop' | 'codex' | 'cursor';
 export const mcpClients: McpClient[] = ['claude-code', 'claude-desktop', 'codex', 'cursor'];
 
@@ -30,11 +40,11 @@ MotionRender (\`motionrender\`, short \`mr\`) turns JSON into frame-exact video.
    **A faceless voiced short (any language, Telugu included) or a 3D-scene explainer is its own route:** \`mr guide reel\`, then \`mr reel init <dir>\` (add \`--template 3d\` for a code-built 3D scene), write the lines in \`reel.json\`, \`mr reel voice\` and \`mr reel build\`. Telugu text and voice work out of the box; do not rebuild this as an explainer.json.
    Rules the design review enforces, so write to them from the start: labels 24px+, body text 26px+, lineHeight 1.2+ on large type, one scale of 5-8 font sizes with no near-equal pairs, about 40 words or fewer on screen, contrast 3:1+, text out of the top 8%, bottom 18% and right 11% of a 9:16 frame, \`export.loudness\` set in \`config\` (-16, or -14 for vertical social), and enough frames in each \`sfx:\` \`<Sequence>\`. For a spoken narration, record each line with \`mr voice "<what is said>"\` (a free Edge voice: needs internet, no key; it saves the audio and the time of every word under assets/ and prints the length in frames and the lines to paste), cut each scene to its line (a stop, a number or a picture appears as its line begins), lower the music bed to about 0.25, and use \`<Captions words={...} />\` from \`motionrender/react\` for word-by-word captions.
 2. **Explainer** (a quick narrated video that teaches one idea from a fixed set of scene kinds, with spoken lines: fast, but every video shares the same scene library, so use it for drafts and short lessons, not for a video that must look made for its subject): write an \`explainer.json\`. Run \`mr explainer kinds\` for the scene kinds and an example of each, and \`mr schema --explainer\` for every field. This is the fastest route to something good.
-   **Art-direct every scene from its content, do not leave it all to auto:** a scene's \`variant\` (\`mr schema --explainer\`, and \`mr explainer kinds\` for what each kind can be) decides how its content is drawn, so pick it for what the scene says: steps with details as a \`ladder\`, five short steps as a \`list\`, two options as \`versus\`, a share as a \`ring\`. Leave a scene on auto only when the engine's pick fits; it then varies the drawing by topic. Mix scene kinds across the video (a stat, a chart, a quote, a route) rather than the same card three times, and set \`design\` fields (\`header\`, \`progress\`, \`captions\`, \`layout\`) to suit the subject.
+   **Art-direct every scene from its content, do not leave it all to auto:** a scene's \`variant\` (\`mr schema --explainer --kind stat\` for one kind, and \`mr explainer kinds\` for what each kind can be) decides how its content is drawn, so pick it for what the scene says: steps with details as a \`ladder\`, five short steps as a \`list\`, two options as \`versus\`, a share as a \`ring\`. Leave a scene on auto only when the engine's pick fits; it then varies the drawing by topic. Mix scene kinds across the video (a stat, a chart, a quote, a route) rather than the same card three times, and set \`design\` fields (\`header\`, \`progress\`, \`captions\`, \`layout\`) to suit the subject.
    **Start from the subject's own sequence, not a stock list of scenes:** \`mr explainer outline "<what the video explains>"\` proposes which scene kinds the subject calls for and in what order (a process wants steps or a route, a comparison two sides, a figure a stat and a chart, a history a timeline), with the drawings each can take. It proposes fewer scenes when the brief supports fewer; do not pad. Write the script against it, changing it where you know the story better.
    **The look is made from the subject:** \`look\` defaults to \`auto\`, which reads what the script is about, takes the family of design its words point to (news reads as newsprint, security as terminal, climate as forest), then turns its colours and chooses its type, texture, motion, transition, header, progress bar and captions from that subject, so two videos on different subjects do not share a board. Leave it on \`auto\` unless the brief names a look or brand; \`mr explainer looks\` lists the 13 fixed designs you can name instead, and \`design\` and \`colors\` in the script change parts of any look.
    An explainer script needs \`topic\` and, for a \`route\` scene, a \`cue\` and at most 8 stops in \`via\`; set \`handle\` and keep \`topic\` short so the header does not collide. Check the voiced build too: captions can overlap a scene that a silent build passes.
-3. **Composition** (anything else: reels, promos, product videos, kinetic type): write a \`composition.json\` against \`mr schema\`. Start from \`mr init <dir>\` and add ready-made scenes with \`mr add\` (\`mr blocks\` lists them) rather than from nothing.
+3. **Composition** (anything else: reels, promos, product videos, kinetic type): write a \`composition.json\` against the schema: read only the layer types you use (\`mr schema --layer text\`, \`mr schema --list\` names them; the whole schema is about 450 KB). Start from \`mr init <dir>\` and add ready-made scenes with \`mr add\` (\`mr blocks\` lists them) rather than from nothing.
 
 ## The loop (two calls, not eight)
 1. Write the video (\`video.tsx\`), the script or the composition.
@@ -112,7 +122,7 @@ export async function setupAgents(dir: string, options: SetupOptions = {}): Prom
   const agents = join(dir, 'AGENTS.md'), claude = join(dir, 'CLAUDE.md');
   note(agents, await putBlock(agents, agentInstructions(), options.force === true));
   note(claude, await putBlock(claude, claudeInstructions(), options.force === true));
-  const command = options.local ? MCP_COMMAND_LOCAL : MCP_COMMAND;
+  const command = options.local ? MCP_COMMAND_LOCAL : await pinnedMcpCommand(dir);
   note(join(dir, '.mcp.json'), await putMcpJson(join(dir, '.mcp.json'), command));
   note(join(dir, '.cursor', 'mcp.json'), await putMcpJson(join(dir, '.cursor', 'mcp.json'), command));
   note(join(dir, '.codex', 'config.toml'), await putCodexToml(join(dir, '.codex', 'config.toml'), command));
