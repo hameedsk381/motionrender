@@ -18,6 +18,7 @@ import { addBlock, applyTheme, emptyComposition, listBlocks, listThemes, readBlo
 import { playerScript } from './dev';
 import { composeSmart } from './compose-source';
 import { makeThumbnail } from './thumbnail';
+import { projectStoreOptions, saveJobProject } from './video-project';
 
 export type AiStudioOptions = {
   /** Where the stock libraries live; tests point these at a stand-in. */
@@ -59,7 +60,7 @@ export const studioApp = { dir: fileURLToPath(new URL('../studio', import.meta.u
 export function jobEnvFor(store: FsProjectStore, requireProvider: (who: Principal) => AiProvider, providerInfo: (who: Principal) => { provider?: string; model?: string }, local: boolean) {
   return (who: Principal): JobEnv => ({
     who, paths: createFsPaths(store, who, () => providerInfo(who), { confine: !local }), provider: () => requireProvider(who), providerInfo: () => providerInfo(who), assets: id => store.assets(who, id),
-    capabilities: { composeSmart, narrate, makeThumbnail },
+    capabilities: { composeSmart, narrate, makeThumbnail, saveProject: saveJobProject },
     ...(local ? { local: { inputFile: localInputFile } } : {}),
   });
 }
@@ -74,7 +75,7 @@ export async function startAiStudio(options: AiStudioOptions = {}): Promise<AiSt
   const providerInfo = () => ({ provider: provider?.id, model: provider?.model });
 
   // Projects are reached only through the store, as one principal: you.
-  const store = new FsProjectStore(root);
+  const store = new FsProjectStore(root, projectStoreOptions);
   const runner = createJobRunner(jobEnvFor(store, requireProvider, providerInfo, true));
   const queue = new InProcessQueue(runner.run);
   const app = createApp({

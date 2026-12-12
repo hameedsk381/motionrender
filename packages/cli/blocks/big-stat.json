@@ -139,6 +139,8 @@
           "fontWeight": 900,
           "textAlign": "{{variant == 'left' ? 'left' : 'center'}}",
           "maxWidth": "{{round(canvas.width * (variant == 'split' ? 0.5 : 0.9))}}",
+      "maxLines": 1,
+      "minFontSize": "{{round(min(canvas.width, canvas.height) * 0.1)}}",
           "lineHeight": 1,
           "animations": [
             {

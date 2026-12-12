@@ -22,7 +22,7 @@ export default function BigStat({ value = "87%", label = "of viewers keep watchi
   const { bg, text, accent, accent2, fontDisplay, density } = useTheme();
   return <Layers camera={{
       animations: [{ property: "zoom", keyframes: [{ frame: 0, value: 1.1 }, { frame: 90, value: 1, easing: "drift" }] }],
-    }} items={[
+    }} transition={meta.transition} items={[
       { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       {
         id: "glow",
@@ -87,6 +87,8 @@ export default function BigStat({ value = "87%", label = "of viewers keep watchi
             fontWeight: 900,
             textAlign: variant == 'left' ? 'left' : 'center',
             maxWidth: round(canvas.width * (variant == 'split' ? 0.5 : 0.9)),
+            maxLines: 1,
+            minFontSize: round(min(canvas.width, canvas.height) * 0.1),
             lineHeight: 1,
             animations: [
               { property: "scale", keyframes: [{ frame: 0, value: 0.8, easing: "pop" }, { frame: 22, value: 1 }] },

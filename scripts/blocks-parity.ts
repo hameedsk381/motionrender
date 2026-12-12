@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRenderer, ffmpegPath, loadComposition } from '../packages/core/src/index';
-import { addBlock, emptyComposition, listBlocks } from '../packages/cli/src/blocks';
+import { addBlock, copyBlockFiles, emptyComposition, listBlocks } from '../packages/cli/src/blocks';
 import { buildVideoSource } from '../packages/cli/src/build';
 
 const args = process.argv.slice(2), option = (name: string) => { const at = args.indexOf(name); return at < 0 ? undefined : args[at + 1]; };
@@ -37,7 +37,9 @@ for (const block of blocks) {
     // The old way.
     let base: any = emptyComposition('t', W, H);
     if (block.kind === 'overlay') base = { ...base, scenes: [{ id: 'main', name: 'Main', durationFrames: block.durationFrames, layers: [{ id: 'plate', type: 'rect', x: 0, y: 0, width: W, height: H, fill: '#202733' }] }] };
-    const old = loadComposition((addBlock(base, block, {}) as any).composition);
+    const added = addBlock(base, block, {}) as any;
+    await copyBlockFiles(added.files, dir);   // the old block's React bundle, if it has one
+    const old = loadComposition(added.composition);
     const oldSounds = old.scenes.flatMap(scene => soundsIn(scene.layers, scene.startFrame ?? 0)).sort();
     // The new way: the component alone in a video of its own length.
     const plate = block.kind === 'overlay' ? `<div style={{ position: 'absolute', inset: 0, background: '#202733' }} />` : '';
@@ -49,7 +51,7 @@ for (const block of blocks) {
     const neu = loadComposition(built.raw);
     const newSounds = built.manifest.media.filter(c => c.kind === 'audio').map(c => `${c.src}@${c.from}`).sort();
     const same = JSON.stringify(oldSounds) === JSON.stringify(newSounds);
-    const a = await createRenderer(old, { baseDir: dir, concurrency: 1, allowCode: false }), b = await createRenderer(neu, { baseDir: dir, concurrency: 1, allowCode: true });
+    const a = await createRenderer(old, { baseDir: dir, concurrency: 1, allowCode: true }), b = await createRenderer(neu, { baseDir: dir, concurrency: 1, allowCode: true });
     const scores: number[] = [];
     try {
       for (const frame of frames) {

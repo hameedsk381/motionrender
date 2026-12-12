@@ -32,7 +32,7 @@ export default function FxPunchIn({ footage = "" }: Partial<FxPunchInProps>) {
           ],
         },
       ],
-    }} items={[
+    }} transition={meta.transition} items={[
       { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       ...(footage ? [{
         id: "footage",

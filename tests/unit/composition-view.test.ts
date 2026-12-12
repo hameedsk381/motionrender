@@ -22,16 +22,19 @@ describe('what the React view of a composition cannot draw yet', () => {
     expect(unsupportedFeatures(composition)).toEqual([]);
   });
 
-  it('names gradient text, split rich text, grading and mattes instead of dropping them silently', () => {
+  it('names gradient text, split rich text, mattes instead of dropping them silently', () => {
     const composition = base([
       { id: 't', type: 'text', content: 'x', color: { type: 'linear', from: [0, 0], to: [10, 0], stops: [{ offset: 0, color: '#000000' }, { offset: 1, color: '#ffffff' }] } },
       { id: 's', type: 'text', spans: [{ text: 'a' }, { text: 'b' }], split: { by: 'words' } },
-      { id: 'g', type: 'rect', width: 10, height: 10, grade: { look: 'warm' } },
+      { id: 'g', type: 'rect', width: 10, height: 10, matte: { src: 'm.mp4' } },
     ]);
     const found = unsupportedFeatures(composition);
     expect(found).toContain('gradient text');
     expect(found).toContain('split rich text');
-    expect(found).toContain('colour grading');
+    expect(found).toContain('mattes and masks');
+    const graded = base([{ id: 'g', type: 'rect', width: 10, height: 10, grade: { look: 'warm' } }]);
+    (graded.scenes[0] as any).grade = { look: 'cool' };
+    expect(unsupportedFeatures(graded)).toEqual([]);   // a layer's grade and a scene's are drawn
   });
 
   it('names the layer types it has no view for', () => {

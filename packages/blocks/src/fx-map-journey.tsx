@@ -22,7 +22,7 @@ export default function FxMapJourney({ from = "San Francisco", to = "Tokyo", fro
   const { round, min } = Math;   // what the block's expressions use
   const string = String;
   const { bg, accent, fontBody } = useTheme();
-  return <Layers items={[
+  return <Layers transition={meta.transition} items={[
       { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       {
         id: "grid-v0",

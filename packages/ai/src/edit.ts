@@ -12,7 +12,7 @@ import { extractAudio, hasAudioStream, probe } from '@ove/ffmpeg';
 import { fillers } from '@ove/schema';
 import type { AiProvider, Transcript, TranscriptWord } from './providers';
 import { captionsStyle } from './captions';
-import { compositionRelative, validateTemplate, writeCompositionProject } from './project';
+import { compositionRelative, validateTemplate, writeCompositionProject, type ProjectWriter } from './project';
 
 export type CutSegment = { from: number; to: number };
 
@@ -132,6 +132,8 @@ export type EditOptions = {
   language?: string;
   /** Write into a directory that already has files. */
   force?: boolean;
+  /** How the finished composition is saved (default: composition.json). */
+  write?: ProjectWriter;
   signal?: AbortSignal;
   onProgress?: (message: string) => void;
 };
@@ -180,7 +182,7 @@ export async function editVideo(provider: AiProvider | undefined, options: EditO
     captionsSrc: captionsFile ? compositionRelative(outDir, captionsFile) : undefined,
   });
   validateTemplate(composition as any);
-  const written = await writeCompositionProject(outDir, composition, { force: options.force });
+  const written = await (options.write ?? writeCompositionProject)(outDir, composition as any, { force: options.force });
   return {
     dir: written.dir, composition: written.composition, captions: captionsFile,
     durationSeconds: composition.durationFrames / fps, sourceSeconds,

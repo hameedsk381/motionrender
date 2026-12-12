@@ -1,7 +1,7 @@
 // Revision history for AI-written compositions: every compose, refine and restore keeps the composition file as it was written, in
 // history/<name>/0001.json beside it, with an index of what produced it and what changed. Nothing is ever overwritten without a
 // copy, so a refine that went wrong is one restore away. Files are plain JSON, so they diff and commit like any other.
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
 export type RevisionKind = 'baseline' | 'compose' | 'refine' | 'edit' | 'import' | 'restore';
@@ -27,7 +27,33 @@ export type Revision = {
 };
 export type RevisionMeta = { kind: RevisionKind; label: string; brief?: string; provider?: string; model?: string; template?: string; attempts?: number; restoredFrom?: number };
 
-const historyDir = (compositionFile: string) => join(dirname(resolve(compositionFile)), 'history', basename(compositionFile).replace(/\.json$/i, ''));
+// A React video (video.tsx) is kept as one JSON bundle per revision, { "video.tsx": text, "props.json": text | null }, so it lists, diffs and restores like the rest.
+const isReactFile = (file: string) => /\.[jt]sx$/i.test(file);
+const historyDir = (compositionFile: string) => join(dirname(resolve(compositionFile)), 'history', basename(compositionFile).replace(/\.(json|[jt]sx)$/i, ''));
+const propsFileOf = (videoFile: string) => join(dirname(resolve(videoFile)), 'props.json');
+const parseJson = (text: string | undefined) => { try { return text ? JSON.parse(text.replace(/^﻿/, '')) : undefined; } catch { return undefined; } };
+
+/** What a React video's revision is made of: the component and the data beside it. */
+async function readReactBundle(videoFile: string): Promise<{ text: string; composition: any; props: any; frames: number }> {
+  const source = await readFile(resolve(videoFile), 'utf8');
+  const propsText = await readText(propsFileOf(videoFile));
+  const props = parseJson(propsText);
+  const bundle = { 'video.tsx': source, 'props.json': propsText ?? null };
+  const frames = Number(props?.composition?.durationFrames) || Number(/durationInFrames\s*:\s*(\d+)/.exec(source)?.[1]) || 0;
+  return { text: JSON.stringify(bundle, null, 2) + '\n', composition: props?.composition, props, frames };
+}
+
+/** A few short phrases about what changed between two React video revisions. */
+function summarizeReactChange(previous: any, next: { composition: any; props: any }, sourceChanged: boolean): string[] {
+  if (!previous) return [];
+  const before = parseJson(previous['props.json'] ?? undefined);
+  const changes = before?.composition && next.composition ? summarizeChange(before.composition, next.composition).filter(change => change !== 'layers or timing edited') : [];
+  if (!before?.composition && sourceChanged) changes.push('video.tsx edited');
+  if (JSON.stringify(before?.composition) !== JSON.stringify(next.composition) && !changes.length) changes.push('scenes edited');
+  if (JSON.stringify(before?.narration) !== JSON.stringify(next.props?.narration)) changes.push(next.props?.narration ? 'narration added or changed' : 'narration removed');
+  if (JSON.stringify(before?.content) !== JSON.stringify(next.props?.content) && !before?.composition) changes.push('script changed');
+  return changes.slice(0, 6);
+}
 const indexFile = (compositionFile: string) => join(historyDir(compositionFile), 'index.json');
 const pad = (n: number) => String(n).padStart(4, '0');
 const readText = (file: string) => readFile(file, 'utf8').then(text => text, () => undefined);
@@ -100,6 +126,7 @@ export function summarizeChange(previous: any, next: any): string[] {
 
 /** Keeps the composition file as it is now as the next revision. */
 export async function saveRevision(compositionFile: string, meta: RevisionMeta): Promise<Revision> {
+  if (isReactFile(compositionFile)) return saveReactRevision(compositionFile, meta);
   const text = await readFile(resolve(compositionFile), 'utf8');
   const composition = JSON.parse(text.replace(/^﻿/, ''));
   const list = await listRevisions(compositionFile);
@@ -117,6 +144,20 @@ export async function saveRevision(compositionFile: string, meta: RevisionMeta):
   return revision;
 }
 
+async function saveReactRevision(videoFile: string, meta: RevisionMeta): Promise<Revision> {
+  const now = await readReactBundle(videoFile);
+  const list = await listRevisions(videoFile);
+  const last = list.at(-1);
+  const previous = last ? parseJson(await readText(join(historyDir(videoFile), last.file))) : undefined;
+  const n = (last?.n ?? 0) + 1;
+  const scenes = Array.isArray(now.composition?.scenes) ? now.composition.scenes.length : 0;
+  const revision: Revision = { n, file: `${pad(n)}.json`, at: new Date().toISOString(), ...meta, frames: now.frames, scenes, changes: summarizeReactChange(previous, now, previous?.['video.tsx'] !== JSON.parse(now.text)['video.tsx']) };
+  await mkdir(historyDir(videoFile), { recursive: true });
+  await writeFile(join(historyDir(videoFile), revision.file), now.text);
+  await writeFile(indexFile(videoFile), JSON.stringify([...list, revision], null, 2) + '\n');
+  return revision;
+}
+
 /** Before an AI change replaces a composition that has no history yet, keeps what is there as revision 1. */
 export async function ensureBaseline(compositionFile: string): Promise<Revision | undefined> {
   if ((await listRevisions(compositionFile)).length || (await readText(resolve(compositionFile))) === undefined) return undefined;
@@ -127,7 +168,13 @@ export async function ensureBaseline(compositionFile: string): Promise<Revision 
 export async function restoreRevision(compositionFile: string, n: number): Promise<Revision> {
   const found = (await listRevisions(compositionFile)).find(revision => revision.n === n);
   if (!found) throw new Error(`There is no revision ${n}`);
-  await copyFile(join(historyDir(compositionFile), found.file), resolve(compositionFile));
+  if (isReactFile(compositionFile)) {
+    const bundle = parseJson(await readText(join(historyDir(compositionFile), found.file)));
+    if (!bundle || typeof bundle['video.tsx'] !== 'string') throw new Error(`Revision ${n} cannot be read`);
+    await writeFile(resolve(compositionFile), bundle['video.tsx']);
+    if (typeof bundle['props.json'] === 'string') await writeFile(propsFileOf(compositionFile), bundle['props.json']);
+    else await rm(propsFileOf(compositionFile), { force: true });
+  } else await copyFile(join(historyDir(compositionFile), found.file), resolve(compositionFile));
   return saveRevision(compositionFile, { kind: 'restore', label: `Restored revision ${n}`, restoredFrom: n });
 }
 

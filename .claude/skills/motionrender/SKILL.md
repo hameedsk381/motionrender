@@ -244,9 +244,9 @@ Every audio and video asset is measured when a composition mentions `media`, so 
 ove ai edit ./raw/take.mp4 --out reel --max-silence 0.5
 ```
 
-- Turns a raw clip into an edited project: the clip's audio is transcribed with word timings, pauses longer than `--max-silence` seconds (default 0.5) and filler words (um, uh, erm…) plus immediate repeats become a cut list, and the project is written as `composition.json` + `composition.schema.json` + `assets/`. The result is one `video` layer per kept stretch (`trimStart` skips the removed source, the clip's own sound carried through, hard jump cuts between stretches) and a word-timed captions layer above the platform UI band.
+- Turns a raw clip into an edited project: the clip's audio is transcribed with word timings, pauses longer than `--max-silence` seconds (default 0.5) and filler words (um, uh, erm…) plus immediate repeats become a cut list, and the project is written as `video.tsx` + `props.json` + `assets/` (a small generated viewer draws the scenes in `props.json`; there is no `composition.json`). The result is one `video` layer per kept stretch (`trimStart` skips the removed source, the clip's own sound carried through, hard jump cuts between stretches) and a word-timed captions layer above the platform UI band.
 - `--width`/`--height` set the canvas (default 1080×1920, the clip centre-cropped with `objectFit: cover` — the standard landscape-talking-head-to-reel move); `--keep-fillers` leaves the ums in; `--no-captions` skips the captions layer; `--force` writes into a directory that already has files.
-- The output is an ordinary project: review it (`ove review reel/composition.json --output review.png`), tune it (the cut list is visible as the scene boundaries — delete a `clip-N` scene to restore a moment, or re-run with a different `--max-silence`), then render (`ove render reel/composition.json --output out.mp4`). Transcription needs a provider with `transcribe` (`--provider freellmapi`, or any adapter that implements it); everything else is local.
+- The output is an ordinary project: review it (`ove review reel/video.tsx --output review.png`), tune it (the cut list is visible as the scene boundaries in `props.json` — delete a `clip-N` scene to restore a moment, or re-run with a different `--max-silence`), then render (`ove render reel/video.tsx --output out.mp4`). Transcription needs a provider with `transcribe` (`--provider freellmapi`, or any adapter that implements it); everything else is local.
 
 ## Splitting a long recording into shorts
 
@@ -256,7 +256,7 @@ ove ai shorts ./raw/podcast.mp4 --out shorts --count 5 --min 15 --max 60
 
 - Transcribes the recording **once**, splits it into sentence runs (punctuation or a pause over `--max-silence` seconds ends one), and scores every window of whole sentences with a transparent rubric: a clean ending (2), a hook in the first sentence — question, direct address, number, or words like *best/never/secret/mistake* (2), speech density near 2.5 words a second (0–1), and a length near the 25–45 s sweet spot (0–1). The best `--count` non-overlapping windows are written as `shorts/short-01/`, `short-02/`, … each a full project.
 - Each short gets the same edited-reel shape as `ove ai edit` (silences and fillers tightened inside it, word-timed captions above the platform UI band, 1080×1920 centre-cropped). `--no-cut` keeps each short one continuous stretch; `--no-captions`, `--width/--height/--fps` work as there.
-- The rubric is a lead, not a verdict: the summary prints each short's time range, score and opening line — swap a weak pick by editing its `composition.json`, or re-run with different `--min/--max`. Very long recordings may exceed the transcription provider's upload limit; trim or split the source first.
+- The rubric is a lead, not a verdict: the summary prints each short's time range, score and opening line — swap a weak pick by editing its `props.json`, or re-run with different `--min/--max`. Very long recordings may exceed the transcription provider's upload limit; trim or split the source first.
 
 ## Media
 
@@ -329,6 +329,9 @@ These work in `layers`, group `children`, `scenes` and repeat bodies:
 Ready-made pieces you copy into a video, like a component library. A **block** is a scene (title, big number, quote, bullet list, numbered steps, stat grid, section divider, call to action, phone mockup, image with caption, icon row, split screen) or an overlay (lower third, badge, progress bar, handle). Scenes come with a slow camera push, drifting background shapes, a push transition and soft built-in sound effects, and new compositions get light motion blur; the picture blocks take a screenshot or photo (`--set image=shot.png`, or an asset id). Blocks are sized from the canvas, so each one fits 16:9, 9:16, 1:1 and 4:5, and they read their colours from a **theme** (`midnight`, `paper`, `neon`, `espresso`).
 
 ```sh
+mr add big-stat                              # copy a block's React source into ./blocks/ (edit it; use it in a <Sequence>)
+mr add big-stat my-video/video.tsx           # or beside a video.tsx
+# the JSON route (older): blocks added to a composition.json
 ove blocks                                   # list blocks and themes
 ove add title-hero reel/composition.json --aspect 9:16 --theme neon --set headline="Fresh roasted, daily"
 ove add stat-grid reel/composition.json      # appends a scene

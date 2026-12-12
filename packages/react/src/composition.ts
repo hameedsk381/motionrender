@@ -30,11 +30,10 @@ export function unsupportedFeatures(composition: CompositionData): string[] {
   const walk = (layers: Layer[], where: string) => {
     for (const layer of layers ?? []) {
       if (!supportedTypes.has(layer.type)) found.add(`${layer.type} layers (${where})`);
-      if (layer.grade) found.add('colour grading');
       if (layer.matte || layer.masked) found.add('mattes and masks');
-      if (layer.clipPath || layer.clip) found.add('group clipping');
+      if (layer.clipPath) found.add('group clipping by a path');
       if (layer.type === 'text' && layer.spans?.length && layer.split) found.add('split rich text');
-      if (layer.type === 'path' && ((layer.trimStart ?? 0) > 0 || (layer.trimEnd ?? 1) < 1 || layer.animations?.some((a: any) => a.property === 'd' || a.property === 'trimEnd' || a.property === 'trimStart'))) found.add('path trimming and morphing');
+      if (layer.type === 'path' && layer.animations?.some((a: any) => a.property === 'd')) found.add('path morphing');
       if (layer.type === 'react') found.add('nested react layers');
       if (layer.type === 'captions' && !Array.isArray(layer.cues)) found.add('captions read from a file');
       // Gradients fill and outline shapes; on text they would need the glyphs as a clip, which this view does not do yet.
@@ -45,7 +44,6 @@ export function unsupportedFeatures(composition: CompositionData): string[] {
   };
   composition.scenes.forEach(scene => {
     walk(scene.layers, `scene "${scene.id}"`);
-    if (scene.grade) found.add('colour grading');
     for (const t of [scene.transitionIn, scene.transitionOut]) if (t && !supportedTransitions.has(t.type)) found.add(`${t.type} transitions`);
   });
   if ((composition as any).export?.transparent) found.add('transparent output');
@@ -225,11 +223,35 @@ function svgPaint(value: any, offset = 0): { paint: string | undefined; defs: Re
   return { paint: `url(#${id})`, defs: [gradient] };
 }
 
+/** Path trimming: the part of the outline between trimStart and trimEnd (shares of its length, animatable), drawn as one dash of a path measured as length 1. */
+function trimProps(layer: Layer, frame: number): Record<string, unknown> {
+  const start = Math.min(1, Math.max(0, num(valueOf(layer, 'trimStart', frame), 0))), end = Math.min(1, Math.max(start, num(valueOf(layer, 'trimEnd', frame), 1)));
+  if (start <= 0 && end >= 1) return {};
+  return { pathLength: 1, strokeDasharray: `${end - start} 2`, strokeDashoffset: -start };
+}
+
 function strokeProps(layer: Layer, frame: number, offset = 0): { props: Record<string, unknown>; defs: ReactElement[] } {
   const stroke = valueOf(layer, 'stroke', frame), width = num(valueOf(layer, 'strokeWidth', frame), 1);
   if (!stroke || !(width > 0)) return { props: {}, defs: [] };
   const { paint, defs } = svgPaint(stroke, offset);
   return { props: { stroke: paint, strokeWidth: width, strokeLinecap: layer.lineCap ?? 'butt', strokeLinejoin: layer.lineJoin ?? 'miter', strokeDasharray: layer.strokeDash?.join(' ') }, defs };
+}
+
+const gradeLooks: Record<string, Record<string, number>> = { warm: { temperature: .35, saturation: .08, contrast: .06 }, cool: { temperature: -.35, tint: .04, contrast: .05 }, cinematic: { contrast: .22, saturation: -.1, temperature: -.1, shadows: .08, highlights: -.08, fade: .1 }, 'teal-orange': { contrast: .2, saturation: .12, temperature: .18, tint: -.05, shadows: .05 }, noir: { saturation: -1, contrast: .35, shadows: -.1 }, vivid: { saturation: .45, contrast: .15 }, faded: { fade: .3, saturation: -.2, contrast: -.1 } };
+/** Colour grading as an SVG filter (the same curve the canvas runtime draws): a tone table per channel, then saturation. The id comes from the numbers, so equal grades share one filter. */
+export function gradeFilter(grade: Record<string, any>): { css: string; def: ReactElement } {
+  const m: Record<string, number> = { ...(gradeLooks[grade.look] ?? {}) };
+  for (const k of ['exposure', 'contrast', 'saturation', 'temperature', 'tint', 'shadows', 'highlights', 'fade']) if (typeof grade[k] === 'number') m[k] = (m[k] ?? 0) + grade[k];
+  const key = JSON.stringify(m); let hash = 0; for (const ch of key) hash = (Math.imul(hash, 31) + ch.charCodeAt(0)) | 0;
+  const id = `ove-grade-${(hash >>> 0).toString(36)}`;
+  const e = m.exposure ?? 0, ct = m.contrast ?? 0, sat = m.saturation ?? 0, temp = m.temperature ?? 0, tint = m.tint ?? 0, sh = m.shadows ?? 0, hi = m.highlights ?? 0, fade = m.fade ?? 0;
+  const gain = [1 + .18 * temp - .04 * tint, 1 - .1 * tint, 1 - .18 * temp - .04 * tint];
+  const curve = (x: number, c: number) => { let v = x * Math.pow(2, e); v = (v - .5) * (1 + ct) + .5; v += sh * Math.pow(1 - x, 2) * .25 * (1 - x) + hi * x * x * .2; v *= c; v = fade * .12 + v * (1 - fade * .12); return Math.min(1, Math.max(0, v)); };
+  const table = (c: number) => Array.from({ length: 17 }, (_, i) => curve(i / 16, gain[c]!).toFixed(4)).join(' ');
+  const def = createElement('svg', { key: id, width: 0, height: 0, style: { position: 'absolute' } }, createElement('filter', { id, colorInterpolationFilters: 'sRGB' },
+    createElement('feComponentTransfer', null, createElement('feFuncR', { type: 'table', tableValues: table(0) }), createElement('feFuncG', { type: 'table', tableValues: table(1) }), createElement('feFuncB', { type: 'table', tableValues: table(2) })),
+    createElement('feColorMatrix', { type: 'saturate', values: String(Math.max(0, 1 + sat)) })));
+  return { css: `url(#${id})`, def };
 }
 
 /** One layer, drawn at a frame counted from the start of its scene (or block). */
@@ -251,7 +273,7 @@ export function drawLayer(layer: Layer, frame: number, key: string | number, ass
     content = createElement('svg', { width: diameter, height: diameter, style: { overflow: 'visible', display: 'block', transform: `translate(${-diameter / 2}px, ${-diameter / 2}px)` } }, createElement('defs', null, ...fill.defs, ...stroke.defs), createElement('circle', { cx: diameter / 2, cy: diameter / 2, r: diameter / 2, fill: fill.paint, ...stroke.props }));
   } else if (layer.type === 'path') {
     const fill = svgPaint(valueOf(layer, 'fill', local) ?? 'none'), stroke = strokeProps(layer, local);
-    content = createElement('svg', { width: 1, height: 1, style: { overflow: 'visible', display: 'block' } }, createElement('defs', null, ...fill.defs, ...stroke.defs), createElement('path', { d: layer.d, fill: fill.paint, fillRule: layer.fillRule ?? 'nonzero', ...stroke.props }));
+    content = createElement('svg', { width: 1, height: 1, style: { overflow: 'visible', display: 'block' } }, createElement('defs', null, ...fill.defs, ...stroke.defs), createElement('path', { d: layer.d, fill: fill.paint, fillRule: layer.fillRule ?? 'nonzero', ...stroke.props, ...trimProps(layer, local) }));
   } else if (layer.type === 'captions') {
     // Inline cues, as the explainer writes them: the line being said (or just said, for up to 0.3 s), each word coloured by whether it is still to come, being said or said.
     const cues = (layer.cues ?? []) as { start: number; end: number; text: string; words?: { text: string; start: number; end: number }[] }[];
@@ -296,6 +318,10 @@ export function drawLayer(layer: Layer, frame: number, key: string | number, ass
         });
       }
     } else content = rich ?? createElement('div', { style }, layer.spans?.length ? layer.spans.map((span: any) => span.text).join('') : String(layer.content ?? ''));
+  } else if (layer.type === 'element') {
+    // A React element placed like any layer (position, size, animations, opacity): `Layers` puts it in a Sequence so the element's frame counts from the layer's start.
+    w = width; h = height;
+    content = layer.element as ReactNode;
   } else if (layer.type === 'image') {
     w = width; h = height;
     const src = assets.get(layer.src) ?? layer.src;
@@ -305,8 +331,15 @@ export function drawLayer(layer: Layer, frame: number, key: string | number, ass
       const plan = layoutPlan(layer, local);
       content = plan.kids.map((child: Layer, i: number) => createElement('div', { key: i, style: { position: 'absolute', left: 0, top: 0, transform: `translate(${plan.places[i]!.x}px, ${plan.places[i]!.y}px)` } }, drawLayer(child, local, i, assets)));
     } else content = (layer.children ?? []).slice().sort((a: Layer, b: Layer) => num(a.zIndex, 0) - num(b.zIndex, 0)).map((child: Layer, i: number) => drawLayer(child, local, i, assets));
+    // A clip rectangle (in the group's own pixels): children show only inside it.
+    if (layer.clip && typeof layer.clip === 'object') {
+      const c = layer.clip, cx = num(c.x, 0), cy = num(c.y, 0);
+      content = createElement('div', { style: { position: 'absolute', left: cx, top: cy, width: num(c.width, 0), height: num(c.height, 0), overflow: 'hidden' } }, createElement('div', { style: { position: 'absolute', left: -cx, top: -cy } }, content));
+    }
   } else return null;
-  return createElement('div', { key, style: wrapperStyle(layer, local, w, h) }, content);
+  const style = wrapperStyle(layer, local, w, h);
+  if (layer.grade) { const grade = gradeFilter(layer.grade); style.filter = [grade.css, style.filter].filter(Boolean).join(' '); content = [grade.def, content]; }
+  return createElement('div', { key, style }, content);
 }
 
 /** The scene's transition factor at a frame: 0 fully hidden to 1 fully shown, and the transition that is playing. */
@@ -354,6 +387,11 @@ export function CompositionView({ composition, assets = {} }: { composition: Com
       const cam = cameraState(scene.camera, local, width, height);
       children.push(createElement('div', { key: 'camera', style: { position: 'absolute', left: 0, top: 0, width, height, transformOrigin: '0 0', transform: `translate(${width / 2 - cam.x + cam.x}px, ${height / 2 - cam.y + cam.y}px) rotate(${-cam.rotation}deg) scale(${cam.zoom}) translate(${-cam.x}px, ${-cam.y}px)` } }, draw(ordered.filter((layer: Layer) => !layer.fixed))), ...draw(ordered.filter((layer: Layer) => layer.fixed)));
     } else children.push(...draw(ordered));
+    // A scene's grade covers everything but the fixed layers: the moving layers sit in a graded group, the fixed ones over it.
+    if (scene.grade) {
+      const grade = gradeFilter(scene.grade), moving = children.splice(0, children.length);
+      children.push(grade.def, createElement('div', { key: 'graded', style: { position: 'absolute', left: 0, top: 0, width, height, filter: grade.css } }, moving));
+    }
     if (t && t.type === 'dip') children.push(createElement('div', { key: 'dip', style: { position: 'absolute', inset: 0, background: t.color ?? '#000000', opacity: 1 - t.progress } }));
     const style = sceneStyle(t && t.type === 'dip' ? { ...t, progress: 1 } : t, width, height);
     const opacity = sceneOpacity(local, scene.durationFrames, scene);
@@ -361,4 +399,26 @@ export function CompositionView({ composition, assets = {} }: { composition: Com
     return createElement('div', { key: scene.id ?? index, style }, children);
   });
   return createElement('div', { style: { position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' } }, scenes);   // no background here: the renderer paints it (and the texture and grain over it) under every layer
+}
+
+/** The video config a generated viewer exports, read from the composition's own data (size, length, background, export, assets and the whole-frame looks). */
+export function compositionConfig(composition: CompositionData): Record<string, unknown> {
+  const c = composition as any;
+  const assets = c.assets ?? [];
+  return { id: c.id, name: c.name, width: c.width, height: c.height, fps: c.fps, durationInFrames: c.durationFrames,
+    ...(c.background !== undefined ? { background: c.background } : {}), ...(c.export ? { export: c.export } : {}), ...(assets.length ? { assets } : {}),
+    ...(c.motionBlur ? { motionBlur: c.motionBlur } : {}), ...(c.grain ? { grain: c.grain } : {}),
+    ...(c.texture && c.texture.type !== 'none' ? { texture: c.texture } : {}), ...(c.tempo ? { tempo: c.tempo } : {}),
+    ...(Array.isArray(c.scenes) && c.scenes.some((scene: any) => scene.metadata?.storyboard) ? { storyboardRanges: c.scenes.filter((scene: any) => scene.metadata?.storyboard).map((scene: any) => ({ id: scene.id, startFrame: scene.startFrame, durationFrames: scene.durationFrames, storyboard: scene.metadata.storyboard })) } : {}) };
+}
+
+/** The sounds in a composition, placed on the whole video's timeline: the view draws no sound, so they ride beside it as the "layers" a video exports. */
+export function compositionAudio(composition: CompositionData): any[] {
+  const audio: any[] = [];
+  const walk = (layers: any[], sceneStart: number) => (layers ?? []).forEach(layer => {
+    if (layer.type === 'audio') audio.push({ ...layer, startFrame: (layer.startFrame ?? 0) + sceneStart, ...(layer.endFrame !== undefined ? { endFrame: layer.endFrame + sceneStart } : {}) });
+    else if (layer.children) walk(layer.children, sceneStart);
+  });
+  composition.scenes.forEach((scene: any) => walk(scene.layers, scene.startFrame ?? 0));
+  return audio;
 }

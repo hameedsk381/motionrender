@@ -200,7 +200,9 @@ export async function reviewComposition(composition: Composition, options: Revie
   // Rhythm and transitions across scenes.
   // The overlay scene (persistent layers) is as long as the video and is no part of its rhythm or its cuts.
   const content=composition.scenes.filter(s => s.id !== 'overlay');
-  const lengths=content.map(s => s.durationFrames), mean=lengths.reduce((a, b) => a+b, 0)/lengths.length;
+  // A React video has one composition scene: its named scenes (the cuts the manifest gives) are the panels whose lengths make its rhythm.
+  const spans=content.length <= 1 && options.cuts?.length ? (() => { const edges=[0, ...[...new Set(options.cuts)].filter(f => f > 0 && f < durationFrames).sort((x, y) => x-y), durationFrames]; return edges.slice(1).map((edge, i) => edge-edges[i]!); })() : undefined;
+  const lengths=spans ?? content.map(s => s.durationFrames), mean=lengths.reduce((a, b) => a+b, 0)/lengths.length;
   // A long series of equal panels (a dozen or more scenes) is a format, not a lack of rhythm.
   if (lengths.length >= 4 && lengths.length < 12 && lengths.every(l => Math.abs(l-mean) <= 0.1*mean)) issues.push({ severity: 'warning', code: 'uniform-scenes', message: `All ${lengths.length} scenes are about ${seconds(Math.round(mean), fps)} long: vary their length so the video has a rhythm` });
   const transitions=[...new Set(content.flatMap(s => [s.transitionIn?.type, s.transitionOut?.type]).filter(Boolean))];

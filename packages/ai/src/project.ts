@@ -5,6 +5,9 @@ import { variablesSchema } from '@ove/schema';
 
 export const colorValue = /^(#[0-9a-fA-F]{3,8}|rgba?\(.+\)|transparent)$/;
 
+/** Writes a finished composition as a project folder and names the file to open: the CLI passes a writer that makes a React video (video.tsx + props.json), the default writes composition.json. */
+export type ProjectWriter = (dir: string, composition: Composition, options: { force?: boolean }) => Promise<{ dir: string; composition: string }>;
+
 export type FieldSpec = { name: string; type: string; description?: string; example?: unknown };
 
 /** Variables inferred from a batch file, so a generated template can be used with `ove render --batch` unchanged. */

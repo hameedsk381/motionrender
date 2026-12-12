@@ -24,7 +24,7 @@ export default function Quote({ quote = "The best videos are built one honest fr
   const { bg, text, muted, accent, accent2, fontDisplay, fontBody, density } = useTheme();
   return <Layers camera={{
       animations: [{ property: "zoom", keyframes: [{ frame: 0, value: 1 }, { frame: 150, value: 1.05, easing: "drift" }] }],
-    }} items={[
+    }} transition={meta.transition} items={[
       { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       {
         id: "glow",

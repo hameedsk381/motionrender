@@ -1,5 +1,5 @@
 import { createElement, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import { useCurrentFrame, useVideoConfig } from './index';
+import { Easing, interpolate, useCurrentFrame, useVideoConfig } from './index';
 import { springValue, type SpringPreset } from './springs';
 import { palette } from './palette';
 
@@ -801,4 +801,41 @@ export function CodeEditor({
       );
     })),
   );
+}
+
+
+/* ---- small text effects the blocks use: a number counting up, a clock, a marked word, a struck-through rewrite. Sizes are pixels; `unit` is the video's shorter side. ---- */
+const land = () => Easing.bezier(0.16, 1, 0.3, 1);   // made when drawn, not at load: this file and index.ts import each other
+const numeric = (value: unknown, fallback: number) => (value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : fallback);
+
+/** A whole number that counts up from 0 to `value` over `duration` frames (easing out), then holds, with an optional prefix and suffix. */
+export function CountUp({ value, duration = 70, prefix = '', suffix = '', size = 96, weight = 800, color = '#ffffff', align = 'left', letterSpacing = 'normal', fontFamily = 'Inter' }: { value: number | string; duration?: number; prefix?: string; suffix?: string; size?: number; weight?: number; color?: string; align?: 'left' | 'center' | 'right'; letterSpacing?: string; fontFamily?: string }): ReactElement {
+  const frame = useCurrentFrame();
+  const shown = Math.round(interpolate(frame, [0, numeric(duration, 70)], [0, numeric(value, 0)], { easing: land() }));
+  return createElement('div', { style: { fontFamily, fontWeight: weight, fontSize: numeric(size, 96), lineHeight: 1, color, textAlign: align, letterSpacing } }, `${prefix}${shown}${suffix}`);
+}
+
+/** A clock that reads 00:00 and ticks up to 00:0<max> between frames `start` and `end`. */
+export function Timecode({ start = 0, end = 150, max = 5, size = 28, color = '#ffffff', fontFamily = 'Inter' }: { start?: number; end?: number; max?: number; size?: number; color?: string; fontFamily?: string }): ReactElement {
+  const frame = useCurrentFrame();
+  const seconds = Math.round(interpolate(frame, [numeric(start, 0), numeric(end, 150)], [0, numeric(max, 5)]));
+  return createElement('div', { style: { fontFamily, fontWeight: 700, fontSize: numeric(size, 28), lineHeight: 'normal', color, letterSpacing: '.04em' } }, `00:0${seconds}`);
+}
+
+/** A word with a marker bar that sweeps in behind it (frames 8 to 34). */
+export function Highlighter({ word, accent = '#22d3ee', size = 110, color = '#ffffff', fontFamily = 'Inter' }: { word: string; accent?: string; size?: number; color?: string; fontFamily?: string }): ReactElement {
+  const frame = useCurrentFrame();
+  const sweep = interpolate(frame, [8, 34], [0, 1], { easing: land() });
+  return createElement('div', { style: { fontFamily, fontWeight: 900, fontSize: numeric(size, 110), color, letterSpacing: '-0.02em', display: 'flex', justifyContent: 'center' } },
+    createElement('span', { style: { padding: '0 .18em', background: `linear-gradient(${accent}, ${accent}) no-repeat left center`, backgroundSize: `${sweep * 100}% 86%` } }, word));
+}
+
+/** A line struck through (frames 24 to 44), then replaced by a corrected one rising in beneath it (frames 52 to 72). */
+export function StrikeRewrite({ old, corrected, accent2 = '#a78bfa', unit = 1080, strike: strikeColor = '#ff4d4d', fontFamily = 'Inter' }: { old: string; corrected: string; accent2?: string; unit?: number; strike?: string; fontFamily?: string }): ReactElement {
+  const frame = useCurrentFrame(), u = numeric(unit, 1080);
+  const strike = interpolate(frame, [24, 44], [0, 1], { easing: land() }), reveal = interpolate(frame, [52, 72], [0, 1], { easing: land() });
+  return createElement('div', { style: { fontFamily } },
+    createElement('div', { style: { position: 'relative', display: 'inline-block', fontWeight: 700, fontSize: Math.round(u * 0.055), color: '#ffffff' } }, old,
+      createElement('div', { style: { position: 'absolute', left: '-2%', top: '54%', height: Math.round(u * 0.008), width: `${strike * 104}%`, background: strikeColor, borderRadius: 4 } })),
+    createElement('div', { style: { marginTop: Math.round(u * 0.025), fontWeight: 800, fontSize: Math.round(u * 0.065), color: accent2, opacity: reveal, transform: `translateY(${(1 - reveal) * 30}px)` } }, corrected));
 }

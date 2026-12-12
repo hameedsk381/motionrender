@@ -116,10 +116,10 @@ export function Audio(props: MediaProps): ReactElement {
   return mediaMarker('audio', props, { 'data-instance': instance, 'data-start': start });
 }
 /** Plays a video clip under the component (or over it with layer="front"). left, top, width and height place it, and may change with the frame (the clip then moves or resizes); the default fills the video. */
-export function Video(props: MediaProps & { /** Corner radius in pixels. */ radius?: number; muted?: boolean; left?: number; top?: number; width?: number; height?: number; objectFit?: 'cover' | 'contain' | 'fill'; /** 'back' (default) draws the clip under the component, 'front' over it. */ layer?: 'back' | 'front' }): ReactElement {
+export function Video(props: MediaProps & { /** Corner radius in pixels. */ radius?: number; muted?: boolean; left?: number; top?: number; width?: number; height?: number; objectFit?: 'cover' | 'contain' | 'fill'; /** 'back' (default) draws the clip under the component, 'front' over it. */ layer?: 'back' | 'front'; /** Show the footage only where this matte says so: a video or picture, white (luma) or opaque (alpha) keeps it; `invert` keeps what it hides. */ matte?: { src: string; mode?: 'luma' | 'alpha'; invert?: boolean; type?: 'video' | 'image'; trimStart?: number; playbackRate?: number } }): ReactElement {
   const start = useContext(mediaStart), window = useContext(frameWindow);
   shared.discover?.clips.push({ kind: 'video', props: { ...props }, window, start });
-  return mediaMarker('video', props, { 'data-radius': props.radius ?? 0, 'data-left': props.left ?? 0, 'data-top': props.top ?? 0, 'data-width': props.width ?? 0, 'data-height': props.height ?? 0, 'data-fit': props.objectFit ?? 'cover', 'data-layer': props.layer ?? 'back', 'data-muted': props.muted ? 1 : 0 });
+  return mediaMarker('video', props, { 'data-radius': props.radius ?? 0, 'data-left': props.left ?? 0, 'data-top': props.top ?? 0, 'data-width': props.width ?? 0, 'data-height': props.height ?? 0, 'data-fit': props.objectFit ?? 'cover', 'data-layer': props.layer ?? 'back', 'data-muted': props.muted ? 1 : 0, ...(props.matte ? { 'data-matte': JSON.stringify(props.matte) } : {}) });
 }
 /** A picture: an asset id declared in config.assets, or a file path. Same as <img>. */
 export function Img(props: ImgHTMLAttributes<HTMLImageElement>): ReactElement { return createElement('img', props); }

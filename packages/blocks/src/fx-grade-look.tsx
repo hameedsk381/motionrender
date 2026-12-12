@@ -22,7 +22,7 @@ export default function FxGradeLook({ footage = "", look = "cinematic", vignette
   const { width: W, height: H } = useVideoConfig(), canvas = { width: W, height: H };
   const { round } = Math;   // what the block's expressions use
   const { bg } = useTheme();
-  return <Layers items={[
+  return <Layers transition={meta.transition} items={[
       {
         id: "graded",
         type: "group",

@@ -31,6 +31,8 @@ export type LaunchReelOptions = {
   screenshot?: string;
   outputDir?: string;
   buildHelper?: (source: string, output: string) => Promise<unknown>;
+  /** Builds video.tsx in memory and returns its composition, so no composition.json is written (the reel's config goes in props.json). */
+  loadHelper?: (source: string) => Promise<unknown>;
   onProgress?: (message: string) => void;
 };
 
@@ -259,29 +261,27 @@ export async function createLaunchReel(options: LaunchReelOptions): Promise<Laun
     await writeFile(tsxPath, tsxSource, 'utf8');
     log(`✓ Generated React/TSX video component at ${tsxPath}`);
 
-    if (!buildHelper) {
+    if (!buildHelper && !options.loadHelper) {
       throw new Error('Building a React launch reel requires buildReact helper (available via MotionRender CLI)');
     }
 
     log('Compiling React component to bundle and composition…');
-    await buildHelper(tsxPath, compFile);
-
-    const builtRaw = JSON.parse(await readFile(compFile, 'utf8'));
-    builtRaw.grain = 0.04;
-    if (!builtRaw.export) builtRaw.export = {};
-    builtRaw.export.loudness = -14;
-    builtRaw.export.audio = 'sfx:ambient-pad';
-    builtRaw.export.audioVolume = 0.16;
-    if (audioAsset) {
-      builtRaw.export.duck = {
-        amount: 0.35,
-        attackFrames: 6,
-        releaseFrames: 15,
-      };
+    // The reel's mastering (grain, ambient bed, loudness, ducking under the voice) is whole-video config; it lives in props.json beside video.tsx, which the build lays over the video.
+    const config = { grain: 0.04, export: { loudness: -14, audio: 'sfx:ambient-pad', audioVolume: 0.16, ...(audioAsset ? { duck: { amount: 0.35, attackFrames: 6, releaseFrames: 15 } } : {}) } };
+    let builtRaw: any;
+    if (options.loadHelper) {
+      // The host builds video.tsx in memory: no composition.json is written, and props.json carries the config.
+      await writeFile(join(projectDir, 'props.json'), JSON.stringify({ config }, null, 2) + '\n', 'utf8');
+      builtRaw = await options.loadHelper(tsxPath);
+    } else {
+      await buildHelper!(tsxPath, compFile);
+      builtRaw = JSON.parse(await readFile(compFile, 'utf8'));
+      builtRaw.grain = config.grain;
+      builtRaw.export = { ...(builtRaw.export ?? {}), ...config.export };
     }
 
     const composition = compositionSchema.parse(builtRaw);
-    await writeFile(compFile, JSON.stringify(composition, null, 2));
+    if (!options.loadHelper) await writeFile(compFile, JSON.stringify(composition, null, 2));
 
     log(`✓ React launch reel project created at ${projectDir}`);
 

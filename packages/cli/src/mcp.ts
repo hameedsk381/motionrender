@@ -5,7 +5,7 @@ import readline from 'node:readline';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { appendFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
-import { createProvider, refineVideo, writeCompositionProject, planBatch, renderBatch, captionAudio, createLaunchReel, type ComposeOptions } from '@ove/ai';
+import { createProvider, refineVideo, saveRevision, planBatch, renderBatch, captionAudio, createLaunchReel, type ComposeOptions } from '@ove/ai';
 import { loadComposition, renderMedia, renderStill, reviewComposition, reviewRepairTasks, measureMedia, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, compileProduction } from '@ove/core';
 import { composeSmart } from './compose-source';
 import { buildVideoSource, isVideoSource } from './build';
@@ -17,16 +17,17 @@ import { assetNoteLines, collectAssetNotes } from './asset-notes';
 import { AGENT_TOOLS, handleAgentTool, listResources, readResource } from './mcp-agent-tools';
 import { CLI_TOOLS, handleCliTool } from './mcp-cli-tools';
 import { buildReact } from './build';
+import { loadVideoRaw, projectScript, refineVideoProject, saveComposed, setProjectScript, videoFileOf } from './video-project';
 
 const TOOLS = [
   {
     name: 'motionrender_create_video',
-    description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Create a new motion graphics video composition from a prompt or creative brief. Generates a valid composition.json with typography, animations, camera moves, and themes.',
+    description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Create a new motion graphics video from a prompt or creative brief. Writes a folder with video.tsx (a React video) and props.json (the scenes and script as editable data), no composition.json, with typography, animations, camera moves, and themes.',
     inputSchema: {
       type: 'object',
       properties: {
         prompt: { type: 'string', description: 'Creative brief or description of the video to create (e.g. "6-second social reel announcing a fitness app launch")' },
-        outputDir: { type: 'string', description: 'Folder where composition.json and project files will be created' },
+        outputDir: { type: 'string', description: 'Folder where video.tsx, props.json and the assets will be created' },
         kind: { type: 'string', enum: ['reel', 'promo', 'product', 'project'], description: 'Video archetype: reel (9:16 vertical), promo (16:9 widescreen), product (1:1 square), or project (16:9 story)' },
         duration: { type: 'number', description: 'Target duration in seconds (e.g. 6, 10, 15)' },
         full: { type: 'boolean', description: 'Set true to write a full JSON composition and skip the planner' },
@@ -45,7 +46,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: 'Path to composition.json' },
+        file: { type: 'string', description: 'Path to a video.tsx (or its folder) or a composition.json' },
         script: { description: 'Content block to import, as an object or a path to a script JSON file. Omit to export the script.' },
         output: { type: 'string', description: 'Path to write the exported script (omit to return it in the answer)' },
         format: { type: 'string', enum: ['json', 'markdown'], description: 'Export format (default json)' }
@@ -226,11 +227,11 @@ const TOOLS = [
   },
   {
     name: 'motionrender_refine_video',
-    description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Apply natural language edits to an existing composition.json (e.g. "make the title larger and change accent color to gold").',
+    description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Apply natural language edits to an existing video.tsx (or its folder) or composition.json (e.g. "make the title larger and change accent color to gold"); a revision is kept for a video.tsx.',
     inputSchema: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: 'Path to composition.json' },
+        file: { type: 'string', description: 'Path to a video.tsx (or its folder) or a composition.json' },
         instruction: { type: 'string', description: 'Edit instruction (e.g. "increase font size of headline", "change background to black")' },
         review: { type: 'boolean', description: 'Run the renderer design review after editing and feed its errors back to the model (slower; leaves the edit unchecked when false)' }
       },
@@ -402,8 +403,11 @@ async function handleToolCall(name: string, args: Record<string, any>) {
         full: Boolean(args.full),
       });
 
-      const compPath = resolve(folderName, 'composition.json');
-      await writeCompositionProject(folderName, result.composition, { force: true });
+      // A video is a folder with video.tsx and props.json (no composition.json): the scenes are data in props.json, drawn by a small generated viewer.
+      const saved = await saveComposed(folderName, result.composition, { force: true });
+      const compPath = saved.file;
+      result.warnings.push(...saved.warnings);
+      await saveRevision(compPath, { kind: 'compose', label: prompt.slice(0, 160), brief: prompt.slice(0, 4000), provider: provider.id, model: provider.model, attempts: result.attempts });
 
       // Whether the renderer actually looked at this video changes what the answer means, so say which happened: an
       // unchecked composition is not a checked one, and unresolved review errors never hide behind "Successfully".
@@ -636,11 +640,23 @@ Next actions you can take:
     }
 
     case 'motionrender_refine_video': {
-      const file = resolve(String(args.file || ''));
-      const raw = JSON.parse(await readFile(file, 'utf8'));
-      const baseDir = dirname(file);
+      const file = videoFileOf(String(args.file || '')) ?? resolve(String(args.file || ''));
       const instruction = String(args.instruction || '').trim();
       if (!instruction) throw new Error('instruction is required');
+      if (isVideoSource(file)) {
+        // A React video: its scenes (props.json) or its code are edited, a revision is kept, and no composition.json is involved.
+        const done = await refineVideoProject(createProvider({}), file, instruction, { review: Boolean(args.review) });
+        await saveRevision(file, { kind: 'refine', label: instruction.slice(0, 160), attempts: done.attempts });
+        const errors = done.issues.filter(issue => issue.severity === 'error');
+        return { content: [{ type: 'text', text: `Refined ${file} with instruction: "${instruction}"
+- Attempts: ${done.attempts}
+- Design review: ${args.review ? (errors.length ? `${errors.length} unresolved error(s):
+${errors.map(issue => `  · ${issue.message}`).join('\n')}` : 'clean') : 'not run'}${done.warnings.length ? `
+Warnings: ${done.warnings.join(', ')}` : ''}
+- Earlier versions are kept in history/ (restore with: mr ai restore <folder> <n>)` }], isError: errors.length > 0 };
+      }
+      const raw = JSON.parse(await readFile(file, 'utf8'));
+      const baseDir = dirname(file);
 
       const provider = createProvider({});
       const current = loadComposition(raw);
@@ -790,6 +806,7 @@ ${outComp ? `- Composition saved: ${outComp}` : ''}`
         ctaText: args.ctaText ? String(args.ctaText) : undefined,
         outputDir: args.outputDir ? String(args.outputDir) : undefined,
         buildHelper: buildReact,
+        ...(engine === 'react' ? { loadHelper: loadVideoRaw } : {}),
       });
 
       return {
@@ -799,7 +816,7 @@ ${outComp ? `- Composition saved: ${outComp}` : ''}`
 - Rendering Engine: ${result.engine.toUpperCase()}${result.tsxFile ? ` (${result.tsxFile})` : ''}
 - Visual Archetype: ${result.style.toUpperCase()}
 - Project folder: ${result.projectDir}
-- Composition: ${result.projectDir}/composition.json
+- Video: ${result.tsxFile ?? `${result.projectDir}/composition.json`}
 - Aspect: ${result.composition.width}x${result.composition.height}
 - Duration: ${result.composition.durationFrames / result.composition.fps}s (${result.composition.durationFrames} frames)
 - Assets generated: screenshot.png ${result.composition.assets.some(a => a.type === 'audio') ? '+ Edge-TTS voiceover.wav' : ''}`
@@ -809,7 +826,20 @@ ${outComp ? `- Composition saved: ${outComp}` : ''}`
     }
 
     case 'motionrender_script': {
-      const file = resolve(String(args.file || ''));
+      const file = videoFileOf(String(args.file || '')) ?? resolve(String(args.file || ''));
+      if (isVideoSource(file)) {
+        // A React video keeps its script in props.json.
+        if (args.script === undefined) {
+          const { name, content } = await projectScript(file);
+          if (!content) throw new Error(`${file} has no content script. Create the video with a script, or import one with motionrender_script.`);
+          const asJson = args.format !== 'markdown', text = asJson ? JSON.stringify(content, null, 2) : scriptMarkdown(name, content);
+          if (args.output) { const output = resolve(String(args.output)); await writeFile(output, text + '\n'); return { content: [{ type: 'text', text: `Wrote the ${asJson ? 'script JSON' : 'script'} of "${name}" to ${output} (${content.beats.length} beats, ${content.sources.length} sources).` }], isError: false }; }
+          return { content: [{ type: 'text', text }], isError: false };
+        }
+        const content = readScript(typeof args.script === 'string' ? JSON.parse(await readFile(resolve(args.script), 'utf8')) : args.script);
+        await setProjectScript(file, content);
+        return { content: [{ type: 'text', text: `Imported the script into props.json beside ${file}: ${content.beats.length} beat${content.beats.length === 1 ? '' : 's'}, ${content.sources.length} source${content.sources.length === 1 ? '' : 's'}, every claim backed by a quote.` }], isError: false };
+      }
       if (args.script === undefined) {
         const composition = loadComposition(JSON.parse(await readFile(file, 'utf8')));
         if (!composition.content) throw new Error(`${file} has no content script. Create the video with a script, or import one with motionrender_script.`);

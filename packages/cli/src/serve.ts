@@ -13,6 +13,7 @@ import { jobEnvFor, studioApp, studioLibrary, studioPlayer } from './ai-studio';
 const landingDir = [new URL('../site', import.meta.url), new URL('../../../site', import.meta.url)].map(url => fileURLToPath(url)).find(dir => existsSync(dir + '/index.html'));
 import { readApiConfig, readWorkerConfig } from './serve-config';
 import { makeThumbnail } from './thumbnail';
+import { projectStoreOptions } from './video-project';
 
 /** Takes the storage folder out of any text a person might see (error messages, results), in both plain and JSON-escaped form. */
 const hideStorage = (root: string) => { const plain = root, escaped = JSON.stringify(root).slice(1, -1); return (text: string) => text.split(escaped).join('<storage>').split(plain).join('<storage>'); };
@@ -20,7 +21,8 @@ const hideStorage = (root: string) => { const plain = root, escaped = JSON.strin
 export async function runServe(env: NodeJS.ProcessEnv = process.env): Promise<void> {
   const config = readApiConfig(env);
   const { dataDir: root, port, host, publicOrigin, secure } = config;
-  const store = new FsProjectStore(root), users = await PgUserStore.connect(config.databaseUrl);
+  // The API only reads and edits scene data (props.json); it builds nothing, so a video.tsx that is code is never run here.
+  const store = new FsProjectStore(root, { problems: projectStoreOptions.problems }), users = await PgUserStore.connect(config.databaseUrl);
   const queue = new RedisQueue(redisConnection(config.redisUrl), hideStorage(root));
   // Jobs are checked here and run by the workers; the API holds no AI key and starts no browser.
   const runner = createJobRunner(jobEnvFor(store, () => { throw new Error('AI work runs on the job workers'); }, () => ({}), false));
@@ -47,7 +49,7 @@ export async function runServe(env: NodeJS.ProcessEnv = process.env): Promise<vo
 export async function runJobWorker(env: NodeJS.ProcessEnv = process.env): Promise<void> {
   const config = readWorkerConfig(env);
   const { dataDir: root, lane, timeoutSeconds, concurrency } = config;
-  const store = new FsProjectStore(root);
+  const store = new FsProjectStore(root, projectStoreOptions);
   // A job runs with the connection its own person saved in Settings; the worker has no AI key of its own.
   // Only the AI lane reads saved connections; a render worker never touches them and needs no secret.
   const aiSettings = new AiSettingsStore(store, config.settingsSecret);

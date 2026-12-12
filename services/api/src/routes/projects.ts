@@ -87,7 +87,7 @@ export function projectRoutes(): Route[] {
       try { validate(request); await c.deps.quotas?.beforeJob(c.who, 'thumbnail'); await queue.enqueue(request); } catch { /* not now */ }
       return c.send(404, 'text/plain', 'The preview is being made');
     }
-    const work = await store.workdir(c.who, id), made = await c.deps.makeThumbnail(await store.readRaw(c.who, id), {}, work.dir, { width: 480 });
+    const work = await store.workdir(c.who, id), made = await c.deps.makeThumbnail(await store.readBuilt(work.dir), {}, work.dir, { width: 480 });
     await store.putThumb(c.who, id, made.png);
     c.send(200, 'image/png', made.png);
   };

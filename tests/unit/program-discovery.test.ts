@@ -28,6 +28,7 @@ describe('discovery finds what scanning every frame finds', () => {
     ['a Sequence inside a Sequence: the windows meet', h(Sequence, { from: 20, durationInFrames: 50 }, h(Sequence, { from: 30, durationInFrames: 80 }, h(Audio, { src: 'n.wav' })))],
     ['footage with a fixed box, front and back', h(Sequence, { from: 0, durationInFrames: 80 }, h(Video, { src: 'clip.mp4', left: 40, top: 20, width: 300, height: 200, radius: 12 }), h(Video, { src: 'clip.mp4', layer: 'front', muted: true, name: 'front' }))],
     ['two unnamed sounds with the same source in one Sequence', h(Sequence, { from: 10, durationInFrames: 30 }, h(Audio, { src: 'same.wav' }), h(Audio, { src: 'same.wav' }))],
+    ['footage with a matte (a cut-out, inverted, from a picture)', h(Sequence, { from: 5, durationInFrames: 60 }, h(Video, { src: 'clip.mp4', matte: { src: 'cutout.mp4', mode: 'luma' } }), h(Video, { src: 'b.mp4', left: 10, top: 10, width: 100, height: 100, matte: { src: 'm.png', mode: 'alpha', invert: true, type: 'image' } }))],
   ];
   for (const [name, node] of trees) {
     it(name, () => {
@@ -37,6 +38,15 @@ describe('discovery finds what scanning every frame finds', () => {
       expect(JSON.stringify(clipsToLayers(result.manifest.media))).toBe(JSON.stringify(clipsToLayers(scanned(node))));
     });
   }
+});
+
+describe('a matte on footage reaches the video layer', () => {
+  it('becomes a matte on the layer, which the composition turns into a masking group', () => {
+    const node = h(Video, { src: 'clip.mp4', matte: { src: 'cutout.mp4', mode: 'luma', invert: true } });
+    const { manifest } = buildManifest(source(node), TOTAL, defaults);
+    expect(manifest.media[0]!.matte).toEqual({ src: 'cutout.mp4', mode: 'luma', invert: true });
+    expect(clipsToLayers(manifest.media).video[0]).toMatchObject({ type: 'video', src: 'clip.mp4', matte: { src: 'cutout.mp4', mode: 'luma', invert: true } });
+  });
 });
 
 describe('discovery that cannot be trusted falls back to every frame, and says so', () => {

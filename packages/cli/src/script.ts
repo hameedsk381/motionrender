@@ -4,6 +4,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { contentSchema, loadComposition, type VideoContent } from '@ove/schema';
+import { projectScript, setProjectScript, videoFileOf } from './video-project';
 
 const option = (argv: string[], name: string) => { const index = argv.indexOf(name); return index < 0 ? undefined : argv[index + 1]; };
 
@@ -44,10 +45,26 @@ export function readScript(raw: unknown): VideoContent {
 export async function runScript(argv: string[]): Promise<number> {
   const file = argv[1];
   if (!file || file.startsWith('--')) throw new Error('Usage: mr script <composition.json> [--output script.md|script.json] [--json]\n   or: mr script <composition.json> --set script.json');
-  const path = resolve(file);
+  const path = videoFileOf(file) ?? resolve(file);
+  const set = option(argv, '--set');
+  if (/\.[jt]sx$/i.test(path)) {
+    // A React video keeps its script in props.json.
+    if (set) {
+      const content = readScript(JSON.parse((await readFile(resolve(set), 'utf8')).replace(/^\uFEFF/, '')));
+      await setProjectScript(path, content);
+      console.log(`Updated props.json beside ${path} with ${content.beats.length} beat${content.beats.length === 1 ? '' : 's'} and ${content.sources.length} source${content.sources.length === 1 ? '' : 's'} from ${resolve(set)}`);
+      return 0;
+    }
+    const { name, content } = await projectScript(path);
+    if (!content) throw new Error(`${path} has no content script. "mr ai compose" writes one; --set script.json adds a written script.`);
+    const output = option(argv, '--output');
+    const asJson = Boolean(output && /\.json$/i.test(output)) || (!output && argv.includes('--json'));
+    const text = asJson ? JSON.stringify(content, null, 2) + '\n' : scriptMarkdown(name, content);
+    if (output) { await writeFile(resolve(output), text); console.log(`Wrote ${asJson ? 'script JSON' : 'script'} to ${resolve(output)} (${content.beats.length} beats, ${content.sources.length} sources)`); } else process.stdout.write(text);
+    return 0;
+  }
   const raw = JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''));
 
-  const set = option(argv, '--set');
   if (set) {
     const content = readScript(JSON.parse((await readFile(resolve(set), 'utf8')).replace(/^\uFEFF/, '')));
     const next = { ...raw, content };

@@ -3,8 +3,6 @@ import { boolOf, canvasFor, optionalText } from '@ove/jobs';
 import { systemPrompt, userPrompt } from '@ove/ai';
 import { renderStill, loadComposition, attachCaptions } from '@ove/core';
 import { integerIn } from '@ove/jobs';
-import { join } from 'node:path';
-import { readFile } from 'node:fs/promises';
 import { AI_JOB_KINDS } from './ai-settings';
 import type { Ctx, Route } from '../types';
 
@@ -60,10 +58,11 @@ export function jobsRoutes(): Route[] {
     { method: 'GET', path: '/api/still', handle: async c => {
       if (c.deps.mode !== 'local') return c.json(404, { error: 'Not found' });
       const { store } = c.deps, id = (c.url.searchParams.get('file') ?? '').split('/')[0] ?? '';
-      const baseDir = (await store.workdir(c.who, id)).dir, raw = JSON.parse((await readFile(join(baseDir, 'composition.json'), 'utf8')).replace(/^﻿/, ''));
+      // A React video is built to be drawn (this route is local, so its own code may run); anything else is read as it is.
+      const baseDir = (await store.workdir(c.who, id)).dir, raw = await store.readBuilt(baseDir);
       const composition = await attachCaptions(loadComposition(raw), baseDir), requested = c.url.searchParams.get('frame');
       const frame = requested === null ? Math.floor(composition.durationFrames / 2) : integerIn(requested, 0, 'frame', 0, Math.max(0, composition.durationFrames - 1));
-      c.send(200, 'image/png', await renderStill(composition, { frame, baseDir }));
+      c.send(200, 'image/png', await renderStill(composition, { frame, baseDir, allowCode: true }));
     } },
   ];
 }

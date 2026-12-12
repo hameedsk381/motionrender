@@ -14,7 +14,7 @@ const at = (frame: number, node: ReactNode, size = config) => renderToStaticMark
 
 describe('the converted blocks', () => {
   it('are all there, each with the facts `mr add` lists', () => {
-    expect(blocks.length).toBeGreaterThanOrEqual(56);
+    expect(blocks.length).toBeGreaterThanOrEqual(63);
     for (const block of blocks) expect(block, block.id).toMatchObject({ id: expect.any(String), name: expect.any(String), kind: expect.stringMatching(/^(scene|overlay)$/), durationFrames: expect.any(Number) });
     expect(new Set(blocks.map(b => b.id)).size).toBe(blocks.length);
   });

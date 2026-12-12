@@ -27,7 +27,7 @@ export default function SplitScreen({ image = "", kicker = "FROM THE ROASTERY", 
   const { bg, text, muted, accent, accent2, headWeight, fontDisplay, fontBody, density } = useTheme();
   return <Layers camera={{
       animations: [{ property: "zoom", keyframes: [{ frame: 0, value: 1.02 }, { frame: 150, value: 1.07, easing: "drift" }] }],
-    }} items={[
+    }} transition={meta.transition} items={[
       { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       {
         id: "panel",

@@ -1,12 +1,14 @@
-// Where projects live. A project is a folder (composition.json, assets/, history/). The studio reaches projects only through ProjectStore, and
+// Where projects live. A project is a folder (video.tsx + props.json, or the older composition.json; assets/, history/). The studio reaches projects only through ProjectStore, and
 // every call says who is asking (a Principal), so the local folder store here can be replaced by a database and object storage without
 // touching routes or jobs. Jobs that need real files (Chromium, ffmpeg) ask for a workdir: a local folder holding the project's files.
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, join, relative as relativePath, resolve, sep } from 'node:path';
 import { ensureBaseline, listRevisions, readRevisionRaw, restoreRevision, saveRevision, type Revision, type RevisionMeta } from './history';
+import { documentKind, narrationBlock, overlayNarration, readPropsFile, stripNarration, viewerFor, type DocKind } from './project-doc';
 
 export * from './history';
+export * from './project-doc';
 export * from './ai-settings';
 export * from './stock-settings';
 /** Who is asking. Local use has one fixed principal; a hosted API makes one per signed-in user. */
@@ -82,9 +84,18 @@ const tenantPattern = /^[a-zA-Z0-9_-]{1,64}$/;
 const idPattern = /^[^\\/:*?"<>|\0]+$/;
 
 /** Projects as folders under one root. The local principal uses the root itself; any other tenant gets its own folder, `_tenants/<id>`. */
+/** What the store cannot do by itself: build a video.tsx into the composition the renderer reads (the CLI has esbuild), and say what the generated viewer cannot draw yet. */
+export type StoreOptions = {
+  build?: (videoFile: string) => Promise<any>;
+  /** Problems with drawing this composition as a React video; none means a project may be kept as video.tsx + props.json. Without it, the store writes composition.json. */
+  problems?: (composition: any) => string[];
+};
+const codeError = () => new Error('This video is code (video.tsx), so it is edited as code, not as scene data');
+
 export class FsProjectStore implements ProjectStore {
   readonly root: string;
-  constructor(root: string) { this.root = resolve(root); }
+  readonly options: StoreOptions;
+  constructor(root: string, options: StoreOptions = {}) { this.root = resolve(root); this.options = options; }
 
   /** The folder this principal's projects live in. */
   tenantRoot(who: Principal): string {
@@ -104,7 +115,6 @@ export class FsProjectStore implements ProjectStore {
     if (typeof id !== 'string' || !id || id.startsWith('.') || !idPattern.test(id)) throw new Error('That project name is not valid');
     return this.resolve(who, id, 'project');
   }
-  private file(who: Principal, id: string) { return this.named(who, id, 'composition.json'); }
   /** One of the project's root JSON files; anything else is refused rather than turned into a path. */
   private named(who: Principal, id: string, file: ProjectFile) {
     if (file !== 'composition.json' && file !== 'production.json' && file !== 'video.plan.json') throw new Error(`"${file}" is not one of this project's files`);
@@ -115,7 +125,9 @@ export class FsProjectStore implements ProjectStore {
     const entries = await readdir(this.tenantRoot(who), { withFileTypes: true }).catch(() => []);
     return entries.filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_')).map(entry => entry.name);
   }
-  async exists(who: Principal, id: string) { return stat(this.file(who, id)).then(info => info.isFile(), () => false); }
+  async exists(who: Principal, id: string) { return (await documentKind(this.projectDir(who, id))) !== 'none'; }
+  /** What the project's video is: json, data (video.tsx + props.json), code (a video.tsx written by hand or by a model) or none yet. */
+  kind(who: Principal, id: string): Promise<DocKind> { return documentKind(this.projectDir(who, id)); }
   /** A project made by "New" has a folder but no composition until its first job writes one; uploads may still land there. */
   async projectExists(who: Principal, id: string) { return stat(this.projectDir(who, id)).then(info => info.isDirectory(), () => false); }
 
@@ -132,8 +144,66 @@ export class FsProjectStore implements ProjectStore {
     await writeFile(file, JSON.stringify(raw, null, 2) + '\n');
     if (meta) await saveRevision(file, meta);
   }
-  async readRaw(who: Principal, id: string) { return this.readJson(this.file(who, id)); }
-  async writeRaw(who: Principal, id: string, raw: unknown, meta?: RevisionMeta) { await this.writeJson(this.file(who, id), raw, meta); }
+  /** The file that holds the project's video: video.tsx for a React video, composition.json otherwise. */
+  async docFile(dir: string) { const kind = await documentKind(dir); return join(dir, kind === 'data' || kind === 'code' ? 'video.tsx' : 'composition.json'); }
+  /** When the video (any of the files that make it) last changed. */
+  private async docModified(dir: string) {
+    const times = await Promise.all(['composition.json', 'video.tsx', 'props.json'].map(name => stat(join(dir, name)).then(info => info.mtimeMs, () => 0)));
+    return Math.max(...times);
+  }
+  /** The composition as the studio edits it: a data project's scenes (with its voice laid over), a code project as built, or composition.json. */
+  async readDoc(dir: string): Promise<any> {
+    const kind = await documentKind(dir);
+    if (kind === 'data') { const props = await readPropsFile(dir); return overlayNarration(props.composition!, props.narration); }
+    if (kind === 'code') { if (!this.options.build) throw codeError(); return this.options.build(join(dir, 'video.tsx')); }
+    return this.readJson(join(dir, 'composition.json'));
+  }
+  /** The composition to render: a React video is built (its bundle and sound found), anything else is read as it is. */
+  async readBuilt(dir: string): Promise<any> {
+    const kind = await documentKind(dir);
+    if ((kind === 'data' || kind === 'code') && this.options.build) return this.options.build(join(dir, 'video.tsx'));
+    return this.readDoc(dir);
+  }
+  /** Saves an edited composition: into props.json for a data project (falling back to composition.json when the viewer cannot draw it), composition.json otherwise. A code video is never rewritten as data. */
+  async writeDoc(dir: string, raw: any, meta?: RevisionMeta) {
+    const kind = await documentKind(dir), json = () => this.writeJson(join(dir, 'composition.json'), raw, meta);
+    if (kind === 'code') throw codeError();
+    if (kind === 'json') return json();
+    const drawable = !!this.options.problems && !this.options.problems(raw).length;
+    if (kind === 'none') {
+      if (!drawable) return json();
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'video.tsx'), viewerFor(raw)); await writeFile(join(dir, 'props.json'), JSON.stringify({ composition: raw }, null, 2) + '\n');
+      if (meta) await saveRevision(join(dir, 'video.tsx'), meta);
+      return;
+    }
+    // data: the scenes are props.composition.
+    const video = join(dir, 'video.tsx'), props = await readPropsFile(dir);
+    if (!drawable) {
+      // What was drawn with the generated view can no longer be: the project becomes a composition.json, as it was before the view existed.
+      if (meta) await ensureBaseline(video);
+      await writeFile(join(dir, 'composition.json'), JSON.stringify(raw, null, 2) + '\n');
+      await rm(video, { force: true }); await rm(join(dir, 'props.json'), { force: true });
+      if (meta) await saveRevision(join(dir, 'composition.json'), meta);
+      return;
+    }
+    if (meta) await ensureBaseline(video);
+    const data = stripNarration(raw, props.narration, props.composition);
+    await writeFile(video, viewerFor(data));
+    await writeFile(join(dir, 'props.json'), JSON.stringify({ ...props, composition: data }, null, 2) + '\n');
+    if (meta) await saveRevision(video, meta);
+  }
+  /** Records narration or captions: a React video keeps them as props.json's narration block (whatever the component is), a composition.json is rewritten with them. */
+  async writeNarration(dir: string, narrated: any, meta?: RevisionMeta) {
+    const kind = await documentKind(dir);
+    if (kind === 'json' || kind === 'none') return this.writeJson(join(dir, 'composition.json'), narrated, meta);
+    const video = join(dir, 'video.tsx'), props = await readPropsFile(dir);
+    if (meta) await ensureBaseline(video);
+    await writeFile(join(dir, 'props.json'), JSON.stringify({ ...props, narration: narrationBlock(narrated, props.narration) }, null, 2) + '\n');
+    if (meta) await saveRevision(video, meta);
+  }
+  async readRaw(who: Principal, id: string) { return this.readDoc(this.projectDir(who, id)); }
+  async writeRaw(who: Principal, id: string, raw: unknown, meta?: RevisionMeta) { await this.writeDoc(this.projectDir(who, id), raw, meta); }
   async readProduction(who: Principal, id: string) {
     try { return await this.readJson(this.named(who, id, 'production.json')); }
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error; }
@@ -153,15 +223,17 @@ export class FsProjectStore implements ProjectStore {
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error; }
   }
   async modified(who: Principal, id: string) {
-    const [composition, production] = await Promise.all([stat(this.file(who, id)).then(info => info.mtimeMs), this.productionModified(who, id)]);
+    const [composition, production] = await Promise.all([this.docModified(this.projectDir(who, id)).then(time => { if (!time) throw Object.assign(new Error('no video'), { code: 'ENOENT' }); return time; }), this.productionModified(who, id)]);
     return Math.max(composition, production ?? 0);
   }
 
   async duplicate(who: Principal, id: string, rename: (raw: any) => any) {
-    const raw = await this.readRaw(who, id), copy = await this.create(who, `${id.replace(/-\d+$/, '')}-copy`);
-    // History and the saved thumbnail belong to the original.
-    await cp(this.projectDir(who, id), this.projectDir(who, copy), { recursive: true, filter: source => !/[\\/](history|\.studio)([\\/]|$)/.test(source) });
-    await writeFile(this.file(who, copy), JSON.stringify(rename(raw), null, 2) + '\n');
+    const kind = await this.kind(who, id), raw = kind === 'code' ? undefined : await this.readRaw(who, id), copy = await this.create(who, `${id.replace(/-\d+$/, '')}-copy`);
+    // History, the saved thumbnail and the build folder belong to the original.
+    await cp(this.projectDir(who, id), this.projectDir(who, copy), { recursive: true, filter: source => !/[\\/](history|\.studio|\.motionrender)([\\/]|$)/.test(source) });
+    const target = this.projectDir(who, copy);
+    if (kind === 'data') { const props = await readPropsFile(target); const renamed = rename(props.composition); await writeFile(join(target, 'props.json'), JSON.stringify({ ...props, composition: renamed }, null, 2) + '\n'); await writeFile(join(target, 'video.tsx'), viewerFor(renamed)); }
+    else if (kind === 'json') await writeFile(join(target, 'composition.json'), JSON.stringify(rename(raw), null, 2) + '\n');
     return copy;
   }
   async trash(who: Principal, id: string) {
@@ -172,7 +244,7 @@ export class FsProjectStore implements ProjectStore {
     const trash = join(this.tenantRoot(who), '.trash'), out: TrashedProject[] = [];
     for (const entry of await readdir(trash, { withFileTypes: true }).catch(() => [])) {
       const match = entry.isDirectory() ? trashKey.exec(entry.name) : null; if (!match) continue;
-      const name = await this.readJson(join(trash, entry.name, 'composition.json')).then(raw => typeof raw?.name === 'string' ? raw.name : match[1]!, () => match[1]!);
+      const name = await this.readDoc(join(trash, entry.name)).then(raw => typeof raw?.name === 'string' ? raw.name : match[1]!, () => match[1]!);
       out.push({ key: entry.name, id: match[1]!, name, trashedAt: Number(match[2]) });
     }
     return out.sort((a, b) => b.trashedAt - a.trashedAt);
@@ -228,8 +300,8 @@ export class FsProjectStore implements ProjectStore {
 
   async thumb(who: Principal, id: string) {
     const cache = join(this.projectDir(who, id), '.studio', 'thumb.png');
-    const [source, cached] = await Promise.all([stat(this.file(who, id)), stat(cache).catch(() => undefined)]);
-    return cached && cached.mtimeMs >= source.mtimeMs ? readFile(cache) : undefined;
+    const [source, cached] = await Promise.all([this.docModified(this.projectDir(who, id)), stat(cache).catch(() => undefined)]);
+    return cached && source && cached.mtimeMs >= source ? readFile(cache) : undefined;
   }
   async putThumb(who: Principal, id: string, png: Buffer) {
     const cache = join(this.projectDir(who, id), '.studio', 'thumb.png');
@@ -240,9 +312,20 @@ export class FsProjectStore implements ProjectStore {
     const walk = async (dir: string): Promise<number> => { let total = 0; for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) { const path = join(dir, entry.name); total += entry.isDirectory() ? (entry.name === '_tenants' ? 0 : await walk(path)) : (await stat(path).catch(() => ({ size: 0 }))).size; } return total; };
     return walk(this.tenantRoot(who));
   }
-  revisions(who: Principal, id: string, file: ProjectFile = 'composition.json') { return listRevisions(this.named(who, id, file)); }
-  revisionRaw(who: Principal, id: string, n: number, file: ProjectFile = 'composition.json') { return readRevisionRaw(this.named(who, id, file), n); }
-  restore(who: Principal, id: string, n: number, file: ProjectFile = 'composition.json') { return restoreRevision(this.named(who, id, file), n); }
+  /** The file whose history is meant: 'composition.json' names the project's video, which is video.tsx for a React video. */
+  private async history(who: Principal, id: string, file: ProjectFile) { return file === 'composition.json' ? this.docFile(this.projectDir(who, id)) : this.named(who, id, file); }
+  /** A name that is not one of the project's files is refused at once, not as a failed promise. */
+  private check(who: Principal, id: string, file: ProjectFile) { this.named(who, id, file); }
+  revisions(who: Principal, id: string, file: ProjectFile = 'composition.json') { this.check(who, id, file); return this.history(who, id, file).then(listRevisions); }
+  async revisionRaw(who: Principal, id: string, n: number, file: ProjectFile = 'composition.json') {
+    this.check(who, id, file);
+    const found = await readRevisionRaw(await this.history(who, id, file), n);
+    if (!found || typeof found.raw?.['video.tsx'] !== 'string') return found;
+    // A React video's revision holds video.tsx and props.json; what the studio compares is the scenes.
+    let props: any; try { props = JSON.parse(found.raw['props.json'] ?? 'null'); } catch { props = undefined; }
+    return props?.composition ? { raw: overlayNarration(props.composition, props.narration), revision: found.revision } : found;
+  }
+  restore(who: Principal, id: string, n: number, file: ProjectFile = 'composition.json') { this.check(who, id, file); return this.history(who, id, file).then(history => restoreRevision(history, n)); }
   async workdir(who: Principal, id: string) { return { dir: this.projectDir(who, id), commit: async () => {} }; }
 }
 

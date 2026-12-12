@@ -26,7 +26,7 @@ export default function FxPapercutExplainer({ kicker = "HOW IT WORKS", headline 
   const { width: W, height: H } = useVideoConfig(), canvas = { width: W, height: H };
   const { round, min } = Math;   // what the block's expressions use
   const { bg, surface, text, muted, accent, accent2, fontDisplay } = useTheme();
-  return <Layers items={[
+  return <Layers transition={meta.transition} items={[
       { id: "bg-paper", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       {
         id: "paper-layer-back",

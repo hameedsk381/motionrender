@@ -57,7 +57,7 @@ Commands:
   mr review <composition.json> --clips-dir checkpoints [--allow-code]
   mr soundtrack video.mp4 --audio revised.wav --output revised.mp4
   mr render <composition.json> [--output output.mp4] [render options] [variables]
-  mr render <composition.json> --batch rows.json --output "out/{{name}}.mp4" [render options]
+  mr render <composition.json|video.tsx> --batch rows.json --output "out/{{name}}.mp4" [render options]   (a video.tsx: rows are props; --var name=value sets one props value for any command)
   mr ai doctor | compose | narrate | transcribe | image | batch | studio   AI-assisted authoring; run "mr ai" for details
 
 Render options:
@@ -138,6 +138,13 @@ async function renderBatch(raw: any, baseDir: string) { const rows=await readJso
   for (const [i, row] of rows.entries()) { try { const values=resolveVariables(declarations, row); jobs.push({ composition: await prepareComposition(raw, row, baseDir), output: resolve(interpolate(pattern, fileSafe(values))) }); } catch (error) { throw new Error(`Row ${i+1}: ${describeError(error)}`); } }
   const seen=new Map<string, number>(); jobs.forEach((job, i) => { const first=seen.get(job.output); if (first !== undefined) throw new Error(`Rows ${first+1} and ${i+1} both write ${job.output}; make --output depend on a variable that differs`); seen.set(job.output, i); });
   for (const [i, job] of jobs.entries()) { console.log(`\n[${i+1}/${jobs.length}] ${job.output}`); await renderVideo(job.composition, baseDir, job.output, settings); } }
+// A video.tsx has props, not variables: one video per row, each row laid over config.props, with the sound, footage and captions found per row.
+async function renderBatchSource(file: string) { const rows=await readJson(option('--batch')!); if (!Array.isArray(rows) || rows.length === 0) throw new Error('--batch must be a JSON array with at least one object of props'); const pattern=option('--output'); if (!pattern || !/\{\{/.test(pattern)) throw new Error('--batch needs --output with {{names}} in it, e.g. --output "out/{{name}}.mp4", so each row gets its own file'); const settings=renderSettings();
+  const fileSafe=(values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, String(v).replace(/[\r\n\t]+/g, ' ').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').trim()]));
+  const outputs=rows.map((row, i) => { if (typeof row !== 'object' || row === null || Array.isArray(row)) throw new Error(`Row ${i+1}: expected an object of props`); return resolve(interpolate(pattern, fileSafe(row))); });
+  const seen=new Map<string, number>(); outputs.forEach((output, i) => { const first=seen.get(output); if (first !== undefined) throw new Error(`Rows ${first+1} and ${i+1} both write ${output}; make --output depend on a prop that differs`); seen.set(output, i); });
+  for (const [i, row] of rows.entries()) { console.log(`\n[${i+1}/${rows.length}] ${outputs[i]}`); let built; try { built=await (await import('./build')).buildVideoSource(file, row); } catch (error) { throw new Error(`Row ${i+1}: ${describeError(error)}`); }
+    await renderVideo(await prepareComposition(built.raw, {}, built.baseDir), built.baseDir, outputs[i]!, settings); } }
 // Reports everything a render depends on, so setup problems show up before a render fails halfway.
 async function doctor() { let ok=true; const line=(good: boolean, label: string, detail: string) => { if (!good) ok=false; console.log(`${good ? '✓' : '✗'} ${label.padEnd(9)} ${detail}`); };
   const major=Number(process.versions.node.split('.')[0]); line(major >= 22, 'Node', `${process.versions.node}${major >= 22 ? '' : ' (22 or later is required)'}`);
@@ -170,8 +177,8 @@ Press Ctrl+C to stop.`);
     if (flag('--list')) console.log(sliceNames(whole, key).join('\n'));
     else { const part=option(explainer ? '--kind' : '--layer'), json=JSON.stringify(part ? schemaSlice(whole, key, part) : whole,null,2)+'\n'; const output=option('--output'); if (output) { await writeFile(resolve(output),json); console.log(`Wrote ${resolve(output)}`); } else process.stdout.write(json); } }
   else if (command === 'init') { if (!file || file.startsWith('--')) throw new Error(usage); const files=await initProject(file,{force:flag('--force'),skill:!flag('--no-skill'),react:!flag('--composition')}); console.log(`Created ${resolve(file)}\n${files.map(f=>`  ${f}`).join('\n')}\n\nNext:\n${!flag('--composition') ? `  cd ${file} && npm install --save-dev esbuild react react-dom     (once: the build needs them)\n  mr make ${file}/video.tsx                      (checks it and draws one contact sheet)\n  mr render ${file}/video.tsx --output ${file}/out.mp4` : `  ove still ${file}/composition.json --frame 45 --output still.png\n  ove render ${file}/composition.json --output ${file}/out.mp4 --var title="Hi there"`}`); }
-  else if (command === 'dev') { if (!file || file.startsWith('--')) throw new Error(usage); if (!existsSync(resolve(file))) throw new Error(`${file} does not exist. dev previews a composition.json (mr init --composition creates one); a video.tsx is checked with: mr make ${file.replace(/composition\.json$/, 'video.tsx')}`); const port=option('--port') === undefined ? undefined : Number(option('--port')); if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536)) throw new Error('--port must be a port number');
-    const allowHosts=argv.flatMap((arg, i) => arg === '--allow-host' && argv[i+1] ? [argv[i+1]!] : []); const dev=await startDevServer(file, { port, values: await suppliedValues(), allowHosts, allowCode: flag('--allow-code'), aspect: option('--aspect') }); console.log(`Previewing ${resolve(file)}\n  ${dev.url}\nSaving the file reloads the preview. Press Ctrl+C to stop.`);
+  else if (command === 'dev') { if (!file || file.startsWith('--')) throw new Error(usage); if (!existsSync(resolve(file))) throw new Error(`${file} does not exist. dev previews a video.tsx (mr init creates one) or a composition.json`); const port=option('--port') === undefined ? undefined : Number(option('--port')); if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536)) throw new Error('--port must be a port number');
+    const allowHosts=argv.flatMap((arg, i) => arg === '--allow-host' && argv[i+1] ? [argv[i+1]!] : []); const dev=await startDevServer(file, { port, values: await suppliedValues(), allowHosts, allowCode: flag('--allow-code'), aspect: option('--aspect') }); console.log(`Previewing ${resolve(file)}\n  ${dev.url}\nSaving the file (or anything a video.tsx imports) reloads the preview. Press Ctrl+C to stop.`);
     const stop=() => { dev.close().finally(() => process.exit(0)); }; process.once('SIGINT', stop); process.once('SIGTERM', stop); }
   else if (command === 'thumbnail') { if (!file || file.startsWith('--')) throw new Error(usage); await (await import('./thumbnail')).runThumbnail(argv, await readJson(file), await suppliedValues(), dirname(resolve(file))); }
   else if (command === 'track') await (await import('./track')).runTrack(argv);
@@ -220,9 +227,10 @@ Press Ctrl+C to stop.`);
       screenshot: option('--shot'),
       outputDir: option('--output-dir'),
       buildHelper: buildReact,
+      ...(engine === 'react' ? { loadHelper: (await import('./video-project')).loadVideoRaw } : {}),
       onProgress: msg => console.log(msg),
     });
-    console.log(`Created launch reel composition at ${result.projectDir}/composition.json`);
+    console.log(`Created launch reel at ${result.tsxFile ?? `${result.projectDir}/composition.json`}`);
     const shouldRender = flag('--render') || flag('--draft') || flag('--final') || option('--out');
     if (shouldRender) {
       const out = resolve(option('--out') ?? join(result.projectDir, 'launch.mp4'));
@@ -257,10 +265,11 @@ Press Ctrl+C to stop.`);
   else { if (!command || !file) throw new Error(usage);
     // A React video source (video.tsx) is built first, into a hidden folder beside it. Running your own source is trusting it, as the build already ran it.
     let raw: any, baseDir: string, manifest: import('@ove/program').ProgramManifest | undefined;
-    if (/\.[jt]sx$/i.test(file)) { const build = await import('./build'); ({ raw, baseDir, manifest } = await build.buildVideoSource(file)); if (!argv.includes('--allow-code')) argv.push('--allow-code'); }
+    const isSource = /\.[jt]sx$/i.test(file);
+    if (isSource) { const build = await import('./build'); ({ raw, baseDir, manifest } = await build.buildVideoSource(file, await suppliedValues())); if (!argv.includes('--allow-code')) argv.push('--allow-code'); }
     else { raw=await readJson(file); baseDir=dirname(resolve(file)); }
-    if (command === 'render' && option('--batch')) await renderBatch(raw, baseDir);
-    else { const values=await suppliedValues(), targetAspect=option('--aspect');
+    if (command === 'render' && option('--batch')) await (isSource ? renderBatchSource(file) : renderBatch(raw, baseDir));
+    else { const values=isSource ? {} : await suppliedValues(), targetAspect=option('--aspect');   // a video.tsx took --var/--vars as props, when it was built
       let composition=await prepareComposition(raw, values, baseDir);
       if (targetAspect) composition=adaptCompositionAspect(composition, targetAspect);
       if (command === 'validate') { console.log(`Valid: ${composition.name} (${composition.durationFrames} frames, ${composition.width}x${composition.height})`); const { assetNoteLines, collectAssetNotes } = await import('./asset-notes'); for (const line of assetNoteLines(await collectAssetNotes(composition.assets, baseDir))) console.log(`  ${line}`); }

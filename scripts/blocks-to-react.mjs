@@ -16,7 +16,11 @@ const TOKENS = ['bg', 'surface', 'text', 'muted', 'accent', 'accent2', 'radius',
 const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const pascal = id => id.split('-').map(part => part[0].toUpperCase() + part.slice(1)).join('');
 
-const hasReactLayer = layers => (layers ?? []).some(layer => layer.type === 'react' || hasReactLayer(layer.children) || hasReactLayer(layer.each));
+// The fx-* blocks drew their effect with a bundled React layer (support/fx.bundle.js, `props.effect` picking which). Here that is an `element` layer holding the component itself.
+const FX = { counter: 'CountUp', timecode: 'Timecode', highlight: 'Highlighter', rewrite: 'StrikeRewrite' };
+const isFx = layer => layer.type === 'react' && layer.src === 'fx.bundle.js' && FX[layer.props?.effect];
+let fxUsed = new Set();
+const hasReactLayer = layers => (layers ?? []).some(layer => (layer.type === 'react' && !isFx(layer)) || hasReactLayer(layer.children) || hasReactLayer(layer.each));
 
 /** A JSON string with {{…}} templates as a JavaScript expression: the whole string is one expression, or a template literal with the pieces in it. */
 function expression(text) {
@@ -30,6 +34,14 @@ function expression(text) {
 /** One value as source. `layerList` marks an array of layers, where `if` and `repeat` are meaningful. */
 function emit(value, indent, layerList = false) {
   const pad = '  '.repeat(indent + 1), end = '  '.repeat(indent);
+  if (layerList && value && typeof value === 'object' && !Array.isArray(value) && isFx(value)) {
+    const { src, props: { effect, ...props }, durationInFrames, ...rest } = value, name = FX[effect];
+    fxUsed.add(name);
+    const attrs = Object.entries(props).map(([key, v]) => `${key}={${emit(v, indent + 1)}}`).join(' ');
+    const entries = Object.entries({ ...rest, type: 'element' }).map(([key, v]) => `${IDENT.test(key) ? key : JSON.stringify(key)}: ${emit(v, indent + 1, key === 'children' || key === 'each')}`);
+    entries.push(`element: <${name} ${attrs} />`);
+    return ['{', entries.map(e => pad + e).join(',\n') + ',', end + '}'].join('\n');
+  }
   if (value === null || typeof value === 'number' || typeof value === 'boolean') return JSON.stringify(value);
   if (typeof value === 'string') return expression(value);
   if (Array.isArray(value)) {
@@ -61,6 +73,7 @@ function identifiersIn(source) {
 }
 
 export function convert(block) {
+  fxUsed = new Set();
   const params = block.params ?? {}, paramNames = Object.keys(params);
   const used = identifiersIn(JSON.stringify(block.layers) + JSON.stringify(block.scene ?? {}));
   const tokens = TOKENS.filter(token => used.has(token) && !paramNames.includes(token)), helpers = ['round', 'min', 'max', 'floor'].filter(name => used.has(name));
@@ -73,11 +86,12 @@ export function convert(block) {
   const meta = { id: block.id, name: block.name, category: block.category, kind: block.kind, durationFrames: block.durationFrames, description: block.description, ...(block.transition ? { transition: block.transition } : {}),
     props: Object.fromEntries(paramNames.map(name => [name, params[name].default ?? (params[name].type === 'number' ? 0 : params[name].type === 'list' ? [] : '')])) };
   const camera = block.scene?.camera;
+  const items = emit(block.layers, 2, true), fxNames = [...fxUsed].sort();   // emitted first: it records which effect components the block uses
   const lines = [
     `// ${block.name}: ${block.description}`,
     `// ${/^[aeiou]/.test(block.kind) ? 'An' : 'A'} ${block.kind} block of ${block.durationFrames} frames${block.transition ? `, made to come in with a ${block.transition.type}` : ''}${block.kind === 'overlay' ? ', drawn over whatever is playing' : ''}. Put it in a <Sequence>; it is yours to edit.`,
     ...(described.length ? ['// Props:', ...described] : []),
-    `import { ${['Layers', ...(tokens.length ? ['useTheme'] : []), ...(used.has('canvas') ? ['useVideoConfig'] : [])].join(', ')} } from '@ove/react';`,
+    `import { ${['Layers', ...fxNames, ...(tokens.length ? ['useTheme'] : []), ...(used.has('canvas') ? ['useVideoConfig'] : [])].join(', ')} } from '@ove/react';`,
     '',
     `export const meta = ${emit(meta, 0)};`,
     `export type ${pascal(block.id)}Props = { ${types.join('; ')} };`,
@@ -87,7 +101,7 @@ export function convert(block) {
     ...(helpers.length ? [`  const { ${helpers.join(', ')} } = Math;   // what the block's expressions use`] : []),
     ...(used.has('string') ? [`  const string = String;`] : []),
     ...(tokens.length ? [`  const { ${tokens.join(', ')} } = useTheme();`] : []),
-    `  return <Layers${camera ? ` camera={${emit(camera, 2)}}` : ''} items={${emit(block.layers, 2, true)}} />;`,
+    `  return <Layers${camera ? ` camera={${emit(camera, 2)}}` : ''}${block.transition ? ' transition={meta.transition}' : ''} items={${items}} />;`,
     `}`,
     '',
   ];

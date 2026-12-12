@@ -22,7 +22,7 @@ export default function FxStickerFreeze({ footage = "", matte = "", at = 45 }: P
   const { width: W, height: H } = useVideoConfig(), canvas = { width: W, height: H };
   const { round, min } = Math;   // what the block's expressions use
   const { bg } = useTheme();
-  return <Layers items={[
+  return <Layers transition={meta.transition} items={[
       { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       ...(footage ? [{
         id: "play",

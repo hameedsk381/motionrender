@@ -22,7 +22,7 @@ export default function FxLogoReveal({ logo = "", brand = "ACME STUDIO", tagline
   const { width: W, height: H } = useVideoConfig(), canvas = { width: W, height: H };
   const { round, min } = Math;   // what the block's expressions use
   const { bg, text, muted, accent, fontDisplay } = useTheme();
-  return <Layers items={[
+  return <Layers transition={meta.transition} items={[
       { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       {
         id: "ambient-halo",

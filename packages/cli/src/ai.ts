@@ -5,11 +5,11 @@ import { basename, dirname, resolve } from 'node:path';
 import { mergeNarration, ensureBaseline, listRevisions, restoreRevision, saveRevision, type RevisionMeta } from '@ove/ai';
 import { captionAudio, composeVideo, compositionRelative, createProvider, describeProvider, editVideo, fieldsFromRows, generateImage, narrate, planBatch, providerCapabilities,
   refineVideo, renderBatch, shortsFrom, writeCompositionProject, type BatchSettings, type ComposeOptions, type ProviderConfig } from '@ove/ai';
-import { describeError, loadComposition, renderMedia, type Composition } from '@ove/core';
+import { describeError, renderMedia, type Composition } from '@ove/core';
 import { narrationText } from '@ove/schema';
 import { composeSmart } from './compose-source';
 import { readScript } from './script';
-import { convertFileToReact } from './react-compose';
+import { applyNarration, contentOf, keepContent, loadProject, readProps, refineVideoProject, saveComposed, tidyScratch, videoFileOf, writeProject } from './video-project';
 
 const usage = `Usage:
   ove ai doctor                                     show the provider, model and capabilities
@@ -140,7 +140,24 @@ async function trackedWrite(file: string, composition: Composition, meta: Revisi
   await writeFile(file, JSON.stringify({ $schema: './composition.schema.json', ...composition }, null, 2) + '\n');
   return saveRevision(file, meta);
 }
-const compositionFileOf = (target: string | undefined) => { if (!target || target.startsWith('--')) throw new Error('Name the composition file or its folder'); const path = resolve(target); return /\.json$/i.test(path) ? path : resolve(path, 'composition.json'); };
+// A folder names its video.tsx when it has one (a composed video is video.tsx + props.json), else the older composition.json.
+const compositionFileOf = (target: string | undefined) => { if (!target || target.startsWith('--')) throw new Error('Name the video (video.tsx) or its folder'); const path = resolve(target); return /\.(json|[jt]sx)$/i.test(path) ? path : videoFileOf(path) ?? resolve(path, 'composition.json'); };
+
+/** The video a --composition option names: a video.tsx (or its folder) is built in memory with its script from props.json; a composition.json is read as written. */
+async function readTarget(path: string): Promise<{ composition: Composition; file: string; react: boolean }> {
+  const file = compositionFileOf(path);
+  if (!/.[jt]sx$/i.test(file)) return { composition: await readJson(file) as Composition, file, react: false };
+  const { composition } = await loadProject(file), content = contentOf(await readProps(dirname(file)));
+  return { composition: (content ? { ...composition, content } : composition) as Composition, file, react: true };
+}
+
+/** Records what an AI step made of a video: a React video keeps narration and captions in props.json, a composition file is rewritten. */
+async function recordEdit(target: { file: string; react: boolean }, made: Composition, meta: RevisionMeta) {
+  if (!target.react) return trackedWrite(target.file, made, meta);
+  await ensureBaseline(target.file);
+  await applyNarration(dirname(target.file), made);
+  return saveRevision(target.file, meta);
+}
 
 async function historyCommand(argv: string[]): Promise<number> {
   const file = compositionFileOf(argv[2]), list = await listRevisions(file);
@@ -223,15 +240,20 @@ async function composeCommand(argv: string[]): Promise<number> {
   }
   let composition = result.composition;
   if (requiredCopy.length && result.route !== 'react') throw new Error('--require-copy requires the local React composition route');
+  const videoPath = resolve(dir, 'video.tsx');
+  // The model-written route leaves its working composition and bundle beside video.tsx; a video is video.tsx + props.json, so they go.
+  if (result.route === 'react') await tidyScratch(dir);
+  let narrated: Composition | undefined;
   const narrationFiles: string[] = [];
   if (narration) {
     const voice = option(argv, '--voice');
     const language = option(argv, '--language') ?? option(argv, '--lang');
     const produced = await narrate(provider, { brief, outDir: resolve(dir, 'assets'), durationSeconds: canvasOptions.durationSeconds,
-      composition, compositionPath: resolve(dir, 'composition.json'), tailSeconds: numberOption(argv, '--tail', 0.8),
+      composition, compositionPath: videoPath, tailSeconds: numberOption(argv, '--tail', 0.8),
       voice, language,
       onProgress: message => console.log(message) });
-    composition = produced.composition ?? composition;
+    narrated = produced.composition;
+    composition = narrated ?? composition;
     narrationFiles.push(produced.audio, ...(produced.captions ? [produced.captions] : []));
   }
   if (flag(argv, '--dry-run')) {
@@ -239,48 +261,67 @@ async function composeCommand(argv: string[]): Promise<number> {
     else console.log(JSON.stringify(composition, null, 2));
     return 0;
   }
-  await ensureBaseline(resolve(dir, 'composition.json'));
-    const source = (result as any).source ? (narration ? mergeNarration((result as any).source, composition) : (result as any).source) : undefined;
-  // The React route has already put video.tsx and its bundle in the folder, which the check at the top found empty (or --force allowed).
-  const files = await writeCompositionProject(dir, composition, { force: flag(argv, '--force') || result.route === 'react', source });
-  // For model-written output, the shared CompositionView can draw a compatible JSON composition as one React layer.
-  // Keep the original JSON when the user asks for it, the offline mock is active, or conversion is unsupported.
-  if (result.route !== 'react' && provider.id !== 'mock' && !flag(argv, '--no-react') && !flag(argv, '--json-layers')) {
-    try {
-      const converted = await convertFileToReact(files.composition);
-      if (converted.unsupported.length) result.warnings.push(`Kept as JSON layers, because the React view cannot draw yet: ${converted.unsupported.join(', ')}.`);
-      else { result.route = 'react' as typeof result.route; composition = loadComposition(JSON.parse(await readFile(files.composition, 'utf8'))); }
-    } catch (error) { result.warnings.push(`Kept as JSON layers, because converting to React failed: ${describeError(error)}`); }
+  // A video is a folder with video.tsx and props.json, no composition.json. A model-written video.tsx is already there; a composition from
+  // the JSON route is written as props.json plus the small viewer that draws it. A composition the viewer cannot draw yet, and a template
+  // with batch variables (--fields: rows become props in a later phase), stay as composition.json.
+  let subject = videoPath, project = true;
+  if (result.route === 'react') await keepContent(dir, (composition as any).content);
+  else {
+    const sourceTemplate = (result as any).source ? (narration ? mergeNarration((result as any).source, composition) : (result as any).source) : undefined;
+    const saved = await saveComposed(dir, result.composition, { force: flag(argv, '--force'), json: flag(argv, '--json-layers') || Boolean(options.fields?.length), source: sourceTemplate });
+    result.warnings.push(...saved.warnings);
+    subject = saved.file; project = saved.react;
+    if (saved.react) { result.route = 'react' as typeof result.route; if (narrated) await applyNarration(dir, narrated); }
+    else if (narrated) await writeCompositionProject(dir, composition, { force: true, source: sourceTemplate });
   }
-  await saveRevision(files.composition, { kind: 'compose', label: brief.slice(0, 160), provider: provider.id, model: provider.model, attempts: result.attempts });
-  console.log(`\nChecked and wrote ${files.composition} (${composition.durationFrames} frames, ${composition.scenes.length} scenes, ${result.attempts} attempt${result.attempts === 1 ? '' : 's'})`);
-  if (result.route === 'react') console.log(`  Written as a React component (${resolve(dir, 'video.tsx')}); rendering it runs that code.`);
+  if (project) { const loaded = await loadProject(videoPath); composition = loaded.composition; }
+  await saveRevision(subject, { kind: 'compose', label: brief.slice(0, 160), brief: brief.slice(0, 4000), provider: provider.id, model: provider.model, attempts: result.attempts });
+  console.log(`\nChecked and wrote ${subject} (${composition.durationFrames} frames, ${result.attempts} attempt${result.attempts === 1 ? '' : 's'})`);
+  if (project) console.log(`  A React video: ${videoPath} and its data ${resolve(dir, 'props.json')}; no composition.json.`);
   for (const warning of result.warnings) console.log(`  note: ${warning}`);
   const reviewErrors = result.issues.filter(issue => issue.severity === 'error');
   for (const issue of reviewErrors) console.log(`  review error: ${issue.message}`);
   for (const file of narrationFiles) console.log(`  ${file}`);
-  const code = hasCodeLayers(composition), codeFlag = code ? ' --allow-code' : '';
+  const code = hasCodeLayers(composition), codeFlag = code && !project ? ' --allow-code' : '';
   if (flag(argv, '--render')) {
     const output = resolve(option(argv, '--output') ?? resolve(dir, 'out.mp4'));
     const rendered = await renderOne(composition, dir, output, renderSettings(argv), code);
     console.log(`Created ${rendered.output}`);
   } else {
-    console.log(`\nNext:\n  ove still ${files.composition}${codeFlag} --frame 0 --output still.png\n  ove review ${files.composition}${codeFlag} --output review.png\n  ove render ${files.composition}${codeFlag} --output ${resolve(dir, 'out.mp4')}\n  ove dev ${files.composition}`);
+    console.log(`\nNext:\n  mr make ${subject}${codeFlag} --draft\n  mr review ${subject}${codeFlag} --output review.png\n  mr render ${subject}${codeFlag} --output ${resolve(dir, 'out.mp4')}${project ? '\n  mr ai refine ' + dir + ' --instruction "..."' : ''}`);
   }
-  if (flag(argv, '--json')) console.log(JSON.stringify({ composition: files.composition, route: result.route, attempts: result.attempts, warnings: result.warnings, errors: reviewErrors.map(issue => issue.message), narration: narrationFiles }, null, 2));
+  if (flag(argv, '--json')) console.log(JSON.stringify({ video: subject, composition: project ? undefined : subject, route: result.route, attempts: result.attempts, warnings: result.warnings, errors: reviewErrors.map(issue => issue.message), narration: narrationFiles }, null, 2));
   // The video is saved and rendered either way, but a composition the renderer still faults is not a clean run: say so
   // in the exit code, so scripts and agents cannot mistake it for one.
-  if (reviewErrors.length) console.log(`\n${reviewErrors.length} review error${reviewErrors.length === 1 ? '' : 's'} left unresolved in ${files.composition}.`);
+  if (reviewErrors.length) console.log(`\n${reviewErrors.length} review error${reviewErrors.length === 1 ? '' : 's'} left unresolved in ${subject}.`);
+  return reviewErrors.length ? 1 : 0;
+}
+
+/** `ove ai refine` on a React video: the scenes in props.json go to the model as data; a video.tsx written by a model is edited as code. */
+async function refineProject(argv: string[], file: string, instruction: string, provider: ReturnType<typeof providerFrom>): Promise<number> {
+  const dir = dirname(file);
+  const result = await refineVideoProject(provider, file, instruction, { maxAttempts: numberOption(argv, '--max-attempts', 3), review: flag(argv, '--review'), dryRun: flag(argv, '--dry-run'), onProgress: message => console.log(message) });
+  if (flag(argv, '--dry-run')) { console.log(JSON.stringify(result.composition, null, 2)); return 0; }
+  await saveRevision(file, { kind: 'refine', label: instruction.slice(0, 160), provider: provider.id, model: provider.model, attempts: result.attempts });
+  console.log(`
+Refined and updated ${file} (${result.attempts} attempt${result.attempts === 1 ? '' : 's'})`);
+  for (const warning of result.warnings) console.log(`  note: ${warning}`);
+  const reviewErrors = result.issues.filter(issue => issue.severity === 'error');
+  for (const issue of reviewErrors) console.log(`  review error: ${issue.message}`);
+  if (flag(argv, '--json')) console.log(JSON.stringify({ video: file, attempts: result.attempts, warnings: result.warnings, errors: reviewErrors.map(issue => issue.message) }, null, 2));
+  if (reviewErrors.length) console.log(`
+${reviewErrors.length} review error${reviewErrors.length === 1 ? '' : 's'} left unresolved in ${file}. Bring the last version back with: ove ai restore ${dir} <n>`);
   return reviewErrors.length ? 1 : 0;
 }
 
 async function refineCommand(argv: string[]): Promise<number> {
   const target = argv[2];
   const instruction = option(argv, '--instruction') ?? option(argv, '--prompt');
-  if (!target || target.startsWith('--')) throw new Error('Usage: ove ai refine <composition.json> --instruction "what to change"');
+  if (!target || target.startsWith('--')) throw new Error('Usage: ove ai refine <video.tsx|folder> --instruction "what to change"');
   if (!instruction) throw new Error('ove ai refine needs --instruction "what to change"');
   const provider = providerFrom(argv);
-  const file = resolve(target);
+  const file = compositionFileOf(target);
+  if (/\.[jt]sx$/i.test(file)) return refineProject(argv, file, instruction, provider);
   const current = await readJson(file) as Composition;
   const dir = dirname(file);
   const result = await refineVideo(provider, current, {
@@ -312,21 +353,23 @@ async function narrateCommand(argv: string[]): Promise<number> {
   if (!source && !brief?.trim() && !compositionPath) throw new Error('ove ai narrate needs a script file, a composition with a content script, or --brief "what the video is about"');
   let composition: Composition | undefined;
   let baseDir = process.cwd();
+  let target: Awaited<ReturnType<typeof readTarget>> | undefined;
   if (compositionPath) {
     // Read the file as written, not a resolved copy: variables and defaults must stay intact for later renders.
-    composition = await readJson(compositionPath) as Composition;
-    baseDir = dirname(resolve(compositionPath));
+    target = await readTarget(compositionPath);
+    composition = target.composition;
+    baseDir = dirname(target.file);
   }
   const text = source ? await readFile(resolve(source), 'utf8') : composition?.content ? narrationText(composition.content) : undefined;
   const provider = !text?.trim() && brief?.trim() ? providerFrom(argv) : undefined;
   if (provider?.id === 'mock') throw new Error('Writing a narration from --brief needs a configured text model. Pass a script file to use Edge voices with no AI key.');
   const outDir = resolve(option(argv, '--out') ?? resolve(baseDir, 'assets'));
-  const produced = await narrate(provider, { text, brief, outDir, composition, compositionPath: compositionPath ? resolve(compositionPath) : undefined,
+  const produced = await narrate(provider, { text, brief, outDir, composition, compositionPath: target?.file,
     voice: option(argv, '--voice'), language: option(argv, '--language'), durationSeconds: numberOption(argv, '--duration', 20),
     tailSeconds: numberOption(argv, '--tail', 0.8), captions: !flag(argv, '--no-captions'), onProgress: message => console.log(message) });
-  if (produced.composition && compositionPath) {
-    await trackedWrite(resolve(compositionPath), produced.composition, { kind: 'edit', label: 'Narration added', provider: provider?.id ?? 'edge', model: provider?.model });
-    console.log(`Updated ${resolve(compositionPath)} with the narration scene`);
+  if (produced.composition && target) {
+    await recordEdit(target, produced.composition, { kind: 'edit', label: 'Narration added', provider: provider?.id ?? 'edge', model: provider?.model });
+    console.log(`Updated ${target.react ? resolve(dirname(target.file), 'props.json') : target.file} with the narration scene`);
   }
   console.log(`\nAudio: ${produced.audio} (${produced.durationSeconds.toFixed(2)} s)`);
   if (produced.captions) console.log(`Captions: ${produced.captions} (${produced.words} words)`);
@@ -341,15 +384,16 @@ async function transcribeCommand(argv: string[]): Promise<number> {
   const provider = providerFrom(argv);
   const compositionPath = option(argv, '--composition');
   let composition: Composition | undefined;
-  if (compositionPath) composition = await readJson(compositionPath) as Composition;
+  const target = compositionPath ? await readTarget(compositionPath) : undefined;
+  if (target) composition = target.composition;
   const start = Number(option(argv, '--start') ?? 0);
   if (!Number.isFinite(start) || start < 0) throw new Error('--start must be a number of seconds, 0 or more');
   const result = await captionAudio(provider, { audio: resolve(audio), outDir: option(argv, '--out') ?? dirname(resolve(audio)),
-    language: option(argv, '--language'), composition, compositionPath: compositionPath ? resolve(compositionPath) : undefined,
+    language: option(argv, '--language'), composition, compositionPath: target?.file,
     startSeconds: start, tailSeconds: numberOption(argv, '--tail', 0.8), onProgress: message => console.log(message) });
-  if (result.composition && compositionPath) {
-    await trackedWrite(resolve(compositionPath), result.composition, { kind: 'edit', label: 'Captions added', provider: provider.id, model: provider.model });
-    console.log(`Updated ${resolve(compositionPath)} with captions`);
+  if (result.composition && target) {
+    await recordEdit(target, result.composition, { kind: 'edit', label: 'Captions added', provider: provider.id, model: provider.model });
+    console.log(`Updated ${target.react ? resolve(dirname(target.file), 'props.json') : target.file} with captions`);
   }
   console.log(`\nCaptions: ${result.captions} (${result.words} words${result.cues ? `, ${result.cues} cues` : ''}, ${result.durationSeconds.toFixed(2)} s)`);
   if (!compositionPath) console.log('Pass --composition video.json to add the captions to a video.');
@@ -374,7 +418,7 @@ async function editCommand(argv: string[]): Promise<number> {
     clip: resolve(clip), outDir: resolve(out), width, height, fps: numberOption(argv, '--fps', 30),
     maxSilence: numberOption(argv, '--max-silence', 0.5), keepFillers: flag(argv, '--keep-fillers'),
     captions: !flag(argv, '--no-captions'), language: option(argv, '--language'), force: flag(argv, '--force'),
-    transcript, saveTranscript: local || Boolean(transcript),
+    transcript, saveTranscript: local || Boolean(transcript), write: writeProject,
     onProgress: message => console.log(message),
   });
   const saved = (result.sourceSeconds - result.durationSeconds);
@@ -397,7 +441,7 @@ async function shortsCommand(argv: string[]): Promise<number> {
   const result = await shortsFrom(provider, {
     clip: resolve(clip), outDir: resolve(out), count: numberOption(argv, '--count', 3), minSeconds: min, maxSeconds: max,
     width: numberOption(argv, '--width', 1080), height: numberOption(argv, '--height', 1920), fps: numberOption(argv, '--fps', 30),
-    cut: !flag(argv, '--no-cut'), maxSilence: numberOption(argv, '--max-silence', 0.5), keepFillers: flag(argv, '--keep-fillers'),
+    write: writeProject, cut: !flag(argv, '--no-cut'), maxSilence: numberOption(argv, '--max-silence', 0.5), keepFillers: flag(argv, '--keep-fillers'),
     captions: !flag(argv, '--no-captions'), language: option(argv, '--language'), onProgress: message => console.log(message),
   });
   console.log(`\n${result.shorts.length} shorts from a ${result.sourceSeconds.toFixed(0)} s recording:`);

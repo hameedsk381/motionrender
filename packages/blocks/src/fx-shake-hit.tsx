@@ -30,7 +30,7 @@ export default function FxShakeHit({ footage = "" }: Partial<FxShakeHitProps>) {
           keyframes: [{ frame: 0, value: 1 }, { frame: 8, value: 1.06 }, { frame: 30, value: 1, easing: "land" }],
         },
       ],
-    }} items={[
+    }} transition={meta.transition} items={[
       { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       ...(footage ? [{
         id: "footage",

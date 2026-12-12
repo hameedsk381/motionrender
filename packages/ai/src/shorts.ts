@@ -9,7 +9,7 @@ import { basename, join, resolve } from 'node:path';
 import { extractAudio, hasAudioStream, probe } from '@ove/ffmpeg';
 import type { AiProvider, Transcript, TranscriptWord } from './providers';
 import { editComposition, planCuts, type CutPlan } from './edit';
-import { compositionRelative, writeCompositionProject } from './project';
+import { compositionRelative, writeCompositionProject, type ProjectWriter } from './project';
 
 export type ShortCandidate = {
   /** Seconds into the source where the short starts and ends. */
@@ -101,6 +101,8 @@ export function shortsCandidatePlan(candidate: ShortCandidate, cut: boolean, max
 }
 
 export type ShortsOptions = {
+  /** How each finished composition is saved (default: composition.json). */
+  write?: ProjectWriter;
   /** Path to the long recording (any file FFmpeg reads). */
   clip: string;
   /** Directory to write the projects into: `<outDir>/short-01/`, `<outDir>/short-02/`, … */
@@ -159,7 +161,7 @@ export async function shortsFrom(provider: AiProvider, options: ShortsOptions): 
       fps, width, height, src: compositionRelative(dir, clip), plan,
       captionsSrc: captionsFile ? compositionRelative(dir, captionsFile) : undefined,
     });
-    const written = await writeCompositionProject(dir, composition, { force: true });
+    const written = await (options.write ?? writeCompositionProject)(dir, composition as any, { force: true });
     shorts.push({ dir: written.dir, composition: written.composition, index: i + 1, from: candidate.from, to: candidate.to, score: candidate.score, text: candidate.text, durationSeconds: composition.durationFrames / fps, words: plan.words.length });
   }
   return { dir: outDir, sourceSeconds, shorts };

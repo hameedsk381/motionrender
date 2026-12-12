@@ -206,15 +206,29 @@ describe('composeSmart route default', () => {
   });
 });
 
-it('writes and keeps the default mock compose as a validated JSON project', async () => {
+it('writes the default mock compose as a React project: video.tsx and props.json, no composition.json', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'mr-mock-compose-'));
   try {
     const project = join(dir, 'project');
     const args = ['ai', 'compose', project, '--provider', 'mock', '--brief', 'A short promo', '--no-research', '--duration', '10'];
     expect(await runAi(args)).toBe(0);
+    const names = await readdir(project);
+    expect(names).toEqual(expect.arrayContaining(['video.tsx', 'props.json']));
+    expect(names).not.toContain('composition.json');
+    const props = JSON.parse(await readFile(join(project, 'props.json'), 'utf8'));
+    expect(loadComposition(props.composition).durationFrames).toBe(300);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('still writes composition.json when asked for JSON layers (the older shape)', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mr-mock-compose-'));
+  try {
+    const project = join(dir, 'project');
+    expect(await runAi(['ai', 'compose', project, '--provider', 'mock', '--brief', 'A short promo', '--no-research', '--duration', '10', '--json-layers'])).toBe(0);
     const composition = loadComposition(JSON.parse(await readFile(join(project, 'composition.json'), 'utf8')));
     expect(composition.durationFrames).toBe(300);
-    expect(composition.scenes.flatMap(scene => scene.layers).some(layer => layer.type === 'react')).toBe(false);
     expect(await readdir(project)).not.toContain('video.tsx');
   } finally {
     await rm(dir, { recursive: true, force: true });

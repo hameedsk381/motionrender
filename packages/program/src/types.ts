@@ -1,6 +1,9 @@
 // What a React video contains besides its pictures: the sound and footage it plays, the words it speaks, and its named scenes. A video is a React file; this is
 // the manifest found beside it (by discovery, see discover.ts), so the mixer, review, batch and workers need no JSON composition to know what is in it.
 
+/** A matte for a clip: white keeps the footage (luma), or the matte's own opacity does (alpha); `invert` keeps what it hides. */
+export type Matte = { src: string; mode?: 'luma' | 'alpha'; invert?: boolean; type?: 'video' | 'image'; trimStart?: number; playbackRate?: number };
+
 /** A sound or a piece of footage and the frames it is on screen: [from, to) counted in video frames. */
 export type MediaClip = {
   kind: 'audio' | 'video';
@@ -15,6 +18,7 @@ export type MediaClip = {
   /** Audio only: the video frame where the enclosing Sequence or Loop pass starts (the clock the clip counts from). */ start?: number;
   /** Video only. */
   layer?: 'back' | 'front';
+  /** Footage shown only where a matte (a video or picture: a cut-out, a shape, a gradient) says so. */ matte?: Matte;
   muted?: boolean;
   fit?: string;
   radius?: number;

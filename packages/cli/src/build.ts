@@ -3,7 +3,7 @@
 // work on it as usual. A .ts file runs through Node's own type stripping (Node 22.18 or newer) or any loader you start Node with.
 // A .tsx or .jsx file is a React video (see motionrender/react): its component is bundled with esbuild into a file the renderer draws
 // every frame, and the composition holds one `react` layer pointing at it.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, resolve } from 'node:path';
@@ -19,13 +19,39 @@ export function projectEsbuildPath(dir: string): string | undefined {
   try { return createRequire(resolve(dir, 'noop.js')).resolve('esbuild'); } catch { return undefined; }
 }
 
+/**
+ * `props.json` beside a video is the data a person or an agent edits. Its `narration` block (written by `mr ai narrate` and `mr ai transcribe`: the spoken line's
+ * and the captions' scenes, their assets, the length and loudness they need) is laid over the built video, so a voice reaches a hand-written component and a
+ * generated one the same way, with nothing in the component's code to change.
+ */
+export function applyPropsFile(raw: Record<string, any>, dir: string): void {
+  const file = resolve(dir, 'props.json');
+  if (!existsSync(file)) return;
+  let props: any;
+  try { props = JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch (error) { throw new Error(`props.json is not valid JSON: ${(error as Error).message}`); }
+  // `config`: whole-video settings laid over the built video (grain, export audio, loudness...), for what a generator wants to set without editing the component.
+  if (props?.config && typeof props.config === 'object') {
+    const { export: exported, ...rest } = props.config;
+    Object.assign(raw, rest);
+    if (exported) raw.export = { ...(raw.export ?? {}), ...exported };
+  }
+  const narration = props?.narration;
+  if (!narration || typeof narration !== 'object') return;
+  const ids = new Set((narration.scenes ?? []).map((scene: any) => scene?.id));
+  raw.scenes = [...(raw.scenes ?? []).filter((scene: any) => !ids.has(scene?.id)), ...(narration.scenes ?? [])];
+  const owned = new Set((narration.assets ?? []).map((asset: any) => asset?.id));
+  raw.assets = [...(raw.assets ?? []).filter((asset: any) => !owned.has(asset?.id)), ...(narration.assets ?? [])];
+  if (Number(narration.durationFrames) > Number(raw.durationFrames)) raw.durationFrames = Number(narration.durationFrames);
+  if (narration.export) raw.export = { ...(raw.export ?? {}), ...narration.export };
+}
+
 export type BuiltReact = { raw: Record<string, any>; manifest: ProgramManifest; found: ManifestMode; /** Why the sound and footage were not found by discovery (or at all), when they were not. */ note?: string };
 /**
  * Bundles a React video. `emit: 'composition'` (the default) writes composition.json and composition.schema.json beside the bundle, as this always did (`mr build`, the
  * AI composer, scripts). `emit: 'program'` writes only what the video IS: the bundle and manifest.json (what it contains), and returns the loaded composition in memory
  * for the engine that still reads one, so no composition.json exists for a video written as a .tsx. MR_WRITE_COMPOSITION=1 writes it anyway (debugging, the evaluation judge).
  */
-export async function buildReact(source: string, output: string, options: { emit?: 'composition' | 'program' } = {}): Promise<BuiltReact> {
+export async function buildReact(source: string, output: string, options: { emit?: 'composition' | 'program'; /** Values laid over the video's `config.props` (a batch row, `--var`): the component, its sound and footage, and its captions are all found with them. */ props?: Record<string, unknown> } = {}): Promise<BuiltReact> {
   let esbuild: typeof import('esbuild');
   // The project's own esbuild wins (a global `mr` would otherwise look only beside itself); this install's copy is the fallback.
   try {
@@ -172,7 +198,7 @@ export const __discover = (props, cfg) => { const s = globalThis.__oveReact, fou
   const total = Number(config.durationInFrames), cfg = { id, width: Number(config.width), height: Number(config.height), fps, durationInFrames: total };
   const usesMedia = /\b(Audio|Video)\b/.test(await readFile(source, 'utf8').catch(() => ''));
   const scanStart = Date.now();
-  const props = config.props ?? {};
+  const props = { ...(config.props ?? {}), ...(options.props ?? {}) };
   const found = typeof exported.__render === 'function'
     ? buildManifest({ render: frame => exported.__render(frame, props, cfg), discover: typeof exported.__discover === 'function' ? () => exported.__discover(props, cfg) : undefined }, total, { width: cfg.width, height: cfg.height }, { scanAlways: process.env.MR_SCAN_MEDIA === 'all' })   // MR_SCAN_MEDIA=all: look at every frame, as this build always did
     : undefined;
@@ -200,7 +226,10 @@ export const __discover = (props, cfg) => { const s = globalThis.__oveReact, fou
   const bundleName = `${basename(source).replace(/\.[jt]sx?$/, '')}.bundle.js`;
   const raw: Record<string, unknown> = { $schema: './composition.schema.json', version: '1.0', id, name: config.name ?? id, width: Number(config.width), height: Number(config.height), fps, durationFrames: Number(config.durationInFrames),
     ...(config.background !== undefined ? { background: config.background } : {}), ...(config.motionBlur ? { motionBlur: config.motionBlur === true ? { samples: 4, shutter: 180 } : config.motionBlur } : {}), ...(config.export ? { export: config.export } : {}), ...(config.assets ? { assets: config.assets } : {}), ...(config.grain !== undefined ? { grain: config.grain } : {}),
-    scenes: [{ id: 'main', name: 'Main', startFrame: 0, durationFrames: Number(config.durationInFrames), layers: [...mediaLayers.video, { id: 'react', type: 'react', src: bundleName, width: Number(config.width), height: Number(config.height), durationInFrames: Number(config.durationInFrames), props: config.props ?? {} }, ...mediaLayers.videoFront, ...mediaLayers.audio, ...(Array.isArray(exported.layers) ? exported.layers : [])] }] };
+    scenes: [{ id: 'main', name: 'Main', startFrame: 0, durationFrames: Number(config.durationInFrames), layers: [...mediaLayers.video, { id: 'react', type: 'react', src: bundleName, width: Number(config.width), height: Number(config.height), durationInFrames: Number(config.durationInFrames), props }, ...mediaLayers.videoFront, ...mediaLayers.audio, ...(Array.isArray(exported.layers) ? exported.layers : [])] }] };
+  // Whole-frame looks a generated viewer carries in its config, which the renderer applies from the composition's top level.
+  for (const key of ['texture', 'tempo', 'storyboardRanges']) if (config[key] !== undefined) raw[key] = config[key];
+  applyPropsFile(raw, dirname(source));
   let composition;
   try { composition = loadComposition(raw); } catch (error) { throw new Error(`The video does not pass the schema:\n${describeError(error)}`); }
   await mkdir(dirname(output), { recursive: true });
@@ -224,10 +253,10 @@ export const isVideoSource = (file: string): boolean => /\.[jt]sx$/i.test(file);
  * video is written as code and no composition.json exists in the project: render, still, review and make take the .tsx itself. The bundle is the only thing the
  * composition points at, so its path is made relative to the video's own folder, which stays the place its pictures, clips and sounds are found.
  */
-export async function buildVideoSource(source: string): Promise<{ raw: any; baseDir: string; folder: string; manifest: ProgramManifest; found: ManifestMode; note?: string }> {
+export async function buildVideoSource(source: string, props?: Record<string, unknown>): Promise<{ raw: any; baseDir: string; folder: string; manifest: ProgramManifest; found: ManifestMode; note?: string }> {
   const file = resolve(source), baseDir = dirname(file), folder = resolve(baseDir, '.motionrender');
   await mkdir(folder, { recursive: true });
-  const { raw, manifest, found, note } = await buildReact(file, resolve(folder, 'composition.json'), { emit: 'program' });
+  const { raw, manifest, found, note } = await buildReact(file, resolve(folder, 'composition.json'), { emit: 'program', ...(props && Object.keys(props).length ? { props } : {}) });
   const point = (layers: any[] | undefined) => layers?.forEach(layer => {
     if (layer.type === 'react' && typeof layer.src === 'string' && !isAbsolute(layer.src) && !layer.src.startsWith('.motionrender/')) layer.src = `.motionrender/${layer.src}`;
     if (Array.isArray(layer.children)) point(layer.children);

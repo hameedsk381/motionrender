@@ -26,6 +26,7 @@ export function clipOf(marker: MediaMarker, defaults: Defaults, from: number, to
   if (marker.kind === 'audio') { if (a.start !== undefined) base.start = Number(a.start); return base; }
   base.layer = a.layer === 'front' ? 'front' : 'back'; base.muted = a.muted === '1'; base.fit = a.fit;
   if (Number(a.radius) > 0) base.radius = Number(a.radius);
+  if (a.matte) { try { base.matte = JSON.parse(a.matte); } catch { /* a malformed matte is left out */ } }
   base.box = { x: Number(a.left) || 0, y: Number(a.top) || 0, width: Number(a.width) || defaults.width, height: Number(a.height) || defaults.height };
   return base;
 }

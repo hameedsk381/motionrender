@@ -27,7 +27,7 @@ export default function StatGrid({ title = "The results", stats = [{"value":"3x"
   const { bg, text, muted, accent, accent2, headWeight, fontDisplay, density } = useTheme();
   return <Layers camera={{
       animations: [{ property: "zoom", keyframes: [{ frame: 0, value: 1 }, { frame: 120, value: 1.05, easing: "drift" }] }],
-    }} items={[
+    }} transition={meta.transition} items={[
       { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       {
         id: "glow",

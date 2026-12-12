@@ -35,7 +35,7 @@ export default function FxGallery({ title = "THE EFFECT LIBRARY", tiles = [{"lab
   const { round, min, floor } = Math;   // what the block's expressions use
   const string = String;
   const { bg, accent, accent2, fontDisplay } = useTheme();
-  return <Layers items={[
+  return <Layers transition={meta.transition} items={[
       { id: "bg", type: "rect", x: 0, y: 0, width: canvas.width, height: canvas.height, fill: bg },
       {
         id: "glow-0",

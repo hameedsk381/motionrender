@@ -42,6 +42,13 @@ export function cleanProgressMessage(message: string): string {
 export function createHandlers(env: JobEnv) {
   const { paths, capabilities } = env;
   const { resultFile, urlFor, relative, readJson, loadForRender, writeComposition } = paths;
+  // A finished composition is saved as a project: a React video where the host offers it (capabilities.saveProject), composition.json otherwise.
+  const save = async (dir: string, made: { composition: Composition; narrated?: Composition; source?: unknown; route?: string }, options: { force?: boolean; json?: boolean } = { force: true }) => {
+    if (capabilities.saveProject) return capabilities.saveProject(dir, made, options);
+    await ensureBaseline(resolve(dir, 'composition.json'));
+    const files = await writeCompositionProject(dir, (made.narrated ?? made.composition) as any, { force: true, source: made.source });
+    return { file: files.composition, react: false, warnings: [] as string[] };
+  };
   const needLocal = (what: string) => { if (!env.local) throw new Error(`${what} is only available when the studio runs on your own machine`); return env.local; };
 
   const resolveProvider = (input: Input) => {
@@ -127,7 +134,8 @@ export function createHandlers(env: JobEnv) {
         applyCustom(composition);
         if (result.source) applyCustom(result.source);
       }
-      let narration: Record<string, unknown> | undefined;
+      let narration: Record<string, unknown> | undefined, narrated: Composition | undefined;
+      const base = result.composition;
       if (options.narration) {
         const voice = typeof input.voice === 'string' && input.voice.trim() ? input.voice.trim() : undefined;
         const language = typeof input.language === 'string' && input.language.trim() ? input.language.trim() : undefined;
@@ -136,6 +144,7 @@ export function createHandlers(env: JobEnv) {
           compositionPath: resolve(dir, 'composition.json'), tailSeconds: 0.8, onProgress: message => progress(cleanProgressMessage(message)),
           voice, language,
         });
+        narrated = produced.composition;
         composition = produced.composition ?? composition;
         narration = {
           audio: produced.audio, audioUrl: urlFor(produced.audio),
@@ -143,14 +152,13 @@ export function createHandlers(env: JobEnv) {
           words: produced.words, durationSeconds: produced.durationSeconds,
         };
       }
-      await ensureBaseline(resolve(dir, 'composition.json'));
       const source = result.source ? (options.narration ? mergeNarration(result.source, composition) : result.source) : undefined;
       // A saved brand's logo and contact line sign the closing scene. The caller names an asset the project already holds, never a path.
       const logoId = typeof input.brandLogo === 'string' ? input.brandLogo.trim() : '';
       const logo = logoId ? pictures.find(picture => picture.id === logoId && picture.type === 'image') : undefined;
-      if (logo) addBrandLogo(composition as any, source as any, logo.src);
-      if (brand?.contact) addBrandContact(composition as any, source as any, brand.contact);
-      const files = await writeCompositionProject(dir, composition, { force: true, source });
+      if (logo) { addBrandLogo(composition as any, source as any, logo.src); if (narrated) addBrandLogo(base as any, undefined, logo.src); }
+      if (brand?.contact) { addBrandContact(composition as any, source as any, brand.contact); if (narrated) addBrandContact(base as any, undefined, brand.contact); }
+      const files = { composition: (await save(dir, { composition: base, narrated, source, route: result.route }, { force: true, json: Boolean(options.fields?.length) })).file };
       await saveRevision(files.composition, { kind: 'compose', label: brief.slice(0, 160), brief: brief.slice(0, 4000), provider: ai.id, model: ai.model, attempts: result.attempts });
       return {
         dir, ...resultFile(files.composition), frames: composition.durationFrames, seconds: composition.durationFrames / composition.fps,
@@ -203,8 +211,7 @@ export function createHandlers(env: JobEnv) {
       const { composition, notes } = compileExplainer(spec, { audio });
       await mkdir(dir, { recursive: true });
       await writeFile(resolve(dir, 'explainer.json'), JSON.stringify(source, null, 2) + '\n');
-      await ensureBaseline(resolve(dir, 'composition.json'));
-      const files = await writeCompositionProject(dir, composition as any, { force: true });
+      const files = { composition: (await save(dir, { composition: loadComposition(composition) })).file };
       await saveRevision(files.composition, { kind: 'compose', label: spec.topic.slice(0, 160), brief: (brief ?? spec.topic).slice(0, 4000), attempts: 1 });
       const loaded = loadComposition(composition);
       return { dir, ...resultFile(files.composition), script: spec, frames: loaded.durationFrames, seconds: loaded.durationFrames / loaded.fps, scenes: loaded.scenes.length, attempts: 1, warnings: notes, reviewed: false, issues: [] };
@@ -236,7 +243,7 @@ export function createHandlers(env: JobEnv) {
       const problems = assetProblems(composition, { assets: new Map(), relativeInside: true });
       if (problems.length) throw new Error(`The pasted composition refers to files outside its project:\n${problems.join('\n')}`);
       const folder = folderName(optionalText(input.folder) ?? composition.id ?? composition.name ?? 'imported-video');
-      const taken = (target: string) => stat(resolve(target, 'composition.json')).then(() => true, () => false);
+      const taken = (target: string) => Promise.all([stat(resolve(target, 'composition.json')), stat(resolve(target, 'video.tsx'))].map(check => check.then(() => true, () => false))).then(found => found.some(Boolean));
       let dir = paths.projectDir(folder, folder);
       if (await taken(dir)) {
         // Never replace a project that is already there: a name nobody chose gets the next free number, a chosen one is an error.
@@ -244,7 +251,7 @@ export function createHandlers(env: JobEnv) {
         for (let n = 2; await taken(dir); n++) dir = paths.projectDir(`${folder}-${n}`, folder);
       }
       progress('Saving composition files…');
-      const files = await writeCompositionProject(dir, composition, { force: true });
+      const files = { composition: (await save(dir, { composition })).file };
       await saveRevision(files.composition, { kind: 'import', label: 'Pasted composition' });
       return { id: relative(dir), dir, ...resultFile(files.composition), frames: composition.durationFrames, seconds: composition.durationFrames / composition.fps, scenes: composition.scenes.length, attempts: 1, warnings: notes, issues: [] };
     } };
@@ -332,7 +339,7 @@ export function createHandlers(env: JobEnv) {
         language: optionalText(input.language), durationSeconds: optionalNumber(input.duration, 'duration', 0.1, 3600) ?? 20,
         tailSeconds: optionalNumber(input.tail, 'tail', 0, 10) ?? 0.8, onProgress: message => progress(cleanProgressMessage(message)),
       });
-      if (produced.composition && file) await writeComposition(file, produced.composition, { kind: 'edit', label: 'Narration added' });
+      if (produced.composition && file) await paths.writeNarration(file, produced.composition, { kind: 'edit', label: 'Narration added' });
       return {
         ...resultFile(produced.audio), audioUrl: urlFor(produced.audio), captions: produced.captions, captionsUrl: produced.captions ? urlFor(produced.captions) : undefined,
         words: produced.words, durationSeconds: produced.durationSeconds, text: produced.text, composition: file ? resultFile(file) : undefined,
@@ -350,7 +357,7 @@ export function createHandlers(env: JobEnv) {
         audio, outDir, composition, compositionPath: file, language: optionalText(input.language),
         startSeconds: optionalNumber(input.start, 'start', 0, 86_400) ?? 0, onProgress: message => progress(cleanProgressMessage(message)),
       });
-      if (result.composition && file) await writeComposition(file, result.composition, { kind: 'edit', label: 'Captions added' });
+      if (result.composition && file) await paths.writeNarration(file, result.composition, { kind: 'edit', label: 'Captions added' });
       return { ...resultFile(result.captions), captionsUrl: urlFor(result.captions), words: result.words, cues: result.cues, durationSeconds: result.durationSeconds, composition: file ? resultFile(file) : undefined };
     } };
   };

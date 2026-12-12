@@ -88,10 +88,10 @@ describe('a composition converted to a React video', () => {
     try {
       const composition = loadComposition({
         version: '1.0', id: 'g', name: 'g', width: 320, height: 180, fps: 30, durationFrames: 30,
-        scenes: [{ id: 's', name: 's', durationFrames: 30, layers: [{ id: 'r', type: 'rect', width: 50, height: 50, fill: '#fff', grade: { look: 'noir' } }] }],
+        scenes: [{ id: 's', name: 's', durationFrames: 30, layers: [{ id: 'r', type: 'rect', width: 50, height: 50, fill: '#fff', matte: { src: 'm.mp4' } }] }],
       } as any);
       const result = await convertToReact(composition, join(dir, 'composition.json'));
-      expect(result.unsupported).toContain('colour grading');
+      expect(result.unsupported).toContain('mattes and masks');
       await expect(readFile(join(dir, 'composition.json'), 'utf8')).rejects.toThrow();
     } finally { await rm(dir, { recursive: true, force: true }); }
   }, 60_000);
