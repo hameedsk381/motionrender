@@ -17,7 +17,7 @@ Commands:
   mr palette [name | --brand "#hex" --accent "#hex" --mode dark|light]   designed colour: presets, or a full palette (ground, surfaces, text, accent, ramps) from your colours
   mr guide [floor|layout|pictures|narration|motion|libraries|design|reel]   the craft guides: what every video is held to, and how to lay one out, picture it, narrate it, move it, and use npm libraries in it
   mr stock "<what you want>" [--kind photo|video] [--aspect 9:16] [--dir .]   a real photo or clip saved to assets/ with its credit (needs PIXABAY_API_KEY)
-  mr init <dir> [--force] [--no-skill] [--composition]   a code-first video.tsx project (--composition: a composition.json one)
+  mr init <dir> [--force] [--no-skill]   a code-first video.tsx project
   mr schema [--explainer] [--output composition.schema.json]   the JSON Schema of a composition, or of an explainer script
   mr schema --layer text | --explainer --kind stat           one layer type or scene kind only (a few KB, not the whole schema); --list names them
   mr doctor                      check Node, FFmpeg encoders and the browser
@@ -57,6 +57,8 @@ Commands:
   mr review <composition.json> --clips-dir checkpoints [--allow-code]
   mr soundtrack video.mp4 --audio revised.wav --output revised.mp4
   mr render <composition.json> [--output output.mp4] [render options] [variables]
+  mr polish <video.tsx> [--rounds 3] [--brief "..."] [--no-look] [--provider p]   build, review, look at the frames, re-edit until clean (needs a model: an edit model and one that reads images)
+  mr convert composition.json [--force]   turn an old composition.json into video.tsx + props.json beside it (composition.json is no longer rendered)
   mr render <composition.json|video.tsx> --batch rows.json --output "out/{{name}}.mp4" [render options]   (a video.tsx: rows are props; --var name=value sets one props value for any command)
   mr ai doctor | compose | narrate | transcribe | image | batch | studio   AI-assisted authoring; run "mr ai" for details
 
@@ -176,10 +178,12 @@ Press Ctrl+C to stop.`);
     if (option(explainer ? '--layer' : '--kind')) throw new Error(explainer ? '--layer is for a composition: mr schema --layer text' : '--kind is for an explainer script: mr schema --explainer --kind stat');
     if (flag('--list')) console.log(sliceNames(whole, key).join('\n'));
     else { const part=option(explainer ? '--kind' : '--layer'), json=JSON.stringify(part ? schemaSlice(whole, key, part) : whole,null,2)+'\n'; const output=option('--output'); if (output) { await writeFile(resolve(output),json); console.log(`Wrote ${resolve(output)}`); } else process.stdout.write(json); } }
-  else if (command === 'init') { if (!file || file.startsWith('--')) throw new Error(usage); const files=await initProject(file,{force:flag('--force'),skill:!flag('--no-skill'),react:!flag('--composition')}); console.log(`Created ${resolve(file)}\n${files.map(f=>`  ${f}`).join('\n')}\n\nNext:\n${!flag('--composition') ? `  cd ${file} && npm install --save-dev esbuild react react-dom     (once: the build needs them)\n  mr make ${file}/video.tsx                      (checks it and draws one contact sheet)\n  mr render ${file}/video.tsx --output ${file}/out.mp4` : `  ove still ${file}/composition.json --frame 45 --output still.png\n  ove render ${file}/composition.json --output ${file}/out.mp4 --var title="Hi there"`}`); }
+  else if (command === 'init') { if (!file || file.startsWith('--')) throw new Error(usage); if (flag('--composition')) throw new Error('--composition is gone: a composition.json is no longer rendered. mr init creates a video.tsx project (add --react if you like; it is the default).'); const files=await initProject(file,{force:flag('--force'),skill:!flag('--no-skill'),react:!flag('--composition')}); console.log(`Created ${resolve(file)}\n${files.map(f=>`  ${f}`).join('\n')}\n\nNext:\n${!flag('--composition') ? `  cd ${file} && npm install --save-dev esbuild react react-dom     (once: the build needs them)\n  mr make ${file}/video.tsx                      (checks it and draws one contact sheet)\n  mr render ${file}/video.tsx --output ${file}/out.mp4` : `  ove still ${file}/composition.json --frame 45 --output still.png\n  ove render ${file}/composition.json --output ${file}/out.mp4 --var title="Hi there"`}`); }
   else if (command === 'dev') { if (!file || file.startsWith('--')) throw new Error(usage); if (!existsSync(resolve(file))) throw new Error(`${file} does not exist. dev previews a video.tsx (mr init creates one) or a composition.json`); const port=option('--port') === undefined ? undefined : Number(option('--port')); if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536)) throw new Error('--port must be a port number');
     const allowHosts=argv.flatMap((arg, i) => arg === '--allow-host' && argv[i+1] ? [argv[i+1]!] : []); const dev=await startDevServer(file, { port, values: await suppliedValues(), allowHosts, allowCode: flag('--allow-code'), aspect: option('--aspect') }); console.log(`Previewing ${resolve(file)}\n  ${dev.url}\nSaving the file (or anything a video.tsx imports) reloads the preview. Press Ctrl+C to stop.`);
     const stop=() => { dev.close().finally(() => process.exit(0)); }; process.once('SIGINT', stop); process.once('SIGTERM', stop); }
+  else if (command === 'polish') process.exitCode=await (await import('./polish')).runPolish(argv);
+  else if (command === 'convert') { if (!file || file.startsWith('--')) throw new Error('Usage: mr convert <composition.json> [--force]'); const result=await (await import('./convert')).convertComposition(file, { force: flag('--force') }); console.log(`Converted ${resolve(file)}\n  ${result.source}\n  ${result.props}`); for (const note of result.notes) console.log(`  ${note}`); }
   else if (command === 'thumbnail') { if (!file || file.startsWith('--')) throw new Error(usage); await (await import('./thumbnail')).runThumbnail(argv, await readJson(file), await suppliedValues(), dirname(resolve(file))); }
   else if (command === 'track') await (await import('./track')).runTrack(argv);
   else if (command === 'build') await (await import('./build')).runBuild(argv);
@@ -267,7 +271,7 @@ Press Ctrl+C to stop.`);
     let raw: any, baseDir: string, manifest: import('@ove/program').ProgramManifest | undefined;
     const isSource = /\.[jt]sx$/i.test(file);
     if (isSource) { const build = await import('./build'); ({ raw, baseDir, manifest } = await build.buildVideoSource(file, await suppliedValues())); if (!argv.includes('--allow-code')) argv.push('--allow-code'); }
-    else { raw=await readJson(file); baseDir=dirname(resolve(file)); }
+    else { raw=await readJson(file); baseDir=dirname(resolve(file)); const { isCompositionRaw, compositionRefusal }=await import('./convert'); if (isCompositionRaw(raw)) throw new Error(compositionRefusal(file)); }
     if (command === 'render' && option('--batch')) await (isSource ? renderBatchSource(file) : renderBatch(raw, baseDir));
     else { const values=isSource ? {} : await suppliedValues(), targetAspect=option('--aspect');   // a video.tsx took --var/--vars as props, when it was built
       let composition=await prepareComposition(raw, values, baseDir);

@@ -51,14 +51,14 @@ afterAll(async () => { await studio?.close(); if (root) await rm(root, { recursi
 describe('pasted compositions', () => {
   it('go into a new folder each time and never replace a project', async () => {
     const first = await finished(await post('/api/import', { json: pasted('pasted') }));
-    expect(first.relative).toBe('pasted/composition.json');
-    const before = await readFile(join(root, 'pasted', 'composition.json'), 'utf8');
+    expect(first.relative).toBe('pasted/video.tsx');
+    const before = await readFile(join(root, 'pasted', 'props.json'), 'utf8');
 
     const second = await finished(await post('/api/import', { json: pasted('pasted') }));
-    expect(second.relative).toBe('pasted-2/composition.json');
+    expect(second.relative).toBe('pasted-2/video.tsx');
 
     await expect(finished(await post('/api/import', { json: pasted('pasted'), folder: 'pasted' }))).rejects.toThrow(/already has a composition/);
-    expect(await readFile(join(root, 'pasted', 'composition.json'), 'utf8')).toBe(before);
+    expect(await readFile(join(root, 'pasted', 'props.json'), 'utf8')).toBe(before);
   });
 
   it.each([
@@ -72,14 +72,14 @@ describe('pasted compositions', () => {
 
   it('may use files inside their own project and built-in sounds', async () => {
     const result = await finished(await post('/api/import', { json: pasted('inside', [{ id: 'pic', type: 'image', src: 'assets/pic.png', width: 100, height: 100 }, { id: 'pop', type: 'audio', src: 'sfx:pop' }, words]) }));
-    expect(result.relative).toBe('inside/composition.json');
+    expect(result.relative).toBe('inside/video.tsx');
   });
 });
 
 describe('served files', () => {
   it('can never run as a page of the studio', async () => {
     for (const headers of [{}, { range: 'bytes=0-9' }] as Record<string, string>[]) {
-      const reply = await send('GET', '/files/pasted/composition.json', headers);
+      const reply = await send('GET', '/files/pasted/props.json', headers);
       expect(reply.status).toBe(headers.range ? 206 : 200);
       expect(reply.headers['content-security-policy']).toBe('sandbox');
       expect(reply.headers['x-content-type-options']).toBe('nosniff');

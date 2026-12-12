@@ -2,8 +2,14 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { request } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+
+// A project's composition: the scenes in props.json (a React video) or composition.json (the older shape). Takes a project folder or one of its files.
+const readComposed = async (target: string) => {
+  const dir = /\.[a-z]+$/i.test(target) ? dirname(target) : target;
+  try { return JSON.parse(await readFile(join(dir, 'props.json'), 'utf8')).composition; } catch { return JSON.parse(await readFile(join(dir, 'composition.json'), 'utf8')); }
+};
 import { startAiStudio, type AiStudioServer } from '../../packages/cli/src/ai-studio';
 
 // The studio is a local server with write access to a folder, so it must answer only its own page and confine every
@@ -83,8 +89,8 @@ describe('AI studio server', () => {
 
   it('composes a brief into a project other commands can read', async () => {
     const result = await finished(await post('/api/compose', { brief: 'A tiny test video', kind: 'reel', duration: 0.5, fps: 10, full: true }));
-    expect(result.relative).toMatch(/composition\.json$/);
-    const composition = JSON.parse(await readFile(join(root, result.relative), 'utf8'));
+    expect(result.relative).toMatch(/(video\.tsx|composition\.json)$/);
+    const composition = await readComposed(join(root, result.relative));
     expect(composition).toMatchObject({ version: '1.0', width: 1080, height: 1920, fps: 10, durationFrames: 5 });
     expect(result.frames).toBe(5);
     expect(result.scenes).toBe(1);
@@ -98,7 +104,7 @@ describe('AI studio server', () => {
     expect([...still.body.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
     const rendered = await finished(await post('/api/render', { file: result.relative, output: 'out.mp4', scale: 0.25, crf: 35 }));
-    expect(rendered.relative).toBe(result.relative.replace(/composition\.json$/, 'out.mp4'));
+    expect(rendered.relative).toBe(result.relative.replace(/(composition\.json|video\.tsx)$/, 'out.mp4'));
     expect(rendered.frames).toBe(5);
     const video = await send('GET', `/files/${rendered.relative}`);
     expect(video.status).toBe(200);
@@ -112,7 +118,7 @@ describe('AI studio server', () => {
     expect(refined.relative).toBe(composed.relative);
     // The job says which revision it saved, so the studio can offer Revert to the one before it.
     expect(refined.revision).toBeGreaterThan(1);
-    const composition = JSON.parse(await readFile(join(root, refined.relative), 'utf8'));
+    const composition = await readComposed(join(root, refined.relative));
     expect(composition.name).toContain('(refined)');
     const textLayer = composition.scenes[0].layers.find((l: any) => l.type === 'text');
     expect(textLayer?.content).toContain('[refined]');
@@ -125,7 +131,7 @@ describe('AI studio server', () => {
     expect(list.map((r: any) => r.kind)).toEqual(['compose', 'refine']);
     const restored = json(await post('/api/restore', { file: composed.relative, n: 1 })).revision;
     expect(restored).toMatchObject({ kind: 'restore', restoredFrom: 1, n: 3 });
-    const back = JSON.parse(await readFile(join(root, composed.relative), 'utf8'));
+    const back = await readComposed(join(root, composed.relative));
     expect(back.name).not.toContain('(refined)');
     expect((await post('/api/restore', { file: composed.relative, n: 99 })).status).toBeGreaterThanOrEqual(400);
   });
@@ -185,11 +191,11 @@ Here is the MotionRender composition JSON for your coffee promo:
 Enjoy your video!
 `;
     const result = await finished(await post('/api/import', { json: simulatedChatGptResponse, folder: 'coffee-imported' }));
-    expect(result.relative).toBe('coffee-imported/composition.json');
+    expect(result.relative).toBe('coffee-imported/video.tsx');
     expect(result.frames).toBe(60);
     expect(result.scenes).toBe(1);
 
-    const saved = JSON.parse(await readFile(join(root, result.relative), 'utf8'));
+    const saved = await readComposed(join(root, result.relative));
     expect(saved.name).toBe('Imported Coffee Promo');
     expect(saved.scenes[0].layers[0].content).toBe('Fresh Roast Coffee');
 
@@ -206,7 +212,7 @@ describe('explainer jobs', () => {
   it('turns a script into a composition in the project, without a voice when it is off', async () => {
     const result = await finished(await post('/api/explainer', { script, folder: 'explainer-job', voice: false }));
     expect(result.scenes).toBe(3); // two scenes and the header / footer overlay scene
-    const written = JSON.parse(await readFile(join(root, 'explainer-job', 'composition.json'), 'utf8'));
+    const written = await readComposed(join(root, 'explainer-job'));
     expect([written.width, written.height]).toEqual([1080, 1080]);
     expect(JSON.parse(await readFile(join(root, 'explainer-job', 'explainer.json'), 'utf8')).topic).toBe('Caches');
   }, 60_000);

@@ -12,7 +12,7 @@ export function parseMediaMarkers(html: string): MediaMarker[] {
   const found: MediaMarker[] = [];
   for (const tag of html.matchAll(/<i\b[^>]*data-ove-media="(audio|video)"[^>]*>/g)) {
     const attrs: MarkerAttrs = {};
-    for (const a of tag[0].matchAll(/data-([a-z-]+)="([^"]*)"/g)) attrs[a[1]!] = a[2]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+    for (const a of tag[0].matchAll(/data-([a-z-]+)="([^"]*)"/g)) attrs[a[1]!] = a[2]!.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');   // what React writes into an attribute; &amp; last, so &amp;lt; stays &lt;
     found.push({ kind: tag[1] as 'audio' | 'video', attrs });
   }
   return found;
@@ -26,6 +26,7 @@ export function clipOf(marker: MediaMarker, defaults: Defaults, from: number, to
   if (marker.kind === 'audio') { if (a.start !== undefined) base.start = Number(a.start); return base; }
   base.layer = a.layer === 'front' ? 'front' : 'back'; base.muted = a.muted === '1'; base.fit = a.fit;
   if (Number(a.radius) > 0) base.radius = Number(a.radius);
+  if (a.engine) { try { base.engine = JSON.parse(a.engine); } catch { /* a malformed layer is left out */ } }
   if (a.matte) { try { base.matte = JSON.parse(a.matte); } catch { /* a malformed matte is left out */ } }
   base.box = { x: Number(a.left) || 0, y: Number(a.top) || 0, width: Number(a.width) || defaults.width, height: Number(a.height) || defaults.height };
   return base;

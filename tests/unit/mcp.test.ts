@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 
 describe('mcp server (Model Context Protocol)', () => {
   it('executes JSON-RPC handshake, tool listing, inspection and block catalogue', async () => {
-    const file = resolve('examples/typography/composition.json');
+    const file = resolve('examples/react-video/video.tsx');   // a video is a video.tsx; a composition.json is refused (see convert-composition.test.ts)
     const requests = [
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
       { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
@@ -82,7 +82,7 @@ describe('mcp server (Model Context Protocol)', () => {
     const insResp = byId.get(4);
     expect(insResp?.result?.isError).toBe(false);
     const inspectJson = JSON.parse(insResp?.result?.content[0]?.text);
-    expect(inspectJson.id).toBe('future-promo');
+    expect(inspectJson.id).toBe('react-video');
     expect(inspectJson.scenes).toHaveLength(1);
 
     // 5. list blocks

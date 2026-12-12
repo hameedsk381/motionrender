@@ -60,7 +60,8 @@ export const studioApp = { dir: fileURLToPath(new URL('../studio', import.meta.u
 export function jobEnvFor(store: FsProjectStore, requireProvider: (who: Principal) => AiProvider, providerInfo: (who: Principal) => { provider?: string; model?: string }, local: boolean) {
   return (who: Principal): JobEnv => ({
     who, paths: createFsPaths(store, who, () => providerInfo(who), { confine: !local }), provider: () => requireProvider(who), providerInfo: () => providerInfo(who), assets: id => store.assets(who, id),
-    capabilities: { composeSmart, narrate, makeThumbnail, saveProject: saveJobProject },
+    // A React video is drawn from its built bundle (a generated viewer when hosted, where code videos are refused before this point), so it is drawn with code allowed.
+    capabilities: { composeSmart, narrate, makeThumbnail: (raw, values, baseDir, options) => makeThumbnail(raw, values, baseDir, { ...options, allowCode: true }), saveProject: saveJobProject },
     ...(local ? { local: { inputFile: localInputFile } } : {}),
   });
 }

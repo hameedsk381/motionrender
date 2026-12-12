@@ -10,9 +10,10 @@ The `ove agent` command runs an autonomous AI loop that:
 1. **Directs** the video before any code: a concept, art direction, palette, type, motion language, sound and a beat structure, saved as `direction.json` next to the component.
 2. **Generates** a complete `video.tsx` React component that realizes the direction, using an LLM provider.
 3. **Compiles** it with esbuild via the `buildReact` helper.
-4. **Self-corrects** on compiler errors (up to 3 total attempts), feeding the error back to the LLM.
-5. **Visual self-healing**: after a successful compile, runs `ove review` on 3 still frames (20%, 50%, 80% of duration) and loops back to the LLM if design errors (text cut, off-frame, overlapping text) are found.
-6. **Renders** the final MP4 with headless Chromium (unless `--no-render` is passed).
+4. **Self-corrects** on compiler errors (three attempts for the build and its review together), feeding the error back to the model.
+5. **Checks the build** once it compiles: the full design review (clipped or off-frame text, contrast, overlaps, long still stretches), four rendered frames at 15, 40, 65 and 90% compared so a video that shows one picture throughout is caught, the requested duration, and any copy the brief requires. Errors go back to the model, with the contact sheet when it can read images.
+6. **Art-director pass** (up to 2 rewrites): a model that can read images looks at a settled frame of each scene and scores the craft from 1 to 10 against the brief and the direction. Below 8, or with a problem that matters, it goes back as concrete fixes; a rewrite that does not build or fails the review is dropped, so this can only improve the result. It needs an image-reading model (`anthropic`, `google`, `openai` gpt-4 or later, or the `freellmapi` gateway, which `FREELLMAPI_API_KEY` also makes available to other providers); with none it says so and is skipped. `OVE_AI_CRITIQUE=0` turns it off.
+7. **Renders** the final MP4 with headless Chromium (unless `--no-render` is passed).
 
 Auto-detects vertical reel format when the brief contains keywords: `reel`, `short`, `9:16`, `viral`, `tiktok`, `instagram`, `shorts`, `reels`, `vertical`.
 
@@ -33,8 +34,20 @@ ove agent "<brief>" [dir] [options]
 | `--no-render` | Generate and compile React code only; skip MP4 rendering | Off |
 | `--no-plan` | Skip the route planner and always run the React agent loop | Off |
 | `--no-direction` | Skip the creative-direction stage (one fewer model call) | Off |
-| `--provider <name>` | AI provider: `groq`, `freellmapi`, `openai`, `anthropic`, `google`, `mock` | `groq` (the gateway if only its key is set) |
+| `--avoid <a,b>` | Project folders (or `direction.json` files) of videos already made: this one is steered away from their structure | None |
+| `--provider <name>` | AI provider: `groq`, `freellmapi`, `openai`, `anthropic`, `google` (`mock` cannot write React: the agent stops and says so) | `groq` (the gateway if only its key is set) |
 | `--model <id>` | Model ID override (passed to the selected provider) | Provider default |
+
+## Running the loop on a video that already exists
+
+`ove agent` writes a new video. To check and improve one that is already there (yours, an agent's, or last week's), use the same loop as one command:
+
+```sh
+mr polish my-video/video.tsx --brief "what the video is for"        # up to 3 edits
+mr polish my-video/video.tsx --no-look                            # the mechanical review only (no image model needed)
+```
+
+It builds and reviews the video; on errors it asks the model to fix exactly those; once the review is clean, an image-reading model looks at rendered frames and, if it has notes, the model edits again. An edit is kept only if the video still builds and has fewer review errors, and a critique that scores lower than the version before undoes the edit that caused it, so a run never leaves the file worse than it found it. It needs a text model (and, to look, one that reads images); an agent with no key does the same by hand with `mr make video.tsx` and reading the contact sheet.
 
 ## Brand Pack API
 

@@ -63,6 +63,7 @@ export async function makeVideo(options: MakeOptions): Promise<MakeResult> {
     return fail(issues?.map(issue => `${issue.path.join('.') || 'plan'}: ${issue.message}`) ?? [(error as Error).message]);
   }
   if (!isSource) kind = kindOfFile(raw);
+  if (kind === 'composition') { const { compositionRefusal } = await import('./convert'); return fail([compositionRefusal(file)]); }
 
   // 1. Check and build.
   let compositionPath = file, composition: Composition, plan: any, spoken: number | undefined, reacted = false, scriptScenes: number | undefined, sourceBase: string | undefined, programManifest: ProgramManifest | undefined;
@@ -130,7 +131,7 @@ export async function makeVideo(options: MakeOptions): Promise<MakeResult> {
 
   const rel = (path: string) => path;
   const next: string[] = [];
-  if (!clean) next.push('Fix the review errors using the targeted repair tasks, then run make again.');
+  if (!clean) next.push(kind === 'source' ? 'Fix the errors listed above in video.tsx (each names the frame and the element), then run make again.' : 'Fix the review errors using the targeted repair tasks, then run make again.');
   else if (!video) next.push(`Look at the contact sheet (${rel(sheet)}) to check the whole video, then run make again with render "draft" to see it move, or "final" for the finished video.`);
   else if (video.draft) next.push('If the draft moves the way you want, run make again with render "final".');
   return { ok: clean && !(video?.checks ?? []).some(check => check.severity === 'error'), kind, problems: [], composition: compositionPath, summary, review, video, notes, timings, next };
@@ -154,7 +155,8 @@ export function makeReport(result: MakeResult): string {
   if (r.warnings.length > 8) lines.push(`  …and ${r.warnings.length - 8} more warnings`);
   for (const issue of r.notes.slice(0, 5)) lines.push(show(issue, 'note '));
   for (const note of result.notes) lines.push(`Note: ${note}`);
-  if (r.repairs.length) {
+  // The repair tasks speak of beats, scenes and module props: for a video written as code they only repeat the issues above, so they are left out.
+  if (r.repairs.length && result.kind !== 'source') {
     lines.push(`Repairs: ${r.repairs.length} actionable task${r.repairs.length === 1 ? '' : 's'}.`);
     for (const task of r.repairs.slice(0, 6)) lines.push(`  ${task.id}${task.target.beatId ? ` [beat ${task.target.beatId}]` : task.target.sceneId ? ` [scene ${task.target.sceneId}]` : ''}: ${task.instruction}`);
     if (r.repairs.length > 6) lines.push(`  …and ${r.repairs.length - 6} more repair tasks`);

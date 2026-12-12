@@ -33,6 +33,8 @@ const read = async () => JSON.parse(await readFile(file(), 'utf8'));
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'ove-snap-')); studio = await startAiStudio({ outDir: root, provider: 'mock', port: 3489 }); port = Number(new URL(studio.url).port);
   const made = await send('POST', '/api/project/blank', { name: 'Snap', aspect: '9:16' }); expect(made.json.id).toBe('snap');
+  // These tests are about a template (variables), which stays composition.json: a blank project starts as a React video, so replace it.
+  await rm(join(root, 'snap', 'video.tsx'), { force: true }); await rm(join(root, 'snap', 'props.json'), { force: true });
   await writeFile(file(), JSON.stringify(composition, null, 2));
 });
 afterAll(async () => { await studio?.close(); if (root) await rm(root, { recursive: true, force: true }); });

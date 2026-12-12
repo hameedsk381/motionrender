@@ -4,7 +4,7 @@
 import { Children, createElement, Fragment, type ReactElement, type ReactNode } from 'react';
 import { cameraState } from '@ove/timeline';
 import { Audio, Sequence, Video, useCurrentFrame, useVideoConfig } from './index';
-import { drawLayer, gradeFilter, sceneStyle, setDrawingFps, transitionAt } from './composition';
+import { drawLayer, engineLayerElement, gradeFilter, isEngineLayer, sceneStyle, setDrawingFps, transitionAt } from './composition';
 
 export type LayerData = Record<string, any>;
 type CameraState = Parameters<typeof cameraState>[0];
@@ -26,7 +26,8 @@ export function Layers({ items, camera, grade, transition }: { items: LayerData[
     if (layer.type === 'audio') return createElement(Sequence, { key, from, durationInFrames: to - from, layout: 'none' }, createElement(Audio, { src: layer.src, volume: layer.volume ?? 1, startFrom: layer.trimStart ?? 0, playbackRate: layer.playbackRate ?? 1, loop: layer.loop === true, name: layer.id }));
     return createElement(Sequence, { key, from, durationInFrames: to - from, layout: 'none' }, createElement(Video, { src: layer.src, volume: layer.volume ?? 1, startFrom: layer.trimStart ?? 0, playbackRate: layer.playbackRate ?? 1, loop: layer.loop === true, name: layer.id, muted: layer.muted === true, radius: layer.radius, left: layer.x, top: layer.y, width: layer.width, height: layer.height, objectFit: layer.objectFit, matte: layer.matte }));
   };
-  const draw = (list: LayerData[]) => list.map((layer, i) => (layer.type === 'audio' || layer.type === 'video' ? media(layer, `${layer.id ?? i}`) : drawLayer(layer, frame, `${layer.id ?? i}`, none)));
+  const lastMarkup = ordered.reduce((at, layer, i) => (isEngineLayer(layer) || layer.type === 'audio' || layer.type === 'video' ? at : i), -1);
+  const draw = (list: LayerData[]) => list.map((layer, i) => (layer.type === 'audio' || layer.type === 'video' ? media(layer, `${layer.id ?? i}`) : isEngineLayer(layer) ? engineLayerElement(layer, `${layer.id ?? i}`, 0, Infinity, ordered.indexOf(layer) > lastMarkup) : drawLayer(layer, frame, `${layer.id ?? i}`, none)));
   // A rectangle that is one opaque colour over the whole frame is the block's ground. It is drawn as a layer like any other, and also set as the container's own background, which
   // is what review reads to know what colour the text sits on (it cannot see into a drawn rectangle).
   const ground = ordered.find(layer => layer.type === 'rect' && typeof layer.fill === 'string' && num(layer.opacity, 1) >= 1 && num(layer.x, 0) <= 0 && num(layer.y, 0) <= 0 && num(layer.width, 0) >= width && num(layer.height, 0) >= height && !layer.animations?.length && !layer.blendMode && !layer.matte);

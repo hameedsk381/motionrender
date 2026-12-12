@@ -78,7 +78,7 @@ Options:
   --no-plan          skip the planner and always run the React agent loop
   --no-direction     skip the creative-direction stage (one fewer model call)
   --avoid <a,b>      project folders (or direction.json files) of videos already made: this one is steered away from their structure
-  --provider <name>  AI provider: groq, freellmapi, openai, anthropic, google, mock (default: groq)
+  --provider <name>  AI provider: groq, freellmapi, openai, anthropic, google (default: groq; mock cannot write React)
   --model <id>       Model ID override
 
 Examples:

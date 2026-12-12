@@ -26,6 +26,7 @@ function markerOf(entry: Discovered['clips'][number]): MediaMarker {
   if (entry.kind === 'audio') a.start = String(entry.start);
   else Object.assign(a, { radius: attr(p.radius, 0), left: attr(p.left, 0), top: attr(p.top, 0), width: attr(p.width, 0), height: attr(p.height, 0), fit: attr(p.objectFit, 'cover'), layer: attr(p.layer, 'back'), muted: p.muted ? '1' : '0' });
   if (entry.kind === 'video' && p.matte) a.matte = JSON.stringify(p.matte);
+  if (entry.kind === 'video' && p.engine) a.engine = JSON.stringify(p.engine);
   return { kind: entry.kind, attrs: a };
 }
 
@@ -48,7 +49,7 @@ export function fromDiscovery(found: Discovered, total: number, defaults: Defaul
 }
 
 /** What a marker says, as one comparable string (the instance id differs between renders and is left out; so does start for footage, which has none). */
-const describe = (marker: MediaMarker) => { const a = marker.attrs; return JSON.stringify([marker.kind, a.src, a.name ?? '', marker.kind === 'audio' ? a.start : '', a.trim, a.volume, a.rate, a.loop, a.left, a.top, a.width, a.height, a.radius, a.fit, a.layer, a.muted, a.matte ?? '']); };
+const describe = (marker: MediaMarker) => { const a = marker.attrs; return JSON.stringify([marker.kind, a.src, a.name ?? '', marker.kind === 'audio' ? a.start : '', a.trim, a.volume, a.rate, a.loop, a.left, a.top, a.width, a.height, a.radius, a.fit, a.layer, a.muted, a.matte ?? '', a.engine ?? '']); };
 
 /** The frames to compare: the first and last, every frame a clip starts, last shows and stops, and an even spread (about `spread`) between. */
 export function sampleFrames(media: MediaClip[], total: number, spread = 16): number[] {

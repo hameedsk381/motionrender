@@ -121,6 +121,26 @@ export function Video(props: MediaProps & { /** Corner radius in pixels. */ radi
   shared.discover?.clips.push({ kind: 'video', props: { ...props }, window, start });
   return mediaMarker('video', props, { 'data-radius': props.radius ?? 0, 'data-left': props.left ?? 0, 'data-top': props.top ?? 0, 'data-width': props.width ?? 0, 'data-height': props.height ?? 0, 'data-fit': props.objectFit ?? 'cover', 'data-layer': props.layer ?? 'back', 'data-muted': props.muted ? 1 : 0, ...(props.matte ? { 'data-matte': JSON.stringify(props.matte) } : {}) });
 }
+type EngineBox = { /** Where it sits, in pixels (default: the whole video). */ left?: number; top?: number; width?: number; height?: number; /** 'back' (default) draws it under the component, 'front' over it. */ layer?: 'back' | 'front'; name?: string };
+/**
+ * A layer the engine draws itself instead of the page: `type` is 'model' (a .glb), 'shader' (GLSL), 'lottie', 'p5', 'physics' or 'code' (a canvas function), and the other props are that layer's own
+ * fields, as in the composition schema (`mr schema --layer shader`). It is found like footage, so it sits under the component (or over it with layer="front") in the box left/top/width/height give
+ * (default: the whole video). Nothing is installed and the page runs none of it: a shader or a Lottie is drawn by the engine; 'p5' and 'code' run their own JavaScript and need --allow-code.
+ * It does not follow a value computed from the frame: it is placed once, and moves by its own time (a shader's clock, a model's `spin`) or by `animations` keyframes on its fields.
+ */
+export function EngineLayer(props: { type: 'model' | 'shader' | 'lottie' | 'p5' | 'physics' | 'code'; src?: string; [field: string]: unknown } & EngineBox): ReactElement {
+  const start = useContext(mediaStart), window = useContext(frameWindow);
+  const { type, src, left, top, width, height, layer, name, ...fields } = props as Record<string, any>;
+  const engine = { type, ...Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) };
+  shared.discover?.clips.push({ kind: 'video', props: { src: src ?? '', name, left, top, width, height, layer, muted: true, engine }, window, start });
+  return mediaMarker('video', { src: src ?? '', name }, { 'data-radius': 0, 'data-left': left ?? 0, 'data-top': top ?? 0, 'data-width': width ?? 0, 'data-height': height ?? 0, 'data-fit': 'cover', 'data-layer': layer ?? 'back', 'data-muted': 1, 'data-engine': JSON.stringify(engine) });
+}
+/** A 3D model (a .glb beside the video: made by Sculta, Blender, anything), turned and lit like the composition's `model` layer: `spin` is degrees a second added to `yaw`, `zoom` 1 fits the whole model, `fov`, `light`, `animation`. */
+export function Model(props: { src: string; yaw?: number; pitch?: number; roll?: number; spin?: number; zoom?: number; fov?: number; light?: number; animation?: string | number; animationSpeed?: number; resolution?: number } & EngineBox): ReactElement { return EngineLayer({ type: 'model', ...props }); }
+/** A GLSL fragment shader filling its box (a main() writing gl_FragColor, or a Shadertoy mainImage); `vars` are its uniforms: { '--speed': 1 }. Time, resolution and frame are provided. */
+export function Shader(props: { fragment: string; vars?: Record<string, number | string> } & EngineBox): ReactElement { return EngineLayer({ type: 'shader', ...props }); }
+/** A Lottie animation (a .json file beside the video) fitted in its box; `loop` starts it again when it ends, otherwise it holds its last frame. */
+export function Lottie(props: { src: string; fit?: 'contain' | 'cover' | 'fill'; trimStart?: number; playbackRate?: number; loop?: boolean } & EngineBox): ReactElement { return EngineLayer({ type: 'lottie', ...props }); }
 /** A picture: an asset id declared in config.assets, or a file path. Same as <img>. */
 export function Img(props: ImgHTMLAttributes<HTMLImageElement>): ReactElement { return createElement('img', props); }
 

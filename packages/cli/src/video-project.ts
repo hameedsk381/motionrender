@@ -47,6 +47,9 @@ export const contentOf = (props: ProjectProps) => (props.composition?.content ??
 /** What the viewer for this composition cannot draw yet: footage is drawn by the footage viewer, so it is not a problem. */
 export function viewerProblems(composition: Composition | Record<string, any>): string[] {
   const found = unsupportedFeatures(composition as unknown as CompositionData);
+  // A template (variables, components, expressions) is resolved by the JSON loader, which the generated viewer does not have: it stays composition.json.
+  const c = composition as any;
+  if ((c.variables && Object.keys(c.variables).length) || (c.components && Object.keys(c.components).length) || JSON.stringify(c).includes('{{')) found.push('template variables and components');
   return hasFootage(composition) ? found.filter(problem => !problem.startsWith('video layers')) : found;
 }
 

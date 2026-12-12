@@ -1,6 +1,6 @@
 # MotionRender for AI Agents: Claude, Codex, Cursor & MCP
 
-MotionRender (`motionrender`, `mr`) is designed from the ground up for AI agents and coding assistants. **The agent is the model: nothing needs an AI key.** You write a React file (`video.tsx`: components, frame-driven animation, `<Audio>`, `<Video>`, `<Captions>`), or an `explainer.json` for a video that teaches one idea, and the engine builds, draws, checks and renders it, frame by frame and deterministically. The video's sound, footage, captions and named scenes are found from the component itself, so there is no second file describing it. Videos made by `mr ai`, `create_video` and `refine_video` are a folder with `video.tsx`, `props.json` (the scenes as data you can edit, the narration, the script) and `assets/`. A `composition.json` is the older JSON format: it still renders, but new work should be `video.tsx`.
+MotionRender (`motionrender`, `mr`) is designed from the ground up for AI agents and coding assistants. **The agent is the model: nothing needs an AI key.** You write a React file (`video.tsx`: components, frame-driven animation, `<Audio>`, `<Video>`, `<Captions>`), or an `explainer.json` for a video that teaches one idea, and the engine builds, draws, checks and renders it, frame by frame and deterministically. The video's sound, footage, captions and named scenes are found from the component itself, so there is no second file describing it. Videos made by `mr ai`, `create_video` and `refine_video` are a folder with `video.tsx`, `props.json` (the scenes as data you can edit, the narration, the script) and `assets/`. A `composition.json` is the older JSON format and is no longer rendered: every command refuses it and says `mr convert composition.json`, which writes `video.tsx` + `props.json` beside it.
 
 ---
 
@@ -75,10 +75,10 @@ Add to `.cursor/mcp.json`:
 | Tool Name | Parameters | Description |
 |---|---|---|
 | `motionrender_create_video` | `prompt`, `outputDir?`, `kind?`, `duration?`, `full?`, `review?`, `strict?`, `sources?`, `research?`, `script?` | Generates a complete video from a natural language brief. It writes the content script first, then the video as `video.tsx` + `props.json` in `outputDir` (no `composition.json`); `sources` is material the script may quote, `script` is a written content block to use instead, and research is on unless `research: false`. `review: true` runs the renderer design check and reports unresolved errors (`isError`); without it the composition is unchecked. `strict: true` refuses an answer that only worked because invented animation properties or unusable keyframes were repaired; by default those repairs are made and listed under Notes. |
-| `motionrender_render_video` | `file`, `output?`, `format?`, `scale?` | Renders a `video.tsx` (or a `composition.json`) to MP4, WebM, or PNG sequence. |
-| `motionrender_render_still` | `file`, `frame?`, `output?` | Renders a single frame still of a `video.tsx` or `composition.json` as a PNG image for visual inspection. |
-| `motionrender_review_video` | `file`, `output?`, `showSafeZones?` | Automated design, type scale, safe-zone, and contrast checks with a contact sheet (and, for a `video.tsx` with named scenes, a strip around each cut) of a `video.tsx` or `composition.json`. |
-| `motionrender_validate` | `file` | Validates a `video.tsx` (it builds) or a `composition.json` (against the schema) and returns errors. |
+| `motionrender_render_video` | `file`, `output?`, `format?`, `scale?` | Renders a `video.tsx` to MP4, WebM, or PNG sequence. |
+| `motionrender_render_still` | `file`, `frame?`, `output?` | Renders a single frame still of a `video.tsx` as a PNG image for visual inspection. |
+| `motionrender_review_video` | `file`, `output?`, `showSafeZones?` | Automated design, type scale, safe-zone, and contrast checks with a contact sheet (and, for a `video.tsx` with named scenes, a strip around each cut) of a `video.tsx`. |
+| `motionrender_validate` | `file` | Validates a `video.tsx` (it builds) and returns errors. |
 | `motionrender_inspect` | `file` | Returns a structured summary of duration, scenes, layers, and assets; for a `video.tsx` also what it contains (sounds, footage, captions, named scenes). |
 | `motionrender_list_blocks` | *(none)* | Lists the scene blocks and colour themes. |
 | `motionrender_refine_video` | `file`, `instruction`, `review?` | Applies natural language edits to an existing video (a `video.tsx` folder, or an older `composition.json`); a revision of the previous version is kept. |
@@ -107,7 +107,7 @@ Add to `.cursor/mcp.json`:
 
 ## 3. Claude Skills (`.claude/skills`)
 
-For Claude Code or Anthropic agent environments, MotionRender includes 25 skills (`motionrender` and `ove` are the same entry point under two names). One project agent also lives in `.claude/agents/`: `solution-architect`, which maps the monorepo and writes architecture notes.
+For Claude Code or Anthropic agent environments, MotionRender includes 26 skills (`motionrender` and `ove` are the same entry point under two names). One project agent also lives in `.claude/agents/`: `solution-architect`, which maps the monorepo and writes architecture notes.
 - `motionrender` / `ove`: Main entry point and composition grammar.
 - `ove-explainer`: Vertical explainer videos from scenes and spoken lines (how-it-works, system design, money basics): the fastest route to a finished video, no AI key needed.
 - `ove-agent`: Autonomous video director: brief to a finished React or JSON video, with a visual self-check loop.
@@ -130,6 +130,7 @@ For Claude Code or Anthropic agent environments, MotionRender includes 25 skills
 - `ove-talking-head-editor`: Produce editable captioned shorts from user-provided recordings.
 - `ove-sound-design`: Plan and verify narration, music, effects, and loudness.
 - `ove-webgl-shaders`: Create deterministic 3D and shader scenes with a fallback plan.
+- `ove-3d-models`: Put a made-to-order 3D object in a video: model it with Sculta (an external GPL tool, run from npm), export a `.glb`, show it with `<Model>`.
 - `ove-kinetic-type`: Choreograph readable frame-accurate motion typography and captions.
 - `ove-motion-recipes`: Find upstream motion techniques and map them to MotionRender workflows.
 
@@ -148,22 +149,21 @@ To integrate with OpenAI Custom GPTs or Codex Action agents:
 
 ## 5. The Agent Production Loop
 
-A video written as code is the loop's shortest form: write `video.tsx` (a React component; `mr init my-video --react` starts one), then `mr make video.tsx` (builds it, reviews it, draws one contact sheet), `mr make video.tsx --draft` and `mr render video.tsx --output out.mp4`. There is no composition.json to keep: the build keeps its work in a hidden `.motionrender/` folder. While you work, `mr dev video.tsx` previews it and reloads on every save. One component can make many videos: `config.props` are its defaults, `--var name=value` sets one, and `mr render video.tsx --batch rows.json --output "out/{{name}}.mp4"` renders one video per row of props. Blocks are React components too: `mr add big-stat` copies one into your project to edit. The steps below are for the older JSON compositions.
+A video written as code is the loop's shortest form: write `video.tsx` (a React component; `mr init my-video --react` starts one), then `mr make video.tsx` (builds it, reviews it, draws one contact sheet), `mr make video.tsx --draft` and `mr render video.tsx --output out.mp4`. There is no composition.json to keep: the build keeps its work in a hidden `.motionrender/` folder. While you work, `mr dev video.tsx` previews it and reloads on every save. One component can make many videos: `config.props` are its defaults, `--var name=value` sets one, and `mr render video.tsx --batch rows.json --output "out/{{name}}.mp4"` renders one video per row of props. Blocks are React components too: `mr add big-stat` copies one into your project to edit. With a model key, `mr polish video.tsx` runs the whole check-and-fix loop for you (build, review, a vision model looks at rendered frames, the editing model fixes what it finds; an edit is kept only if it is better, and the file is never left worse than it was found); with no key you run the same loop by hand with `mr make`. 
 
 Whenever an agent builds or edits a video without MCP:
 ```
 Agree Narrative / Brief
        ↓
-Generate / Edit composition.json
+Write / edit video.tsx
        ↓
-`mr validate composition.json`
+`mr make video.tsx`   (builds it, runs the design review, draws review.png: every problem at once)
        ↓
-`mr still composition.json --frame 0 --output still-0.png` (Inspect visuals)
+Look at review.png and `mr still video.tsx --frame 0 --output still-0.png`; fix what it lists, run make again
        ↓
-`mr review composition.json --output review.png` (Automated design & safe-zone check)
-       ↓
-`mr render composition.json --output out.mp4`
+`mr make video.tsx --draft` (see it move) → `mr render video.tsx --output out.mp4`
 ```
+
 
 
 ### The explainer loop (no AI key needed)

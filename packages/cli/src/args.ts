@@ -15,6 +15,8 @@ export const commandSpecs: Record<string, Spec> = {
   build: { values: ['--output'], positionals: 1 },
   agent: { values: ['--brief', '--duration', '--fps', '--provider', '--model', '--format', '--url', '--aspect'], flags: ['--reel', '--landscape', '--render', '--no-render', '--no-plan', '--no-direction'], positionals: 2 },
   track: { values: ['--fps', '--output'], positionals: 1 },
+  convert: { flags: ['--force'], positionals: 1 },
+  polish: { values: ['--rounds', '--brief', '--provider', '--model', '--base-url', '--every'], flags: ['--no-look', '--json'], positionals: 1 },
   thumbnail: { values: ['--frame', '--title', '--width', '--output', ...variables], flags: ['--allow-code'], positionals: 1 },
   add: { values: ['--set', '--at', '--frames', '--track', '--scene', '--id', '--aspect', '--theme', '--name'], positionals: 2 },
   theme: { flags: ['--json'], positionals: 2 },

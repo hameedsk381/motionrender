@@ -1,6 +1,9 @@
 // What a React video contains besides its pictures: the sound and footage it plays, the words it speaks, and its named scenes. A video is a React file; this is
 // the manifest found beside it (by discovery, see discover.ts), so the mixer, review, batch and workers need no JSON composition to know what is in it.
 
+/** A layer the engine draws itself instead of the page: a 3D model, a shader, a Lottie animation, a p5 sketch, a physics world, a canvas code layer. `type` says which; the rest are that layer's own fields (as in the composition schema), apart from its box, which is the clip's. */
+export type EngineLayerSpec = { type: 'model' | 'shader' | 'lottie' | 'p5' | 'physics' | 'code'; [field: string]: unknown };
+
 /** A matte for a clip: white keeps the footage (luma), or the matte's own opacity does (alpha); `invert` keeps what it hides. */
 export type Matte = { src: string; mode?: 'luma' | 'alpha'; invert?: boolean; type?: 'video' | 'image'; trimStart?: number; playbackRate?: number };
 
@@ -18,6 +21,7 @@ export type MediaClip = {
   /** Audio only: the video frame where the enclosing Sequence or Loop pass starts (the clock the clip counts from). */ start?: number;
   /** Video only. */
   layer?: 'back' | 'front';
+  /** Not footage: a layer the engine draws (see EngineLayerSpec). `src` is its file, when it has one. */ engine?: EngineLayerSpec;
   /** Footage shown only where a matte (a video or picture: a cut-out, a shape, a gradient) says so. */ matte?: Matte;
   muted?: boolean;
   fit?: string;

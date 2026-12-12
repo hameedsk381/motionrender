@@ -9,7 +9,7 @@
 import { createElement, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { evaluateAnimation, ease, sceneOpacity, type Easing } from '@ove/animation';
 import { cameraState, splitUnits } from '@ove/timeline';
-import { useCurrentFrame, useVideoConfig } from './index';
+import { EngineLayer, Sequence, useCurrentFrame, useVideoConfig } from './index';
 
 type Layer = Record<string, any>;
 type Scene = Record<string, any>;
@@ -17,7 +17,10 @@ type Scene = Record<string, any>;
 type Background = string | { type: 'linear' | 'radial'; from?: [number, number]; to?: [number, number]; center?: [number, number]; radius?: number; stops: { offset: number; color: string }[] };
 export type CompositionData = { width: number; height: number; fps: number; durationFrames: number; background?: Background; scenes: Scene[]; [key: string]: unknown };
 
-const supportedTypes = new Set(['rect', 'circle', 'path', 'text', 'image', 'group', 'audio', 'react', 'captions']);
+const engineTypes = new Set(['model', 'shader', 'lottie', 'p5', 'physics', 'code']);
+/** A layer the engine draws itself (a model, a shader, a Lottie, a p5 sketch, a physics world, a canvas function): it joins the video as an <EngineLayer>, not as markup. */
+export const isEngineLayer = (layer: Layer): boolean => engineTypes.has(layer?.type);
+const supportedTypes = new Set(['rect', 'circle', 'path', 'text', 'image', 'group', 'audio', 'react', 'captions', ...engineTypes]);
 /** The frame rate of the composition being drawn: a captions layer reads time in seconds, a layer has only frames. Set by CompositionView at the start of every render. */
 let drawingFps = 30;
 /** The frame rate a captions layer reads its seconds at; `Layers` and CompositionView set it before drawing. */
@@ -27,8 +30,9 @@ const supportedTransitions = new Set(['fade', 'slide', 'zoom', 'wipe', 'push', '
 /** What in a composition this view cannot draw yet, in words. Empty means the composition converts without losing anything. */
 export function unsupportedFeatures(composition: CompositionData): string[] {
   const found = new Set<string>();
-  const walk = (layers: Layer[], where: string) => {
+  const walk = (layers: Layer[], where: string, inGroup = false) => {
     for (const layer of layers ?? []) {
+      if (inGroup && isEngineLayer(layer)) found.add(`${layer.type} layers inside a group`);
       if (!supportedTypes.has(layer.type)) found.add(`${layer.type} layers (${where})`);
       if (layer.matte || layer.masked) found.add('mattes and masks');
       if (layer.clipPath) found.add('group clipping by a path');
@@ -39,11 +43,12 @@ export function unsupportedFeatures(composition: CompositionData): string[] {
       // Gradients fill and outline shapes; on text they would need the glyphs as a clip, which this view does not do yet.
       if (layer.type === 'text' && (typeof layer.color === 'object' && layer.color || typeof layer.stroke === 'object' && layer.stroke || layer.spans?.some((span: any) => typeof span.color === 'object' && span.color))) found.add('gradient text');
       if (layer.animations?.some((a: any) => String(a.property).startsWith('--'))) found.add('shader variables');
-      if (layer.children) walk(layer.children, where);
+      if (layer.children) walk(layer.children, where, true);
     }
   };
   composition.scenes.forEach(scene => {
     walk(scene.layers, `scene "${scene.id}"`);
+    if (scene.camera && (scene.layers ?? []).some(isEngineLayer)) found.add('a scene camera over engine layers');
     for (const t of [scene.transitionIn, scene.transitionOut]) if (t && !supportedTransitions.has(t.type)) found.add(`${t.type} transitions`);
   });
   if ((composition as any).export?.transparent) found.add('transparent output');
@@ -254,6 +259,17 @@ export function gradeFilter(grade: Record<string, any>): { css: string; def: Rea
   return { css: `url(#${id})`, def };
 }
 
+/**
+ * An engine layer as an <EngineLayer> inside a Sequence that holds the frames it is on: `offset` is the video frame its scene starts at (0 inside a block, which is already in its own Sequence),
+ * `sceneFrames` how long the scene lasts, `front` whether it draws over the markup (it was drawn after every markup layer) or under it.
+ */
+export function engineLayerElement(layer: Layer, key: string | number, offset: number, sceneFrames: number, front: boolean): ReactElement | null {
+  if (layer.visible === false) return null;
+  const { type, id, x, y, startFrame, endFrame, zIndex: _z, visible: _v, ...fields } = layer;
+  const from = offset + num(startFrame, 0), to = offset + (endFrame === undefined ? sceneFrames : endFrame);
+  return createElement(Sequence, { key, from, durationInFrames: Math.max(1, to - from), layout: 'none' }, createElement(EngineLayer, { type, left: x, top: y, layer: front ? 'front' : 'back', name: id, ...fields } as any));
+}
+
 /** One layer, drawn at a frame counted from the start of its scene (or block). */
 export function drawLayer(layer: Layer, frame: number, key: string | number, assets: Map<string, string>): ReactElement | null {
   if (layer.visible === false || layer.type === 'audio') return null;
@@ -380,7 +396,8 @@ export function CompositionView({ composition, assets = {} }: { composition: Com
     if (local < 0 || local >= scene.durationFrames) return null;
     const t = transitionAt(scene, local);
     const ordered = (scene.layers ?? []).slice().sort((a: Layer, b: Layer) => num(a.zIndex, 0) - num(b.zIndex, 0));
-    const draw = (list: Layer[]) => list.map((layer: Layer, i: number) => drawLayer(layer, local, `${scene.id}-${layer.id ?? i}`, urls));
+    const lastMarkup = ordered.reduce((at: number, layer: Layer, i: number) => (isEngineLayer(layer) ? at : i), -1);
+    const draw = (list: Layer[]) => list.map((layer: Layer, i: number) => (isEngineLayer(layer) ? engineLayerElement(layer, `${scene.id}-${layer.id ?? i}`, start, scene.durationFrames, ordered.indexOf(layer) > lastMarkup) : drawLayer(layer, local, `${scene.id}-${layer.id ?? i}`, urls)));
     const children: ReactNode[] = [];
     if (scene.camera) {
       // The renderer's own camera maths: a group that puts the camera's point at the frame's centre, zoomed and turned; fixed layers stay outside it.
@@ -398,7 +415,9 @@ export function CompositionView({ composition, assets = {} }: { composition: Com
     if (opacity !== 1) style.opacity = opacity * Number(style.opacity ?? 1);
     return createElement('div', { key: scene.id ?? index, style }, children);
   });
-  return createElement('div', { style: { position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' } }, scenes);   // no background here: the renderer paints it (and the texture and grain over it) under every layer
+  // Each scene is also a named Sequence that holds nothing: the video's manifest then lists its scenes (the cuts review draws seams around) like any video written as code.
+  const markers = composition.scenes.filter(scene => scene.id !== 'overlay').map((scene, index) => createElement(Sequence, { key: `scene-${scene.id ?? index}`, name: String(scene.name ?? scene.id ?? `Scene ${index + 1}`), from: num(scene.startFrame, 0), durationInFrames: scene.durationFrames, layout: 'none' }));
+  return createElement('div', { style: { position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' } }, scenes, markers);   // no background here: the renderer paints it (and the texture and grain over it) under every layer
 }
 
 /** The video config a generated viewer exports, read from the composition's own data (size, length, background, export, assets and the whole-frame looks). */

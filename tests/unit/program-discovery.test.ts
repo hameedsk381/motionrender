@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createElement as h, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AbsoluteFill, Audio, Captions, Loop, Sequence, Series, Video, useCurrentFrame } from '@ove/react';
+import { AbsoluteFill, Audio, Captions, EngineLayer, Loop, Model, Sequence, Series, Video, useCurrentFrame } from '@ove/react';
 import { buildManifest, captionCues, clipsToLayers, sceneCuts, scanMedia, type Discovered, type MediaClip } from '@ove/program';
 
 // A video's sound, footage, captions and scenes are found by ONE render that shows every Sequence's children, and that answer is checked against ordinary renders;
@@ -28,6 +28,8 @@ describe('discovery finds what scanning every frame finds', () => {
     ['a Sequence inside a Sequence: the windows meet', h(Sequence, { from: 20, durationInFrames: 50 }, h(Sequence, { from: 30, durationInFrames: 80 }, h(Audio, { src: 'n.wav' })))],
     ['footage with a fixed box, front and back', h(Sequence, { from: 0, durationInFrames: 80 }, h(Video, { src: 'clip.mp4', left: 40, top: 20, width: 300, height: 200, radius: 12 }), h(Video, { src: 'clip.mp4', layer: 'front', muted: true, name: 'front' }))],
     ['two unnamed sounds with the same source in one Sequence', h(Sequence, { from: 10, durationInFrames: 30 }, h(Audio, { src: 'same.wav' }), h(Audio, { src: 'same.wav' }))],
+    ['a 3D model, turning, in a box, and one in front', h(Sequence, { from: 10, durationInFrames: 50 }, h(Model, { src: 'part.glb', spin: 45, pitch: -20, zoom: 1.2 }), h(Model, { src: 'logo.glb', left: 20, top: 20, width: 100, height: 100, layer: 'front', name: 'logo' }))],
+    ['a shader whose code has quotes, angle brackets and ampersands', h(Sequence, { from: 5, durationInFrames: 40 }, h(EngineLayer, { type: 'shader', fragment: "void main() { float a = 1.0 < 2.0 && 3.0 > 2.0 ? 1.0 : 0.0; gl_FragColor = vec4(a, 0.0, 0.0, 1.0); } // it's \"x\" & y", width: 100, height: 100 }))],
     ['footage with a matte (a cut-out, inverted, from a picture)', h(Sequence, { from: 5, durationInFrames: 60 }, h(Video, { src: 'clip.mp4', matte: { src: 'cutout.mp4', mode: 'luma' } }), h(Video, { src: 'b.mp4', left: 10, top: 10, width: 100, height: 100, matte: { src: 'm.png', mode: 'alpha', invert: true, type: 'image' } }))],
   ];
   for (const [name, node] of trees) {

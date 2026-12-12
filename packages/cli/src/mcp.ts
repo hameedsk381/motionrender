@@ -357,7 +357,10 @@ export async function runMcp(_argv: string[]) {
  */
 async function readVideo(file: string): Promise<{ raw: any; baseDir: string; manifest?: ProgramManifest; allowCode: boolean }> {
   if (isVideoSource(file)) { const built = await buildVideoSource(file); return { raw: built.raw, baseDir: built.baseDir, manifest: built.manifest, allowCode: true }; }
-  return { raw: JSON.parse(await readFile(file, 'utf8')), baseDir: dirname(file), allowCode: false };
+  const raw = JSON.parse(await readFile(file, 'utf8'));
+  const { isCompositionRaw, compositionRefusal } = await import('./convert');
+  if (isCompositionRaw(raw)) throw new Error(compositionRefusal(file));
+  return { raw, baseDir: dirname(file), allowCode: false };
 }
 
 async function handleToolCall(name: string, args: Record<string, any>) {

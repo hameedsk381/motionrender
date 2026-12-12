@@ -61,7 +61,8 @@ export function projectRoutes(): Route[] {
   const existsUpload = async (c: Ctx, value: unknown) => { const id = textOf(value, 'project'); c.deps.store.projectDir(c.who, id); if (!await c.deps.store.projectExists(c.who, id)) throw new Error(`There is no project "${id}"`); return id; };
   // Only the two root documents have histories; a request naming anything else is refused rather than guessed at.
   const projectFile = (file: string): ProjectFile => {
-    const name = file.split('/').slice(1).join('/');
+    // The project's video is named composition.json, or video.tsx / props.json when it is a React video.
+    const name = file.split('/').slice(1).join('/').replace(/^(video\.tsx|props\.json)$/, 'composition.json');
     if (name !== 'composition.json' && name !== 'production.json' && name !== 'video.plan.json') throw new Error(`"${file}" is not a project file with a history`);
     return name;
   };

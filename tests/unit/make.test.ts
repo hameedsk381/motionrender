@@ -42,13 +42,13 @@ describe('make', () => {
     expect(result.problems.length).toBeGreaterThan(0);
   });
 
-  it('asks before running code layers', async () => {
+  it('refuses a composition.json and says how to convert it (a video is a video.tsx, which is built and run as written)', async () => {
     const file = join(dir, 'code.json');
     await writeFile(file, JSON.stringify({ version: '1.0', id: 'c', name: 'C', width: 100, height: 100, fps: 30, durationFrames: 30,
       scenes: [{ id: 's', name: 'S', startFrame: 0, durationFrames: 30, layers: [{ id: 'r', type: 'react', src: 'video.bundle.js', width: 100, height: 100, durationInFrames: 30 }] }] }));
     const result = await makeVideo({ file });
     expect(result.ok).toBe(false);
-    expect(result.problems[0]).toMatch(/allowCode/);
+    expect(result.problems[0]).toMatch(/mr convert/);
   });
 
   it('makes the draft much cheaper than the final render', () => {

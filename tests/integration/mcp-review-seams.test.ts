@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 it('motionrender_review_video writes a seams sheet and names it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mr-mcp-seams-')), output = join(dir, 'review.png');
   try {
-    const request = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'motionrender_review_video', arguments: { file: resolve('examples/semantic-plan/composition.json'), output } } };
+    const request = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'motionrender_review_video', arguments: { file: resolve('examples/semantic-plan/video.tsx'), output } } };
     const stdout: string = await new Promise((done, fail) => {
       const proc = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'packages/cli/src/index.ts', 'mcp'], { stdio: ['pipe', 'pipe', 'ignore'] });
       let out = ''; proc.stdout.on('data', d => { out += d; }); proc.on('error', fail); proc.on('close', () => done(out));
