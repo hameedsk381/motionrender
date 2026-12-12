@@ -2,8 +2,20 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
-## Unreleased
+## 0.13.0 (2026-12-12)
 
+**Breaking: a `composition.json` is no longer rendered.** Every command (`render`, `still`, `review`, `validate`, `inspect`, `make`, `dev`, `captions`) and every MCP tool refuses one and says how to move on: `mr convert composition.json` writes `video.tsx` + `props.json` beside it (the scenes become data in `props.json`, drawn by a small generated viewer), leaves the original, and refuses, writing nothing, when the viewer cannot draw something the composition uses. `mr init --composition` is gone. A composition with variables is converted with their defaults; batch rows are props now (`mr render video.tsx --batch rows.json --output "out/{{name}}.mp4"`, `--var name=value`).
+
+- **`mr polish video.tsx`**: the check-and-fix loop as one command. It builds and reviews the video, asks the model to fix exactly what the review found, then a model that reads images looks at rendered frames and the editing model fixes what it finds. An edit is kept only if the video still builds and has fewer errors, and a lower-scoring critique undoes the edit before it. Needs a model key (an editing model, and one that reads images to look); `--no-look` runs the mechanical loop only.
+- **3D models and engine layers in code videos**: `<Model src="part.glb" spin={60} />`, `<Shader>`, `<Lottie>` and `<EngineLayer type="p5|physics|code|...">` put a layer the engine draws itself into a `video.tsx`, with no extra install. New skill `ove-3d-models` (a `.glb` made with Sculta, an external GPL-3.0 tool run from npm, never bundled).
+- **Blocks are React**: all 63 blocks are components (`mr add big-stat` copies the source), including the effect blocks; mattes on footage (`<Video matte>`), layer clip, path trim, colour grade, scene grade and block transitions work in React.
+- **Producers write `video.tsx`**: `mr ai compose`, `refine`, `edit`, `shorts`, `narrate`, `launch-reel` and the MCP tools write `video.tsx` + `props.json` with no `composition.json`; the studio, jobs and API store projects the same way (old `composition.json` projects still open).
+- **`mr dev video.tsx`** previews a video written as code and reloads on every save.
+- **Review** reads a code video's named scenes for seams and rhythm; `mr make` no longer prints beat-and-module repair tasks for a `video.tsx`.
+- Fixed: the package build dropped `skills/`, `guides/` and `themes/` (a trailing comment swallowed their copy step); a code layer containing a quote or angle bracket made the build scan every frame.
+- The `ove-agent` skill now matches the code (four sampled frames, the art-director pass, no `mock` provider for React).
+
+### Carried over from before
 - **Videos are written as code.** A React video is its `.tsx`: `mr make video.tsx`, `mr render video.tsx`, `mr still`, `mr review`, `mr validate` and `mr inspect` take the source directly, and the build keeps its work in a hidden `.motionrender/` folder beside it, so a project holds no `composition.json`. Running your own source counts as trusting it (no `--allow-code`). `mr init my-video --react` starts a project with a readable `video.tsx` (the default `mr init` is unchanged and still writes a `composition.json`, which the package smoke test relies on). The renderer, the API and Studio still run on a composition internally; it is now generated, not authored. `mr build` still writes one next to the file.
 
 ## 0.10.0 (2026-11-18)

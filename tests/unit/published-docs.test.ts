@@ -48,4 +48,16 @@ describe('the package build', () => {
     for (const name of ['saas-structure-plan.md', 'video-workflow-benchmark.md', 'design-theme-color-palette-audit.md', 'prompt-motion-ui-guidelines.md']) expect(script).toContain(name);
     expect(read('packages/ove/package.json')).toContain('"guides"');
   });
+
+  // A `//` comment at the end of a line that also holds the copies after it comments them out: the package was once built without its skills, guides and themes that way.
+  it('copies the skills, guides, themes and blocks into the package, none of them inside a comment', () => {
+    const lines = read('scripts/build-package.mjs').split(/\r?\n/);
+    for (const source of ['packages/cli/skills', 'packages/cli/guides', 'packages/cli/themes', 'packages/cli/blocks', 'packages/blocks/src']) {
+      const line = lines.find(candidate => candidate.includes(`join(root, '${source}')`));
+      expect(line, `${source} is copied`).toBeDefined();
+      const before = line!.slice(0, line!.indexOf(`join(root, '${source}')`));
+      expect(before.replace(/\/\*[\s\S]*?\*\//g, ''), `${source}: the copy sits after a // comment`).not.toMatch(/\/\//);
+    }
+    for (const name of ['skills', 'guides', 'themes']) expect(read('packages/ove/package.json')).toContain(`"${name}"`);
+  });
 });
