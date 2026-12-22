@@ -19,6 +19,15 @@ export const meta = {
     headline: "Layered depth reveals the story",
     caption: "Each concept builds on tactile paper foundations.",
   },
+  params: {
+    kicker: { type: "string", default: "HOW IT WORKS", description: "Top paper tag label" },
+    headline: { type: "string", default: "Layered depth reveals the story", description: "Main explainer headline" },
+    caption: {
+      type: "string",
+      default: "Each concept builds on tactile paper foundations.",
+      description: "Subordinate explainer text",
+    },
+  },
 };
 export type FxPapercutExplainerProps = { kicker: string; headline: string; caption: string };
 

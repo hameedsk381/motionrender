@@ -13,6 +13,17 @@ export const meta = {
   description: "A split screen: an animated dashboard (heading, line chart, bar chart and a counter) fills the top half, your footage the bottom half, with a glowing divider. Statistics are illustrative: say DEMO DATA.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", heading: "MOTION GRAPHICS", sub: "Powered by MotionRender", value: 128, note: "DEMO DATA" },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+    heading: { type: "string", default: "MOTION GRAPHICS" },
+    sub: { type: "string", default: "Powered by MotionRender" },
+    value: { type: "number", default: 128 },
+    note: { type: "string", default: "DEMO DATA" },
+  },
 };
 export type FxStatsSplitProps = { footage: string; heading: string; sub: string; value: number; note: string };
 

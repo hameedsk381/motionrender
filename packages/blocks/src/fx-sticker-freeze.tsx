@@ -15,6 +15,15 @@ export const meta = {
   description: "The footage plays, then freezes on a chosen frame: the picture dims to grey and the speaker is lifted out as a sticker with a thick white outline and a shadow that pops into place. Needs a matte of the speaker.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", matte: "", at: 45 },
+  params: {
+    footage: { type: "string", default: "", description: "Your video (asset id or relative path)" },
+    matte: {
+      type: "string",
+      default: "",
+      description: "A matte video or picture of the speaker: white where the speaker is. Make it with rembg, Robust Video Matting or an editor.",
+    },
+    at: { type: "number", default: 45, description: "The frame to freeze on" },
+  },
 };
 export type FxStickerFreezeProps = { footage: string; matte: string; at: number };
 

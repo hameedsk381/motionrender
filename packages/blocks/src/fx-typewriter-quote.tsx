@@ -10,6 +10,10 @@ export const meta = {
   durationFrames: 150,
   description: "A quotation in a floating glass card, typed out character by character.",
   props: { quote: "One composition. Endless possibilities.", who: "— MotionRender" },
+  params: {
+    quote: { type: "string", default: "One composition. Endless possibilities." },
+    who: { type: "string", default: "— MotionRender" },
+  },
 };
 export type FxTypewriterQuoteProps = { quote: string; who: string };
 

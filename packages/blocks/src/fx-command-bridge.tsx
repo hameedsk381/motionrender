@@ -10,6 +10,10 @@ export const meta = {
   durationFrames: 180,
   description: "A minimal AI chat window types a command, shows a preparing message and a loader, then its thumbnail opens up to fill the whole frame.",
   props: { command: "/effects glass-cards", message: "OVE is preparing your composition..." },
+  params: {
+    command: { type: "string", default: "/effects glass-cards" },
+    message: { type: "string", default: "OVE is preparing your composition..." },
+  },
 };
 export type FxCommandBridgeProps = { command: string; message: string };
 

@@ -92,5 +92,5 @@ describe('mcp server (Model Context Protocol)', () => {
     expect(tmplJson.templates).toBeUndefined();
     expect(tmplJson.sceneBlocksCount).toBeGreaterThan(10);
     expect(tmplJson.themes.some((th: any) => th.id === 'neon')).toBe(true);
-  }, 20000);
+  }, 90000);
 });

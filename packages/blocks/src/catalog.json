@@ -1,0 +1,1616 @@
+[
+  {
+    "id": "badge",
+    "name": "Badge",
+    "category": "overlay",
+    "kind": "overlay",
+    "durationFrames": 90,
+    "description": "A small highlighted label in the top left corner, such as NEW or LIVE.",
+    "params": {
+      "label": {
+        "type": "string",
+        "default": "NEW"
+      }
+    }
+  },
+  {
+    "id": "big-stat",
+    "name": "Big stat",
+    "category": "data",
+    "kind": "scene",
+    "durationFrames": 90,
+    "description": "One huge number with a line of context.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "value": {
+        "type": "string",
+        "default": "87%"
+      },
+      "label": {
+        "type": "string",
+        "default": "of viewers keep watching until the end"
+      },
+      "variant": {
+        "type": "string",
+        "default": "center",
+        "description": "Layout: center (one centred column), left (aligned left) or split (number left, label right)"
+      }
+    }
+  },
+  {
+    "id": "cta-end",
+    "name": "Call to action",
+    "category": "cta",
+    "kind": "scene",
+    "durationFrames": 120,
+    "description": "Closing scene: a headline, a button and a web address.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "headline": {
+        "type": "string",
+        "default": "Ready to start?"
+      },
+      "button": {
+        "type": "string",
+        "default": "Get started"
+      },
+      "url": {
+        "type": "string",
+        "default": "example.com"
+      },
+      "variant": {
+        "type": "string",
+        "default": "center",
+        "description": "Layout: center (centred stack), left (aligned left) or panel (full accent panel with inverted text)"
+      }
+    }
+  },
+  {
+    "id": "feature-list",
+    "name": "Feature list",
+    "category": "list",
+    "kind": "scene",
+    "durationFrames": 180,
+    "description": "A title and up to six bullet points that appear one after another.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "title": {
+        "type": "string",
+        "default": "What you get"
+      },
+      "items": {
+        "type": "list",
+        "items": {
+          "text": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "default": [
+          {
+            "text": "Frame-exact, repeatable renders"
+          },
+          {
+            "text": "Text that fits and reflows"
+          },
+          {
+            "text": "Sound, captions and music in one file"
+          },
+          {
+            "text": "Edit it all as plain JSON"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "footage",
+    "name": "Footage",
+    "category": "base",
+    "kind": "scene",
+    "durationFrames": 300,
+    "description": "Your video filling the frame (cover fit), the base the fx-* effects sit on. Give it the clip with --set src=clip.mp4 and its length with --frames.",
+    "params": {
+      "src": {
+        "type": "string",
+        "default": "",
+        "description": "A video (asset id or relative path); the theme background shows without one"
+      },
+      "trim": {
+        "type": "number",
+        "default": 0,
+        "description": "Frames of the clip to skip"
+      }
+    }
+  },
+  {
+    "id": "fx-background-swap",
+    "name": "Background swap",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "Replaces the background behind the speaker with a brand gradient (or a picture you give) and drifting light. Needs a matte of the speaker.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "Your video (asset id or relative path)"
+      },
+      "matte": {
+        "type": "string",
+        "default": "",
+        "description": "A matte video or picture of the speaker: white where the speaker is. Make it with rembg, Robust Video Matting or an editor."
+      },
+      "backdrop": {
+        "type": "string",
+        "default": "",
+        "description": "A picture for the new background (asset id or path); a brand gradient is used without one"
+      }
+    }
+  },
+  {
+    "id": "fx-before-after",
+    "name": "Before and after",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 180,
+    "description": "A slider sweeps across your footage: the left side is plain and desaturated, the right side the graded version, with a glowing handle and labels.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      },
+      "before": {
+        "type": "string",
+        "default": "BEFORE"
+      },
+      "after": {
+        "type": "string",
+        "default": "AFTER"
+      }
+    }
+  },
+  {
+    "id": "fx-broll-loop",
+    "name": "B-roll loop",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "Seamless B-roll loop with continuous ambient motion, floating hero plate, and rhythmic camera choreography.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "Optional background video or picture asset"
+      },
+      "label": {
+        "type": "string",
+        "default": "LOOP ENGINEERING",
+        "description": "Top tag or kicker"
+      },
+      "headline": {
+        "type": "string",
+        "default": "Continuous visual momentum",
+        "description": "Main takeaway or narration line"
+      }
+    }
+  },
+  {
+    "id": "fx-captions",
+    "name": "Word-synced captions",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 300,
+    "description": "Captions that follow the speech word by word, the word being said in the accent colour and the rest in white, in a dark rounded box. Needs word timings: run ove ai transcribe on the audio and give the captions asset id.",
+    "params": {
+      "src": {
+        "type": "string",
+        "default": "",
+        "description": "A captions asset id or a .json/.srt/.vtt file with word timings"
+      }
+    }
+  },
+  {
+    "id": "fx-chat",
+    "name": "Chat bubbles",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 200,
+    "description": "A short chat: typing dots, then a question in a grey bubble, then dots again and an answer in an accent bubble.",
+    "params": {
+      "message1": {
+        "type": "string",
+        "default": "How do I make a 30 second video?"
+      },
+      "message2": {
+        "type": "string",
+        "default": "Describe it. OVE renders it."
+      }
+    }
+  },
+  {
+    "id": "fx-checklist",
+    "name": "Animated checklist",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 180,
+    "description": "A light software panel with four tasks that go QUEUED, PROCESSING, COMPLETED one after another, with ticks and an overall progress bar. Sits low in the frame, below a face.",
+    "params": {
+      "heading": {
+        "type": "string",
+        "default": "VIDEO PRODUCTION"
+      },
+      "sub": {
+        "type": "string",
+        "default": "OVE rendering pipeline"
+      },
+      "task1": {
+        "type": "string",
+        "default": "Composition created"
+      },
+      "task2": {
+        "type": "string",
+        "default": "Schema validated"
+      },
+      "task3": {
+        "type": "string",
+        "default": "Frames rendered"
+      },
+      "task4": {
+        "type": "string",
+        "default": "Video exported"
+      }
+    }
+  },
+  {
+    "id": "fx-clone-wall",
+    "name": "Clone wall",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "Three copies of your footage side by side, the middle one large and the outer two smaller and fainter, each running a little later than the one before. The copies are the whole picture, not cut-outs of the subject.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      },
+      "offset": {
+        "type": "number",
+        "default": 18,
+        "description": "Frames each copy runs behind the one before"
+      }
+    }
+  },
+  {
+    "id": "fx-color-pop",
+    "name": "Colour pop",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 120,
+    "description": "The footage drains to black and white while the speaker stays in full colour. Needs a matte of the speaker.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "Your video (asset id or relative path)"
+      },
+      "matte": {
+        "type": "string",
+        "default": "",
+        "description": "A matte video or picture of the speaker: white where the speaker is. Make it with rembg, Robust Video Matting or an editor."
+      }
+    }
+  },
+  {
+    "id": "fx-command-bridge",
+    "name": "Command bridge",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 180,
+    "description": "A minimal AI chat window types a command, shows a preparing message and a loader, then its thumbnail opens up to fill the whole frame.",
+    "params": {
+      "command": {
+        "type": "string",
+        "default": "/effects glass-cards"
+      },
+      "message": {
+        "type": "string",
+        "default": "OVE is preparing your composition..."
+      }
+    }
+  },
+  {
+    "id": "fx-counter-hero",
+    "name": "Counter hero",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 120,
+    "description": "A very large number counting up from zero, with a label and a line of description.",
+    "params": {
+      "value": {
+        "type": "number",
+        "default": 36
+      },
+      "suffix": {
+        "type": "string",
+        "default": ""
+      },
+      "label": {
+        "type": "string",
+        "default": "CREATIVE EFFECTS"
+      },
+      "detail": {
+        "type": "string",
+        "default": "One engine, endless compositions."
+      }
+    }
+  },
+  {
+    "id": "fx-cta-card",
+    "name": "Comment CTA end card",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "A dark closing card with a big call to action, animated chat bubbles and your footage cropped into a rounded window at the bottom.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      },
+      "line1": {
+        "type": "string",
+        "default": "CREATE WITH OVE"
+      },
+      "line2": {
+        "type": "string",
+        "default": "36 CREATIVE EFFECTS."
+      },
+      "line3": {
+        "type": "string",
+        "default": "COMMENT 'OVE'"
+      }
+    }
+  },
+  {
+    "id": "fx-day-to-night",
+    "name": "Day to night",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "Your footage turning from warm daylight to a cool blue night over about two seconds, with a darkening vignette.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      }
+    }
+  },
+  {
+    "id": "fx-duo-title",
+    "name": "Duo title",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 150,
+    "description": "Three big stacked lines low in the frame, scaling and sliding in, with the last in the accent colour, over a dark shade. In front of the picture, not behind the subject.",
+    "params": {
+      "line1": {
+        "type": "string",
+        "default": "ONE VIDEO."
+      },
+      "line2": {
+        "type": "string",
+        "default": "ENDLESS POSSIBILITIES."
+      },
+      "line3": {
+        "type": "string",
+        "default": "POWERED BY OVE."
+      }
+    }
+  },
+  {
+    "id": "fx-duotone",
+    "name": "Duotone poster",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "Your footage as a two-colour poster: shadows in the theme background colour, highlights in the accent, with a bold title.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      },
+      "title": {
+        "type": "string",
+        "default": "BUILD THE FUTURE"
+      }
+    }
+  },
+  {
+    "id": "fx-extruded-title",
+    "name": "Extruded title",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 150,
+    "description": "A big title with a solid 3D-looking depth made of stacked copies, that turns into place. In front of the picture, not behind the subject.",
+    "params": {
+      "title": {
+        "type": "string",
+        "default": "BUILD. COMPOSE. RENDER."
+      }
+    }
+  },
+  {
+    "id": "fx-gallery",
+    "name": "Effects gallery",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 180,
+    "description": "A numbered 4 by 3 grid of twelve labelled tiles that appear one after another; the tiles are placeholders for previews.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "title": {
+        "type": "string",
+        "default": "THE EFFECT LIBRARY"
+      },
+      "tiles": {
+        "type": "list",
+        "items": {
+          "label": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "default": [
+          {
+            "label": "Glass cards"
+          },
+          {
+            "label": "Duo title"
+          },
+          {
+            "label": "Icon orbit"
+          },
+          {
+            "label": "Stats split"
+          },
+          {
+            "label": "Spotlight"
+          },
+          {
+            "label": "Checklist"
+          },
+          {
+            "label": "Timeline"
+          },
+          {
+            "label": "Command bridge"
+          },
+          {
+            "label": "Captions"
+          },
+          {
+            "label": "Highlighter"
+          },
+          {
+            "label": "Glitch title"
+          },
+          {
+            "label": "Light leak"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "fx-glass-cards",
+    "name": "Glass cards",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 180,
+    "description": "Four floating frosted-glass cards in the top of the frame: a counting number, a progress bar, an animated bar chart and a badge. Leaves the speaker's face free.",
+    "params": {
+      "value": {
+        "type": "number",
+        "default": 36
+      },
+      "label": {
+        "type": "string",
+        "default": "EFFECTS"
+      },
+      "status": {
+        "type": "string",
+        "default": "RENDER READY"
+      },
+      "badge": {
+        "type": "string",
+        "default": "POWERED BY OVE"
+      }
+    }
+  },
+  {
+    "id": "fx-glitch-title",
+    "name": "Glitch title",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 90,
+    "description": "A big title that tears in with red and blue copies jumping apart, slicing and flickering for a moment, then settles clean.",
+    "params": {
+      "title": {
+        "type": "string",
+        "default": "SYSTEM ONLINE"
+      }
+    }
+  },
+  {
+    "id": "fx-grade-look",
+    "name": "Colour grade",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 120,
+    "description": "Your footage with a colour look (warm, cool, cinematic, teal-orange, noir, vivid or faded) plus an optional vignette. The grade is the scene's grade property, so you can fine-tune exposure, contrast, saturation, temperature, tint, shadows, highlights and fade.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      },
+      "look": {
+        "type": "string",
+        "default": "cinematic",
+        "description": "warm, cool, cinematic, teal-orange, noir, vivid or faded"
+      },
+      "vignette": {
+        "type": "number",
+        "default": 0.55,
+        "description": "0 for none, 1 for strong"
+      }
+    }
+  },
+  {
+    "id": "fx-highlighter",
+    "name": "Highlighter sweep",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 90,
+    "description": "A keyword in bold type with an accent highlight bar sweeping across behind it, left to right.",
+    "params": {
+      "word": {
+        "type": "string",
+        "default": "ENDLESS"
+      }
+    }
+  },
+  {
+    "id": "fx-icon-orbit",
+    "name": "Icon orbit",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 180,
+    "description": "Six icons (video, motion, image, audio, animation, AI) travel round an ellipse behind and in front of the middle of the frame, larger when near and smaller when far. A 2D stand-in for a 3D orbit.",
+    "params": {}
+  },
+  {
+    "id": "fx-lens-flare",
+    "name": "Lens flare",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 60,
+    "description": "A warm lens flare sweeping across the frame: a bright source with a streak, rings and soft discs along a line, all blended in as light.",
+    "params": {}
+  },
+  {
+    "id": "fx-letterbox",
+    "name": "Cinematic letterbox",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 90,
+    "description": "Two black bars slide in from the top and bottom to give the picture a widescreen cinema frame, with an optional line of title text in the lower bar.",
+    "params": {
+      "caption": {
+        "type": "string",
+        "default": ""
+      }
+    }
+  },
+  {
+    "id": "fx-light-leak",
+    "name": "Light leak flash",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 48,
+    "description": "A warm light sweeping across the frame and flashing white at its peak, as a transition between two scenes.",
+    "params": {}
+  },
+  {
+    "id": "fx-logo-reveal",
+    "name": "Logo reveal",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 120,
+    "description": "Kinetic brand bumper / logo reveal: geometric halo ring scales in, SVG stroke draws, and brand title snaps with glow aura.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "logo": {
+        "type": "string",
+        "default": "",
+        "description": "Logo image or SVG (asset id or path)"
+      },
+      "brand": {
+        "type": "string",
+        "default": "ACME STUDIO",
+        "description": "Brand or product name"
+      },
+      "tagline": {
+        "type": "string",
+        "default": "Crafted with precision",
+        "description": "Brand slogan or subtitle"
+      }
+    }
+  },
+  {
+    "id": "fx-map-journey",
+    "name": "Map pin journey",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 180,
+    "description": "A stylised map (grid and soft land shapes, not real geography) with a route drawing itself from one place to another and two pins dropping in. Give the places and where they sit on the map.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "from": {
+        "type": "string",
+        "default": "San Francisco"
+      },
+      "to": {
+        "type": "string",
+        "default": "Tokyo"
+      },
+      "fromX": {
+        "type": "number",
+        "default": 0.2,
+        "description": "Left to right, 0 to 1"
+      },
+      "fromY": {
+        "type": "number",
+        "default": 0.55,
+        "description": "Top to bottom, 0 to 1"
+      },
+      "toX": {
+        "type": "number",
+        "default": 0.8
+      },
+      "toY": {
+        "type": "number",
+        "default": 0.4
+      }
+    }
+  },
+  {
+    "id": "fx-neon-outline",
+    "name": "Neon outline",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "A glowing neon outline around the speaker, with a band of light scanning down the figure. Needs a matte of the speaker.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "Your video (asset id or relative path)"
+      },
+      "matte": {
+        "type": "string",
+        "default": "",
+        "description": "A matte video or picture of the speaker: white where the speaker is. Make it with rembg, Robust Video Matting or an editor."
+      }
+    }
+  },
+  {
+    "id": "fx-notifications",
+    "name": "Notification stack",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 180,
+    "description": "Three notification cards drop in from the top of the frame one after another, each pushing the earlier ones down into a stack.",
+    "params": {
+      "title1": {
+        "type": "string",
+        "default": "Composition created"
+      },
+      "body1": {
+        "type": "string",
+        "default": "Four scenes, 30 seconds"
+      },
+      "title2": {
+        "type": "string",
+        "default": "Schema validated"
+      },
+      "body2": {
+        "type": "string",
+        "default": "No errors found"
+      },
+      "title3": {
+        "type": "string",
+        "default": "Video exported"
+      },
+      "body3": {
+        "type": "string",
+        "default": "out.mp4 is ready"
+      }
+    }
+  },
+  {
+    "id": "fx-onetake-flow",
+    "name": "One-take flow",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "Continuous one-take motion: seamless spatial push through layered cards with synchronized camera drift.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "title": {
+        "type": "string",
+        "default": "CONTINUOUS MOTION",
+        "description": "Primary section title"
+      },
+      "subtitle": {
+        "type": "string",
+        "default": "Every beat grows out of the one before.",
+        "description": "Supporting line"
+      },
+      "badge": {
+        "type": "string",
+        "default": "01",
+        "description": "Index or sequence number"
+      }
+    }
+  },
+  {
+    "id": "fx-paper-collage",
+    "name": "Paper collage",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "Editorial paper-collage B-roll: stop-motion cutouts drop and slide over cardstock backing with tape strips and punchy label tags.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "subject": {
+        "type": "string",
+        "default": "",
+        "description": "Subject cutout image (asset id or path)"
+      },
+      "label": {
+        "type": "string",
+        "default": "KEY TAKEAWAY",
+        "description": "Punchy kicker on tape tag"
+      },
+      "headline": {
+        "type": "string",
+        "default": "Visual metaphor in motion",
+        "description": "Editorial caption text"
+      }
+    }
+  },
+  {
+    "id": "fx-papercut-explainer",
+    "name": "Papercut explainer",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "Multi-layer 3D construction papercraft diorama with stacked depth layers, realistic cut-out drop shadows, and paper fold animations.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "kicker": {
+        "type": "string",
+        "default": "HOW IT WORKS",
+        "description": "Top paper tag label"
+      },
+      "headline": {
+        "type": "string",
+        "default": "Layered depth reveals the story",
+        "description": "Main explainer headline"
+      },
+      "caption": {
+        "type": "string",
+        "default": "Each concept builds on tactile paper foundations.",
+        "description": "Subordinate explainer text"
+      }
+    }
+  },
+  {
+    "id": "fx-progress-ring",
+    "name": "Progress ring",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 120,
+    "description": "A glowing ring that draws itself round to a percentage, with the number counting up in the middle and a label under it.",
+    "params": {
+      "value": {
+        "type": "number",
+        "default": 87
+      },
+      "label": {
+        "type": "string",
+        "default": "RENDER COMPLETE"
+      }
+    }
+  },
+  {
+    "id": "fx-pull-out",
+    "name": "Pull-out reveal",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 120,
+    "description": "Starts on a close crop (1.35 times) of your footage and pulls out to the full frame in about 1.2 seconds.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      }
+    }
+  },
+  {
+    "id": "fx-punch-in",
+    "name": "Punch-in",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 120,
+    "description": "Your footage with a quick camera punch-in to 1.12 times at about one second, a short hold and a return to the original framing. Retime it by editing the camera keyframes to the word you want to stress.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      }
+    }
+  },
+  {
+    "id": "fx-rgb-flash",
+    "name": "RGB flash transition",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 24,
+    "description": "A quick chromatic flash for cutting between scenes: red, green and blue copies of a white flash split apart and fade.",
+    "params": {}
+  },
+  {
+    "id": "fx-shake-hit",
+    "name": "Shake hit",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 60,
+    "description": "Your footage with an impact: the camera shakes and pushes in for half a second with a white flash and a thump, then settles.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      }
+    }
+  },
+  {
+    "id": "fx-split-reveal",
+    "name": "Split reveal",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 44,
+    "description": "Two panels in the theme colour cover the frame and slide apart (up and down) to reveal what is under them, with an accent line down the middle.",
+    "params": {}
+  },
+  {
+    "id": "fx-spotlight",
+    "name": "Cinematic spotlight",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 180,
+    "description": "Your footage darkened to a near-black set with an electric-blue diagonal light beam, soft haze, drifting particles and a slow push-in, with glowing title type. The title is in front of the subject.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      },
+      "title": {
+        "type": "string",
+        "default": "OPEN VIDEO ENGINE"
+      },
+      "subtitle": {
+        "type": "string",
+        "default": "CREATE WITHOUT LIMITS"
+      }
+    }
+  },
+  {
+    "id": "fx-stats-split",
+    "name": "Stats split",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 180,
+    "description": "A split screen: an animated dashboard (heading, line chart, bar chart and a counter) fills the top half, your footage the bottom half, with a glowing divider. Statistics are illustrative: say DEMO DATA.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "The video to put the effect on (asset id or relative path); the theme background shows without one"
+      },
+      "heading": {
+        "type": "string",
+        "default": "MOTION GRAPHICS"
+      },
+      "sub": {
+        "type": "string",
+        "default": "Powered by MotionRender"
+      },
+      "value": {
+        "type": "number",
+        "default": 128
+      },
+      "note": {
+        "type": "string",
+        "default": "DEMO DATA"
+      }
+    }
+  },
+  {
+    "id": "fx-step-tracker",
+    "name": "Step tracker",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 180,
+    "description": "Five connected workflow steps along the lower part of the frame, lighting up one after another with an icon and a label.",
+    "params": {
+      "step1": {
+        "type": "string",
+        "default": "Brief"
+      },
+      "step2": {
+        "type": "string",
+        "default": "Compose"
+      },
+      "step3": {
+        "type": "string",
+        "default": "Validate"
+      },
+      "step4": {
+        "type": "string",
+        "default": "Render"
+      },
+      "step5": {
+        "type": "string",
+        "default": "Publish"
+      }
+    }
+  },
+  {
+    "id": "fx-sticker-freeze",
+    "name": "Sticker freeze",
+    "category": "effect",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "The footage plays, then freezes on a chosen frame: the picture dims to grey and the speaker is lifted out as a sticker with a thick white outline and a shadow that pops into place. Needs a matte of the speaker.",
+    "transition": {
+      "type": "fade",
+      "durationFrames": 12
+    },
+    "params": {
+      "footage": {
+        "type": "string",
+        "default": "",
+        "description": "Your video (asset id or relative path)"
+      },
+      "matte": {
+        "type": "string",
+        "default": "",
+        "description": "A matte video or picture of the speaker: white where the speaker is. Make it with rembg, Robust Video Matting or an editor."
+      },
+      "at": {
+        "type": "number",
+        "default": 45,
+        "description": "The frame to freeze on"
+      }
+    }
+  },
+  {
+    "id": "fx-strike-rewrite",
+    "name": "Strike and rewrite",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 120,
+    "description": "An old statement in white, struck through in red, with the corrected statement rising in beneath it in the accent colour.",
+    "params": {
+      "old": {
+        "type": "string",
+        "default": "Edit every frame by hand"
+      },
+      "corrected": {
+        "type": "string",
+        "default": "Describe the video once"
+      }
+    }
+  },
+  {
+    "id": "fx-ticker",
+    "name": "News ticker",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 240,
+    "description": "A band along the bottom with a label tab and a line of text scrolling right to left, repeating.",
+    "params": {
+      "label": {
+        "type": "string",
+        "default": "LIVE"
+      },
+      "message": {
+        "type": "string",
+        "default": "OPEN VIDEO ENGINE  ·  ONE COMPOSITION, ENDLESS POSSIBILITIES  ·  BUILD  ·  COMPOSE  ·  RENDER  ·  "
+      }
+    }
+  },
+  {
+    "id": "fx-timeline",
+    "name": "Editing timeline",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 180,
+    "description": "A video-editor panel that builds itself low in the frame: tracks for footage, graphics, effects and audio, clips that light up as a playhead moves across, and a timecode.",
+    "params": {
+      "heading": {
+        "type": "string",
+        "default": "ONE COMPOSITION. COMPLETE CONTROL."
+      }
+    }
+  },
+  {
+    "id": "fx-tracked-label",
+    "name": "Tracked label",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 300,
+    "description": "A small glass label that stays beside the speaker as they move. Its path comes from tracking the matte: run ove track on the matte video, then ove add fx-tracked-label with --track track.json.",
+    "params": {
+      "text": {
+        "type": "string",
+        "default": "MotionRender"
+      },
+      "caption": {
+        "type": "string",
+        "default": "Founder"
+      },
+      "xKeys": {
+        "type": "list",
+        "items": {
+          "frame": {
+            "type": "number",
+            "default": 0
+          },
+          "value": {
+            "type": "number",
+            "default": 0
+          }
+        },
+        "default": [
+          {
+            "frame": 0,
+            "value": 700
+          },
+          {
+            "frame": 299,
+            "value": 700
+          }
+        ]
+      },
+      "yKeys": {
+        "type": "list",
+        "items": {
+          "frame": {
+            "type": "number",
+            "default": 0
+          },
+          "value": {
+            "type": "number",
+            "default": 0
+          }
+        },
+        "default": [
+          {
+            "frame": 0,
+            "value": 700
+          },
+          {
+            "frame": 299,
+            "value": 700
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "fx-typewriter-quote",
+    "name": "Typewriter quote",
+    "category": "effect",
+    "kind": "overlay",
+    "durationFrames": 150,
+    "description": "A quotation in a floating glass card, typed out character by character.",
+    "params": {
+      "quote": {
+        "type": "string",
+        "default": "One composition. Endless possibilities."
+      },
+      "who": {
+        "type": "string",
+        "default": "— MotionRender"
+      }
+    }
+  },
+  {
+    "id": "handle",
+    "name": "Handle",
+    "category": "overlay",
+    "kind": "overlay",
+    "durationFrames": 120,
+    "description": "A social handle or website in the bottom right corner.",
+    "params": {
+      "handle": {
+        "type": "string",
+        "default": "@yourbrand"
+      }
+    }
+  },
+  {
+    "id": "icon-row",
+    "name": "Icon row",
+    "category": "visual",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "A title and three features, each with an icon (check, bolt, star, heart or clock), a label and a line of detail.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "title": {
+        "type": "string",
+        "default": "Why people switch"
+      },
+      "items": {
+        "type": "list",
+        "items": {
+          "icon": {
+            "type": "string",
+            "default": "check"
+          },
+          "label": {
+            "type": "string",
+            "default": ""
+          },
+          "detail": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "default": [
+          {
+            "icon": "bolt",
+            "label": "Fast",
+            "detail": "Ready in minutes, not days."
+          },
+          {
+            "icon": "heart",
+            "label": "Loved",
+            "detail": "Rated 4.9 by our customers."
+          },
+          {
+            "icon": "clock",
+            "label": "Always on time",
+            "detail": "Delivered when you expect it."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "image-caption",
+    "name": "Image with caption",
+    "category": "visual",
+    "kind": "scene",
+    "durationFrames": 120,
+    "description": "A full-frame picture with a caption over a soft shade at the bottom. Falls back to a colour wash without a picture.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "image": {
+        "type": "string",
+        "default": "",
+        "description": "A picture (asset id or relative path)"
+      },
+      "kicker": {
+        "type": "string",
+        "default": "THIS WEEK"
+      },
+      "headline": {
+        "type": "string",
+        "default": "Roasted Monday, at your door by Wednesday"
+      }
+    }
+  },
+  {
+    "id": "lower-third",
+    "name": "Lower third",
+    "category": "overlay",
+    "kind": "overlay",
+    "durationFrames": 120,
+    "description": "A name and role plate that slides in at the bottom left and out again.",
+    "params": {
+      "name": {
+        "type": "string",
+        "default": "Mira Chen"
+      },
+      "role": {
+        "type": "string",
+        "default": "Creative director"
+      }
+    }
+  },
+  {
+    "id": "phone-mockup",
+    "name": "Phone mockup",
+    "category": "visual",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "A phone showing your screenshot (or a stand-in app) beside a headline. Side by side on wide video, stacked on tall.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "headline": {
+        "type": "string",
+        "default": "Everything in one place"
+      },
+      "subtitle": {
+        "type": "string",
+        "default": "See your whole day at a glance."
+      },
+      "image": {
+        "type": "string",
+        "default": "",
+        "description": "A screenshot (asset id or relative path); leave empty for a stand-in app"
+      }
+    }
+  },
+  {
+    "id": "progress-bar",
+    "name": "Progress bar",
+    "category": "overlay",
+    "kind": "overlay",
+    "durationFrames": 300,
+    "description": "A thin bar along the bottom that fills over the length you give it.",
+    "params": {
+      "frames": {
+        "type": "number",
+        "default": 300,
+        "description": "How many frames the bar takes to fill"
+      }
+    }
+  },
+  {
+    "id": "quote",
+    "name": "Quote",
+    "category": "quote",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "A pull quote with author and role.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "quote": {
+        "type": "string",
+        "default": "The best videos are built one honest frame at a time."
+      },
+      "author": {
+        "type": "string",
+        "default": "Mira Chen"
+      },
+      "role": {
+        "type": "string",
+        "default": "Creative director"
+      }
+    }
+  },
+  {
+    "id": "section-title",
+    "name": "Section title",
+    "category": "title",
+    "kind": "scene",
+    "durationFrames": 75,
+    "description": "A short divider: a big number and a section name.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "number": {
+        "type": "string",
+        "default": "01"
+      },
+      "title": {
+        "type": "string",
+        "default": "The setup"
+      }
+    }
+  },
+  {
+    "id": "split-screen",
+    "name": "Split screen",
+    "category": "visual",
+    "kind": "scene",
+    "durationFrames": 150,
+    "description": "A picture on one half and the message on the other (left and right on wide video, top and bottom on tall).",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "image": {
+        "type": "string",
+        "default": "",
+        "description": "A picture (asset id or relative path); a colour panel appears without one"
+      },
+      "kicker": {
+        "type": "string",
+        "default": "FROM THE ROASTERY"
+      },
+      "headline": {
+        "type": "string",
+        "default": "Small batches, big flavour"
+      },
+      "body": {
+        "type": "string",
+        "default": "Every bag is roasted to order and shipped within two days."
+      }
+    }
+  },
+  {
+    "id": "stat-grid",
+    "name": "Stat grid",
+    "category": "data",
+    "kind": "scene",
+    "durationFrames": 120,
+    "description": "Three numbers side by side, each with a label.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "title": {
+        "type": "string",
+        "default": "The results"
+      },
+      "stats": {
+        "type": "list",
+        "items": {
+          "value": {
+            "type": "string",
+            "default": ""
+          },
+          "label": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "default": [
+          {
+            "value": "3x",
+            "label": "faster to make"
+          },
+          {
+            "value": "40%",
+            "label": "lower cost"
+          },
+          {
+            "value": "100%",
+            "label": "repeatable"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "steps",
+    "name": "Numbered steps",
+    "category": "list",
+    "kind": "scene",
+    "durationFrames": 180,
+    "description": "Up to four numbered steps, each with a short title and a line of detail.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "title": {
+        "type": "string",
+        "default": "How it works"
+      },
+      "steps": {
+        "type": "list",
+        "items": {
+          "title": {
+            "type": "string",
+            "default": ""
+          },
+          "detail": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "default": [
+          {
+            "title": "Write the brief",
+            "detail": "Say what the video is about."
+          },
+          {
+            "title": "Check it",
+            "detail": "Errors are reported with their location."
+          },
+          {
+            "title": "Render it",
+            "detail": "The same file gives the same video, every time."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "title-hero",
+    "name": "Title hero",
+    "category": "title",
+    "kind": "scene",
+    "durationFrames": 120,
+    "description": "Opening title: small kicker, big headline that rises word by word, a short line under it.",
+    "transition": {
+      "type": "push",
+      "durationFrames": 16,
+      "direction": "left",
+      "easing": "glide"
+    },
+    "params": {
+      "kicker": {
+        "type": "string",
+        "default": "INTRODUCING"
+      },
+      "headline": {
+        "type": "string",
+        "default": "Make something people remember"
+      },
+      "subtitle": {
+        "type": "string",
+        "default": "One clear line about why it matters."
+      },
+      "variant": {
+        "type": "string",
+        "default": "left",
+        "description": "Layout: left (stacked left), center (centred stack) or band (accent panel on the left)"
+      }
+    }
+  }
+]

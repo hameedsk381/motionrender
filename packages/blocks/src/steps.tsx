@@ -18,6 +18,18 @@ export const meta = {
       { title: "Render it", detail: "The same file gives the same video, every time." },
     ],
   },
+  params: {
+    title: { type: "string", default: "How it works" },
+    steps: {
+      type: "list",
+      items: { title: { type: "string", default: "" }, detail: { type: "string", default: "" } },
+      default: [
+        { title: "Write the brief", detail: "Say what the video is about." },
+        { title: "Check it", detail: "Errors are reported with their location." },
+        { title: "Render it", detail: "The same file gives the same video, every time." },
+      ],
+    },
+  },
 };
 export type StepsProps = { title: string; steps: Record<string, any>[] };
 

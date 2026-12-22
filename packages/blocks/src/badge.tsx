@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 90,
   description: "A small highlighted label in the top left corner, such as NEW or LIVE.",
   props: { label: "NEW" },
+  params: { label: { type: "string", default: "NEW" } },
 };
 export type BadgeProps = { label: string };
 

@@ -13,6 +13,13 @@ export const meta = {
   description: "Your footage with an impact: the camera shakes and pushes in for half a second with a white flash and a thump, then settles.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "" },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+  },
 };
 export type FxShakeHitProps = { footage: string };
 

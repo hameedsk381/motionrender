@@ -27,6 +27,27 @@ export const meta = {
       { label: "Light leak" },
     ],
   },
+  params: {
+    title: { type: "string", default: "THE EFFECT LIBRARY" },
+    tiles: {
+      type: "list",
+      items: { label: { type: "string", default: "" } },
+      default: [
+        { label: "Glass cards" },
+        { label: "Duo title" },
+        { label: "Icon orbit" },
+        { label: "Stats split" },
+        { label: "Spotlight" },
+        { label: "Checklist" },
+        { label: "Timeline" },
+        { label: "Command bridge" },
+        { label: "Captions" },
+        { label: "Highlighter" },
+        { label: "Glitch title" },
+        { label: "Light leak" },
+      ],
+    },
+  },
 };
 export type FxGalleryProps = { title: string; tiles: Record<string, any>[] };
 

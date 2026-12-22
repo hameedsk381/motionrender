@@ -13,6 +13,13 @@ export const meta = {
   description: "Your footage with a quick camera punch-in to 1.12 times at about one second, a short hold and a return to the original framing. Retime it by editing the camera keyframes to the word you want to stress.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "" },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+  },
 };
 export type FxPunchInProps = { footage: string };
 

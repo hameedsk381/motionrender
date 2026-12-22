@@ -15,6 +15,11 @@ export const meta = {
   description: "Seamless B-roll loop with continuous ambient motion, floating hero plate, and rhythmic camera choreography.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", label: "LOOP ENGINEERING", headline: "Continuous visual momentum" },
+  params: {
+    footage: { type: "string", default: "", description: "Optional background video or picture asset" },
+    label: { type: "string", default: "LOOP ENGINEERING", description: "Top tag or kicker" },
+    headline: { type: "string", default: "Continuous visual momentum", description: "Main takeaway or narration line" },
+  },
 };
 export type FxBrollLoopProps = { footage: string; label: string; headline: string };
 

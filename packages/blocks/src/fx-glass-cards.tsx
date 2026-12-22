@@ -10,6 +10,12 @@ export const meta = {
   durationFrames: 180,
   description: "Four floating frosted-glass cards in the top of the frame: a counting number, a progress bar, an animated bar chart and a badge. Leaves the speaker's face free.",
   props: { value: 36, label: "EFFECTS", status: "RENDER READY", badge: "POWERED BY OVE" },
+  params: {
+    value: { type: "number", default: 36 },
+    label: { type: "string", default: "EFFECTS" },
+    status: { type: "string", default: "RENDER READY" },
+    badge: { type: "string", default: "POWERED BY OVE" },
+  },
 };
 export type FxGlassCardsProps = { value: number; label: string; status: string; badge: string };
 

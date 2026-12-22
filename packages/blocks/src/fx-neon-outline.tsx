@@ -14,6 +14,14 @@ export const meta = {
   description: "A glowing neon outline around the speaker, with a band of light scanning down the figure. Needs a matte of the speaker.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", matte: "" },
+  params: {
+    footage: { type: "string", default: "", description: "Your video (asset id or relative path)" },
+    matte: {
+      type: "string",
+      default: "",
+      description: "A matte video or picture of the speaker: white where the speaker is. Make it with rembg, Robust Video Matting or an editor.",
+    },
+  },
 };
 export type FxNeonOutlineProps = { footage: string; matte: string };
 

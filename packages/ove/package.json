@@ -22,6 +22,10 @@
       "types": "./dist/react.d.ts",
       "import": "./dist/react.js"
     },
+    "./blocks": {
+      "types": "./dist/blocks.d.ts",
+      "import": "./dist/blocks.js"
+    },
     "./builder": {
       "types": "./dist/builder.d.ts",
       "import": "./dist/builder.js"
@@ -39,7 +43,6 @@
     "starter-react",
     "starter-reel",
     "starter-reel-3d",
-    "blocks",
     "blocks-react",
     "themes",
     "studio",

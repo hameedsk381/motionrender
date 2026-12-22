@@ -15,6 +15,11 @@ export const meta = {
   description: "Continuous one-take motion: seamless spatial push through layered cards with synchronized camera drift.",
   transition: { type: "push", durationFrames: 16, direction: "left", easing: "glide" },
   props: { title: "CONTINUOUS MOTION", subtitle: "Every beat grows out of the one before.", badge: "01" },
+  params: {
+    title: { type: "string", default: "CONTINUOUS MOTION", description: "Primary section title" },
+    subtitle: { type: "string", default: "Every beat grows out of the one before.", description: "Supporting line" },
+    badge: { type: "string", default: "01", description: "Index or sequence number" },
+  },
 };
 export type FxOnetakeFlowProps = { title: string; subtitle: string; badge: string };
 

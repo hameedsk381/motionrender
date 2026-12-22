@@ -15,6 +15,19 @@ export const meta = {
   description: "Replaces the background behind the speaker with a brand gradient (or a picture you give) and drifting light. Needs a matte of the speaker.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", matte: "", backdrop: "" },
+  params: {
+    footage: { type: "string", default: "", description: "Your video (asset id or relative path)" },
+    matte: {
+      type: "string",
+      default: "",
+      description: "A matte video or picture of the speaker: white where the speaker is. Make it with rembg, Robust Video Matting or an editor.",
+    },
+    backdrop: {
+      type: "string",
+      default: "",
+      description: "A picture for the new background (asset id or path); a brand gradient is used without one",
+    },
+  },
 };
 export type FxBackgroundSwapProps = { footage: string; matte: string; backdrop: string };
 

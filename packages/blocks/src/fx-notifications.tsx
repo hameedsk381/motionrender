@@ -17,6 +17,14 @@ export const meta = {
     title3: "Video exported",
     body3: "out.mp4 is ready",
   },
+  params: {
+    title1: { type: "string", default: "Composition created" },
+    body1: { type: "string", default: "Four scenes, 30 seconds" },
+    title2: { type: "string", default: "Schema validated" },
+    body2: { type: "string", default: "No errors found" },
+    title3: { type: "string", default: "Video exported" },
+    body3: { type: "string", default: "out.mp4 is ready" },
+  },
 };
 export type FxNotificationsProps = { title1: string; body1: string; title2: string; body2: string; title3: string; body3: string };
 

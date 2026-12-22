@@ -659,6 +659,7 @@ function Edit({
           ))
         ) : null
       ) : null}
+      {detail.project === 'blocks' ? <BlockList detail={detail} save={save} /> : null}
       {detail.blocks.map(b => (
         <section key={b.path}>
           <h3 className="history-group">{humanize(b.component).toLowerCase() === b.scene.toLowerCase() ? b.scene : `${b.scene} · ${humanize(b.component)}`}</h3>
@@ -716,6 +717,37 @@ function Edit({
         </Button>
       ) : null}
     </>
+  );
+}
+
+/**
+ * The blocks of a video made of blocks, in order: scenes one after another, then overlays over the video. A scene can be moved up or down and any block removed
+ * (a video keeps at least one scene); each saves at once as one change. The settings of each block are edited just below, like any block's.
+ */
+function BlockList({ detail, save }: { detail: Detail; save: PaneProps['save'] }) {
+  const items = detail.blockList ?? [], scenes = items.filter(item => item.where === 'scenes');
+  const act = (body: Record<string, unknown>, done: string) => void save('/api/blocks/arrange', { id: detail.id, ...body }, done).catch(() => {});
+  return (
+    <section aria-label="Blocks">
+      <h3 className="history-group">Blocks</h3>
+      <ol className="block-list" style={{ listStyle: 'none', padding: 0, margin: '0 0 12px', display: 'grid', gap: 6 }}>
+        {items.map(item => (
+          <li key={item.path} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <b>{item.name}</b>
+              <span className="sub" style={{ marginLeft: 6 }}>{item.where === 'overlays' ? `overlay from ${dur(item.startFrame / detail.fps)}` : dur(item.frames / detail.fps)}</span>
+            </span>
+            {item.where === 'scenes' ? (
+              <>
+                <Button size="sm" aria-label={`Move ${item.name} up`} disabled={item.index === 0} onClick={() => act({ action: 'move', path: item.path, to: item.index - 1 }, 'Moved up')}>↑</Button>
+                <Button size="sm" aria-label={`Move ${item.name} down`} disabled={item.index === scenes.length - 1} onClick={() => act({ action: 'move', path: item.path, to: item.index + 1 }, 'Moved down')}>↓</Button>
+              </>
+            ) : null}
+            <Button size="sm" aria-label={`Remove ${item.name}`} disabled={item.where === 'scenes' && scenes.length <= 1} onClick={() => act({ action: 'remove', path: item.path }, `Removed ${item.name}`)}>✕</Button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -1410,7 +1442,7 @@ function Look({ detail, save }: PaneProps) {
     api<Library>('/api/library').then(setLib, e => setError(e.message));
   }, []);
 
-  const canTheme = Object.keys(detail.theme).length > 0;
+  const blocks = detail.project === 'blocks', canTheme = blocks || Object.keys(detail.theme).length > 0;
 
   return (
     <>
@@ -1419,7 +1451,13 @@ function Look({ detail, save }: PaneProps) {
       {error ? <Notice tone="error">{error}</Notice> : null}
 
       <div className="themes">
-        {lib
+        {blocks && lib?.looks ? lib.looks.map(look => (
+          <button key={look} className="theme" aria-pressed={detail.blockTheme === look} style={detail.blockTheme === look ? { outline: '2px solid var(--accent)' } : undefined}
+            onClick={() => void save('/api/theme', { id: detail.id, theme: look }, `Look: ${look}`).catch(() => {})}>
+            <b>{look}</b>
+          </button>
+        )) : null}
+        {blocks ? null : lib
           ? lib.themes.map(t => (
               <button
                 key={t.id}

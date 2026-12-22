@@ -22,12 +22,6 @@ export interface Quotas {
 export type ApiLibrary = {
   listBlocks(): Promise<any[]>;
   listThemes(): Promise<any[]>;
-  readBlock(id: string): Promise<any>;
-  readTheme(id: string): Promise<any>;
-  addBlock(raw: any, block: any, options: { at?: number; frames?: number; scene?: string; set?: Record<string, unknown> }): { composition: any; placed: string; where: string; files: string[] };
-  /** The bytes of a support file a block draws from (named in the result of addBlock). */
-  blockFile(file: string): Promise<Buffer>;
-  applyTheme(raw: any, theme: any): any;
   emptyComposition(name: string, width: number, height: number, fps: number): any;
   themeTokens: readonly string[];
 };

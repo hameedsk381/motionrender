@@ -18,6 +18,16 @@ export const meta = {
     headline: "Small batches, big flavour",
     body: "Every bag is roasted to order and shipped within two days.",
   },
+  params: {
+    image: {
+      type: "string",
+      default: "",
+      description: "A picture (asset id or relative path); a colour panel appears without one",
+    },
+    kicker: { type: "string", default: "FROM THE ROASTERY" },
+    headline: { type: "string", default: "Small batches, big flavour" },
+    body: { type: "string", default: "Every bag is roasted to order and shipped within two days." },
+  },
 };
 export type SplitScreenProps = { image: string; kicker: string; headline: string; body: string };
 

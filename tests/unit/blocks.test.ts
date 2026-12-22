@@ -1,86 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { blocks as registry } from '@ove/blocks';
 import { loadComposition } from '@ove/schema';
-import { addBlock, applyTheme, emptyComposition, listBlocks, listThemes, readBlock, readTheme, themeDefaults, themeTokens } from '../../packages/cli/src/blocks';
+import { blockCatalog, listReactBlocks, listThemes, themeTokens } from '../../packages/cli/src/blocks';
 import { starterDir } from '../../packages/cli/src/init';
 
-// Blocks are reusable scenes and overlays sized from the canvas; themes are the colours they read. Every block must work in every
-// theme and on every shape of video, and the starter project must be a valid composition on its own.
-const sizes: [number, number][] = [[1920, 1080], [1080, 1920], [1080, 1080]];
-
-describe('blocks and themes', () => {
-  it('ship a starter set that is complete and consistent', async () => {
-    const [blocks, themes] = [await listBlocks(), await listThemes()];
-    expect(blocks.length).toBeGreaterThanOrEqual(12); expect(themes.map(theme => theme.id)).toEqual(expect.arrayContaining(['midnight', 'paper', 'neon', 'espresso', 'signal']));
-    for (const theme of themes) expect(Object.keys(theme.variables).sort(), theme.id).toEqual([...themeTokens].sort());
-    expect((await readTheme('midnight')).variables).toEqual(themeDefaults.variables);
-    expect(new Set(blocks.map(block => block.id)).size).toBe(blocks.length);
+// The blocks are React components (packages/blocks); the catalog is what lists them without React (the CLI, MCP, composer and studio read it), so it must say exactly what they say.
+// Themes are the colours and type they read. That every block renders is blocks-react.test.ts.
+describe('the block catalog', () => {
+  it('is exactly the registry\'s metadata: one entry for every block component, with its params', async () => {
+    const catalog = blockCatalog();
+    expect(catalog.map(block => block.id)).toEqual(registry.map(block => block.id));
+    expect(catalog.map(block => block.id)).toEqual(await listReactBlocks());
+    for (const entry of catalog) {
+      const { Component: _component, props, ...meta } = registry.find(block => block.id === entry.id)! as Record<string, any>;
+      expect(entry, `${entry.id}: run node node_modules/tsx/dist/cli.mjs scripts/build-block-catalog.ts`).toEqual(meta);
+      expect(Object.keys(entry.params), entry.id).toEqual(Object.keys(props));
+    }
   });
 
-  it('fit every theme and every canvas shape', async () => {
-    const [blocks, themes] = [(await listBlocks()).filter(b => b.category !== 'effect' && b.category !== 'base'), await listThemes()];
-    for (const [width, height] of sizes) for (const theme of themes) {
-      let raw: any = emptyComposition('t', width, height); applyTheme(raw, theme);
-      for (const block of blocks.filter(b => b.kind === 'scene')) raw = addBlock(raw, block).composition;
-      for (const block of blocks.filter(b => b.kind === 'overlay')) raw = addBlock(raw, block, { scene: raw.scenes[0].id }).composition;
-      const composition = loadComposition(raw);
-      expect(composition.scenes.length, `${width}x${height} ${theme.id}`).toBe(blocks.filter(b => b.kind === 'scene').length);
-      expect(composition.durationFrames).toBeGreaterThan(0);
-    }
-  }, 120_000);
-
-  it('has the effect library, each effect fitting a vertical and a landscape video over footage', async () => {
-    const blocks = await listBlocks(), effects = blocks.filter(b => b.category === 'effect');
+  it('has the scene and overlay blocks, and the whole effect library', () => {
+    const catalog = blockCatalog(), effects = catalog.filter(block => block.category === 'effect');
+    expect(catalog.length).toBeGreaterThanOrEqual(63);
     expect(effects.length).toBeGreaterThanOrEqual(41);
-    for (const id of ['fx-logo-reveal', 'fx-onetake-flow', 'fx-papercut-explainer', 'fx-broll-loop', 'fx-paper-collage', 'fx-glass-cards', 'fx-duo-title', 'fx-icon-orbit', 'fx-stats-split', 'fx-spotlight', 'fx-checklist', 'fx-timeline', 'fx-command-bridge', 'fx-captions', 'fx-highlighter', 'fx-strike-rewrite', 'fx-glitch-title', 'fx-extruded-title', 'fx-typewriter-quote', 'fx-day-to-night', 'fx-light-leak', 'fx-duotone', 'fx-clone-wall', 'fx-pull-out', 'fx-punch-in', 'fx-notifications', 'fx-chat', 'fx-before-after', 'fx-counter-hero', 'fx-map-journey', 'fx-step-tracker', 'fx-split-reveal', 'fx-gallery', 'fx-cta-card', 'fx-neon-outline', 'fx-color-pop', 'fx-background-swap', 'fx-sticker-freeze', 'fx-tracked-label', 'fx-grade-look', 'fx-letterbox', 'fx-shake-hit', 'fx-progress-ring', 'fx-ticker', 'fx-lens-flare', 'fx-rgb-flash']) expect(effects.map(b => b.id), id).toContain(id);
-    const footage = blocks.find(b => b.id === 'footage')!, signal = await readTheme('signal');
-    for (const [width, height] of sizes.slice(0, 2)) for (const effect of effects) {
-      let raw: any = emptyComposition('fx', width, height); applyTheme(raw, signal);
-      raw = addBlock(raw, footage, { set: { src: 'clip.mp4' }, frames: 120 }).composition;
-      raw = effect.kind === 'overlay' ? addBlock(raw, effect, { scene: 'footage', frames: effect.durationFrames }).composition : addBlock(raw, effect, { set: 'footage' in effect.params ? { footage: 'clip.mp4' } : {} }).composition;
-      expect(loadComposition(raw).durationFrames, `${effect.id} ${width}x${height}`).toBeGreaterThan(0);
-    }
-  }, 180_000);
-
-  it('add a scene block as editable JSON, with chosen text', async () => {
-    const first = addBlock(emptyComposition('v', 1920, 1080), await readBlock('title-hero'), { set: { headline: 'Hello world' } });
-    const second = addBlock(first.composition, await readBlock('title-hero'), { set: { headline: 'Again' } });
-    expect(second.composition.components.title_hero.params.headline).toBeDefined();
-    expect(second.composition.scenes.map((scene: any) => scene.id)).toEqual(['title-hero', 'title-hero-2']);
-    expect(second.composition.scenes[0].layers[0]).toMatchObject({ use: 'title_hero', with: { headline: 'Hello world' } });
-    expect(second.composition.scenes[1].transitionIn).toBeDefined(); expect(second.composition.scenes[0].transitionIn).toBeUndefined();
-    expect(loadComposition(second.composition).durationFrames).toBe(120 + 120 - 16);
-    expect(first.composition.variables.accent.default).toBe('#22d3ee');
-  });
-
-  it('add an overlay inside a scene, sized to fit it', async () => {
-    const withScene = addBlock(emptyComposition('v', 1080, 1920), await readBlock('big-stat')).composition;
-    const result = addBlock(withScene, await readBlock('progress-bar'), { at: 10 });
-    const placed = result.composition.scenes[0].layers.at(-1);
-    expect(placed).toMatchObject({ use: 'progress_bar', startFrame: 10, endFrame: 90, with: { frames: 80 } });
-    const badge = await readBlock('badge');
-    expect(() => addBlock(emptyComposition('v', 1080, 1920), badge)).toThrow(/goes inside a scene/);
-  });
-
-  it('refuse unknown parameters, wrong types and missing blocks', async () => {
-    const block = await readBlock('big-stat'), bar = await readBlock('progress-bar');
-    expect(() => addBlock(emptyComposition('v', 1920, 1080), block, { set: { nope: 'x' } })).toThrow(/no parameter "nope"/);
-    expect(() => addBlock(addBlock(emptyComposition('v', 1920, 1080), block).composition, bar, { set: { frames: 'many' } })).toThrow(/expected a number/);
-    await expect(readBlock('ghost')).rejects.toThrow(/no block "ghost"/);
-    await expect(readTheme('ghost')).rejects.toThrow(/no theme "ghost"/);
-  });
-
-  it('switch a theme without touching other variables', async () => {
-    const raw = addBlock(emptyComposition('v', 1920, 1080), await readBlock('quote')).composition;
-    raw.variables.mine = { type: 'string', default: 'keep' };
-    applyTheme(raw, await readTheme('neon'));
-    expect(raw.variables.accent.default).toBe('#b7f652');   // the designed neon look expect(raw.variables.mine.default).toBe('keep');
-    expect(loadComposition(raw).scenes).toHaveLength(1);
+    for (const id of ['fx-logo-reveal', 'fx-onetake-flow', 'fx-papercut-explainer', 'fx-broll-loop', 'fx-paper-collage', 'fx-glass-cards', 'fx-stats-split', 'fx-timeline', 'title-hero', 'big-stat', 'badge']) expect(catalog.map(block => block.id), id).toContain(id);
+    expect(new Set(catalog.map(block => block.kind))).toEqual(new Set(['scene', 'overlay']));
   });
 });
 
-describe('the starter project', () => {
+describe('themes', () => {
+  it('every theme fills in every token, and the designed looks and hand-made themes are all there', async () => {
+    const themes = await listThemes();
+    expect(themes.map(theme => theme.id)).toEqual(expect.arrayContaining(['midnight', 'paper', 'neon', 'espresso', 'signal']));
+    for (const theme of themes) expect(Object.keys(theme.variables).sort(), theme.id).toEqual([...themeTokens].sort());
+  });
+});
+
+describe('the starter composition', () => {
   it('is a valid composition', async () => {
     const raw = JSON.parse(await readFile(join(starterDir, 'composition.json'), 'utf8'));
     expect(loadComposition(raw).scenes.length).toBeGreaterThan(0);

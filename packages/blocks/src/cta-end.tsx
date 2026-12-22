@@ -13,6 +13,16 @@ export const meta = {
   description: "Closing scene: a headline, a button and a web address.",
   transition: { type: "push", durationFrames: 16, direction: "left", easing: "glide" },
   props: { headline: "Ready to start?", button: "Get started", url: "example.com", variant: "center" },
+  params: {
+    headline: { type: "string", default: "Ready to start?" },
+    button: { type: "string", default: "Get started" },
+    url: { type: "string", default: "example.com" },
+    variant: {
+      type: "string",
+      default: "center",
+      description: "Layout: center (centred stack), left (aligned left) or panel (full accent panel with inverted text)",
+    },
+  },
 };
 export type CtaEndProps = { headline: string; button: string; url: string; variant: string };
 

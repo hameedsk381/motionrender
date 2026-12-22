@@ -4,8 +4,9 @@
 // cut; text on screen too briefly to read; several headlines competing; caption lines too fast to read; sounds cut off mid-phrase; and, when
 // there is sound, loudness. It also makes a contact sheet. The checks are leads for a person or agent looking at the sheet, not a verdict on taste.
 import { storyboardSchema, type Storyboard, type Composition } from '@ove/schema'; import { createRenderer, defaultConcurrency } from '@ove/renderer'; import { hasReactLayers, type FrameReport, type TextNote } from '@ove/graphics'; import { toOklch } from '@ove/schema/palette'; import { measureLoudness, sourceOf } from './audio'; import { captionTrack, measureSource } from './media'; import { layerWindows } from '@ove/timeline'; import { checkMotionAssertions, motionFrames, type MotionAssertion } from './motion-assertions';
+import { paceOf, type Pace } from './pace';
 export type ReviewIssue = { severity: 'error' | 'warning' | 'info'; code: string; message: string; frame?: number; layer?: string; suggestion?: Record<string, unknown> };
-export type ReviewResult = { checkpoints?: (Storyboard & { scene: string; frame: number; motionFrames: number[] })[]; scope?: 'composition-technical'; creativeQuality?: 'unassessed'; issues: ReviewIssue[]; sheet: Buffer; /** One row of four frames per scene cut (0.2 s before, the last frame before, the first frame after, 0.2 s after), when `seams` is asked for. */ seamSheet?: Buffer; seamFrames?: number[]; sheetFrames: number[]; sampledFrames: number; loudness?: { integrated: number; truePeak: number } };
+export type ReviewResult = { checkpoints?: (Storyboard & { scene: string; frame: number; motionFrames: number[] })[]; scope?: 'composition-technical'; creativeQuality?: 'unassessed'; issues: ReviewIssue[]; sheet: Buffer; /** One row of four frames per scene cut (0.2 s before, the last frame before, the first frame after, 0.2 s after), when `seams` is asked for. */ seamSheet?: Buffer; seamFrames?: number[]; sheetFrames: number[]; sampledFrames: number; loudness?: { integrated: number; truePeak: number }; /** How much the picture changes over the video: where it is quiet, where it is busiest, and whether it never varies. */ pace?: Pace };
 export type ReviewRepairTask = { id: string; severity: ReviewIssue['severity']; target: { sceneId?: string; beatId?: string; layer?: string; frame?: number }; category: 'layout' | 'copy' | 'motion' | 'audio' | 'continuity' | 'style'; instruction: string; issues: ReviewIssue[] };
 export type SafeZone = { top?: number; bottom?: number; left?: number; right?: number };
 export type ReviewTarget = 'social' | 'web';
@@ -174,6 +175,13 @@ export async function reviewComposition(composition: Composition, options: Revie
   // Motion: stretches where the picture does not change (a closing hold may run longer: 6 s rather than 4) (mean change below half a grey level between samples).
   const change=reports.slice(1).map((r, i) => { const a=reports[i]!.thumb.pixels, b=r.thumb.pixels; let sum=0; for (let k=0; k < a.length; k++) sum+=Math.abs(a[k]!-b[k]!); return sum/a.length; });
   let still=-1; for (let i=0; i <= change.length; i++) { const isStill=i < change.length && change[i]! < 0.5; if (isStill && still < 0) still=i; if (!isStill && still >= 0) { const from=frames[still]!, to=frames[i]!; if (to-from >= (to >= durationFrames-1 ? 6 : 4)*fps) issues.push({ severity: 'warning', code: 'frozen', message: `Nothing moves from ${seconds(from, fps)} to ${seconds(to, fps)}: add slow drift or a beat, or shorten the hold`, frame: from, suggestion: { from, to } }); still=-1; } }
+  // Pace: where the picture moves far less than the rest of the video, and the busiest moment. Stillness is the frozen check's; this is the quiet that still moves a little.
+  const frozenRanges = issues.filter(issue => issue.code === 'frozen').map(issue => ({ from: (issue.suggestion as { from: number }).from, to: (issue.suggestion as { to: number }).to }));
+  const pace = paceOf(change, frames, fps, { skip: frozenRanges });
+  if (pace) {
+    for (const passage of pace.quiet.slice(0, 4)) issues.push({ severity: 'info', code: 'pace-quiet', message: `From ${seconds(passage.from, fps)} to ${seconds(passage.to, fps)} (${passage.seconds} s) the picture moves at ${Math.round(passage.level * 100)}% of the video's usual pace: keep it if it is a breath before the next idea, or tighten it, or give the eye something to follow`, frame: passage.from, suggestion: { from: passage.from, to: passage.to } });
+    if (pace.flat) issues.push({ severity: 'info', code: 'pace-flat', message: 'The picture changes by about the same amount all the way through: let one passage run quiet and one run fast, so the busy moments read as busy' });
+  }
   // Composition: the picture should use the room it has. Against a plain ground, find the rows that hold anything and see how much of the usable height
   // (inside the platform bands) they cover; a video that fills a third of it in most frames looks empty however good its parts are.
   {
@@ -234,7 +242,7 @@ export async function reviewComposition(composition: Composition, options: Revie
     const from=l.trimStart/fps, until=from+(endFrame-startFrame)/fps*l.playbackRate, cut=measured.sounds.find(([a, b]) => a < until-0.05 && b > until+0.15);
     if (cut && endFrame < durationFrames) issues.push({ severity: 'warning', code: 'sound-cut', message: `"${l.id}" (${l.src}) is cut off mid-sound at ${seconds(endFrame, fps)}, ${(cut[1]-until).toFixed(1)} s before its phrase ends: lengthen its scene or end it at a pause`, frame: endFrame, layer: l.id }); }
   const order={ error: 0, warning: 1, info: 2 }; issues.sort((a, b) => order[a.severity]-order[b.severity] || (a.frame ?? -1)-(b.frame ?? -1));
-  return { checkpoints, scope: 'composition-technical', creativeQuality: 'unassessed', issues, sheet: sheet!, seamSheet, seamFrames, sheetFrames, sampledFrames: frames.length, loudness }; }
+  return { checkpoints, scope: 'composition-technical', creativeQuality: 'unassessed', issues, sheet: sheet!, seamSheet, seamFrames, sheetFrames, sampledFrames: frames.length, loudness, ...(pace ? { pace } : {}) }; }
 
 /**
  * Continuity across hard cuts: text that survives a cut should keep its place. For each scene, a text's resting spot is

@@ -211,15 +211,16 @@ export default v;
 
 ### Effects over footage
 
-`mr blocks` lists 29 motion-graphics effects named `fx-*`: glass cards, duo and glitch and extruded titles, icon orbit, stats split, spotlight, checklist, editing timeline, command bridge, word-synced captions, highlighter, strike and rewrite, typewriter quote, day to night, light leak, duotone, clone wall, pull-out, punch-in, notifications, chat, before and after, counter hero, map journey, step tracker, split reveal, gallery and an end card. Put footage in, then add them on top:
+`mr blocks` lists 29 motion-graphics effects named `fx-*`: glass cards, duo and glitch and extruded titles, icon orbit, stats split, spotlight, checklist, editing timeline, command bridge, word-synced captions, highlighter, strike and rewrite, typewriter quote, day to night, light leak, duotone, clone wall, pull-out, punch-in, notifications, chat, before and after, counter hero, map journey, step tracker, split reveal, gallery and an end card. Start a video made of blocks, put footage in, then lay effects over it:
 
 ```sh
-mr add footage video/composition.json --aspect 9:16 --theme signal --set src=clip.mp4 --frames 300
-mr add fx-glass-cards video/composition.json --scene footage --at 60 --frames 90
-mr add fx-stats-split video/composition.json --set footage=clip.mp4 --at 300 --frames 90
+mr init video --blocks --aspect 9:16 --theme navy          # then copy clip.mp4 into video/
+mr add footage video --set src=clip.mp4 --frames 300
+mr add fx-glass-cards video --at 60 --frames 90            # an overlay, from frame 60
+mr add fx-stats-split video --set footage=clip.mp4 --frames 90
 ```
 
-`npx tsx examples/effects-demo/build.mjs clip.mp4` builds a 30-second, 900-frame vertical video from ten of them. Five more (neon outline, colour pop, background swap, sticker freeze, tracked label) use a **matte** of the speaker that you make with any tool (rembg, Robust Video Matting, an editor): a layer's `matte` property shows it only where the matte is white, and `mr track matte.mp4` follows the speaker for labels. A layer or scene `grade` (exposure, contrast, saturation, temperature, tint, shadows, highlights, fade, or a look such as cinematic, teal-orange or noir) colour-grades footage, and `fx-grade-look`, letterbox, shake-hit, progress ring, ticker, lens flare and RGB flash round out the library. In `mr dev` the Studio timeline moves and resizes scenes and layers, trims layer starts, and drags keyframes (Alt+arrows nudge the selected layer, edits snap to the playhead, Ctrl+Z undoes). See the `ove-effects` skill for the full list.
+`npx tsx examples/effects-demo/build.mjs clip.mp4` writes a 30-second, 900-frame vertical video made of them. Five more (neon outline, colour pop, background swap, sticker freeze, tracked label) use a **matte** of the speaker that you make with any tool (rembg, Robust Video Matting, an editor): a layer's `matte` property shows it only where the matte is white, and `mr track matte.mp4` follows the speaker for labels. A layer or scene `grade` (exposure, contrast, saturation, temperature, tint, shadows, highlights, fade, or a look such as cinematic, teal-orange or noir) colour-grades footage, and `fx-grade-look`, letterbox, shake-hit, progress ring, ticker, lens flare and RGB flash round out the library. In `mr dev` the Studio timeline moves and resizes scenes and layers, trims layer starts, and drags keyframes (Alt+arrows nudge the selected layer, edits snap to the playhead, Ctrl+Z undoes). See the `ove-effects` skill for the full list.
 
 ### Video as React components
 
@@ -252,19 +253,20 @@ Composition scenes and TypeScript builder scene options also accept `opacity`, `
 
 ## Blocks and themes
 
-Ready-made pieces you copy into a video, like a component library. A **block** is a scene (title, big number, quote, bullet list, numbered steps, stat grid, section divider, call to action, phone mockup, image with caption, icon row, split screen) or an overlay (lower third, badge, progress bar, handle). Scenes come with a slow camera push, drifting background shapes, a push transition and soft built-in sound effects, and new compositions get light motion blur; the picture blocks take a screenshot or photo (`--set image=shot.png`, or an asset id). Blocks are sized from the canvas, so each one fits 16:9, 9:16, 1:1 and 4:5, and they read their colours from a **theme** (`midnight`, `paper`, `neon`, `espresso`).
+Ready-made React pieces, like a component library. A **block** is a scene (title, big number, quote, bullet list, numbered steps, stat grid, section divider, call to action, phone mockup, image with caption, icon row, split screen) or an overlay (lower third, badge, progress bar, handle). Blocks are sized from the video, so each one fits 16:9, 9:16, 1:1 and 4:5, and they read their colours and type from a **theme**.
+
+A video made of blocks is two files: `props.json` (a theme, the scenes as `{ block, props, frames }`, and overlays) and a generated `video.tsx` that draws them.
 
 ```sh
-mr blocks                                   # list blocks and themes
-mr add title-hero reel/composition.json --aspect 9:16 --theme neon --set headline="Fresh roasted, daily"
-mr add stat-grid reel/composition.json      # appends a scene
-mr add lower-third reel/composition.json --scene title-hero --at 20 --set name="Sam Lee"
-mr theme espresso reel/composition.json     # switch every block's colours at once
+mr blocks                                                  # the blocks, their props, and the themes
+mr init reel --blocks --theme ink --aspect 9:16
+mr add big-stat reel --set value="48 h" --set label="from roaster to door"
+mr add lower-third reel --at 20 --set name="Sam Lee"     # an overlay over the video from frame 20
+mr theme paper reel
+mr make reel/video.tsx                                     # check it and draw a contact sheet
 ```
 
-`mr add` writes plain JSON: a component (named after the block, with underscores) under `components` and a placement whose `with` holds the text, so a block is yours to edit afterwards. Scenes are appended and overlap by their fade; overlays go inside a scene (`--scene`, default the last) from `--at`. Expressions can read `canvas.width`, `canvas.height` and `canvas.fps`, which is how blocks resize themselves. Blocks live in `packages/cli/blocks/*.json` and themes in `packages/cli/themes/*.json`. Themes change colours, corner radius and heading weight; fonts stay Inter unless you add font assets.
-
-`mr init <dir>` starts from a small starter video; `mr add` brings in blocks. The AI can also write a whole video from a brief; see `docs/ai.md`.
+In a code video instead, `mr add big-stat` copies the block's React source into `blocks/` for you to edit. With a model key, `mr ai compose reel --blocks --brief "..."` chooses the blocks and fills in their words. The block sources are in `packages/blocks/src`.
 
 ## Examples
 

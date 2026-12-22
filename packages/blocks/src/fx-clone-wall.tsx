@@ -14,6 +14,14 @@ export const meta = {
   description: "Three copies of your footage side by side, the middle one large and the outer two smaller and fainter, each running a little later than the one before. The copies are the whole picture, not cut-outs of the subject.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", offset: 18 },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+    offset: { type: "number", default: 18, description: "Frames each copy runs behind the one before" },
+  },
 };
 export type FxCloneWallProps = { footage: string; offset: number };
 

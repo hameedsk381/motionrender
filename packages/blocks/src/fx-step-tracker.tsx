@@ -10,6 +10,13 @@ export const meta = {
   durationFrames: 180,
   description: "Five connected workflow steps along the lower part of the frame, lighting up one after another with an icon and a label.",
   props: { step1: "Brief", step2: "Compose", step3: "Validate", step4: "Render", step5: "Publish" },
+  params: {
+    step1: { type: "string", default: "Brief" },
+    step2: { type: "string", default: "Compose" },
+    step3: { type: "string", default: "Validate" },
+    step4: { type: "string", default: "Render" },
+    step5: { type: "string", default: "Publish" },
+  },
 };
 export type FxStepTrackerProps = { step1: string; step2: string; step3: string; step4: string; step5: string };
 

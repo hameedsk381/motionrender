@@ -10,7 +10,7 @@ import { loadComposition, renderMedia, renderStill, reviewComposition, reviewRep
 import { composeSmart } from './compose-source';
 import { buildVideoSource, isVideoSource } from './build';
 import { captionCues, sceneCuts, type ProgramManifest } from '@ove/program';
-import { listThemes, listBlocks } from './blocks';
+import { listThemes, blockCatalog } from './blocks';
 import { readScript, scriptMarkdown } from './script';
 import { readProduction, summaryText } from './production';
 import { assetNoteLines, collectAssetNotes } from './asset-notes';
@@ -626,11 +626,13 @@ Next actions you can take:
 
     case 'motionrender_list_blocks': {
       const themes = await listThemes();
-      const blocks = await listBlocks();
+      const blocks = blockCatalog();
 
       const summary = {
         themes: themes.map(th => ({ id: th.id, name: th.name, variables: (th as any).variables })),
-        sceneBlocksCount: blocks.length
+        sceneBlocksCount: blocks.length,
+        // Each block as React source to copy (`mr add <id>`), or an entry in a block project's props.json (`{ block: id, props, frames }`); params say what it is filled in with.
+        blocks: blocks.map(block => ({ id: block.id, name: block.name, description: block.description, category: block.category, kind: block.kind, durationFrames: block.durationFrames, params: Object.fromEntries(Object.entries(block.params ?? {}).map(([name, param]: [string, any]) => [name, { type: param.type, default: param.default, ...(param.description ? { description: param.description } : {}) }])) }))
       };
 
       return {

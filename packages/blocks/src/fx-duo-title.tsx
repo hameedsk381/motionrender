@@ -10,6 +10,11 @@ export const meta = {
   durationFrames: 150,
   description: "Three big stacked lines low in the frame, scaling and sliding in, with the last in the accent colour, over a dark shade. In front of the picture, not behind the subject.",
   props: { line1: "ONE VIDEO.", line2: "ENDLESS POSSIBILITIES.", line3: "POWERED BY OVE." },
+  params: {
+    line1: { type: "string", default: "ONE VIDEO." },
+    line2: { type: "string", default: "ENDLESS POSSIBILITIES." },
+    line3: { type: "string", default: "POWERED BY OVE." },
+  },
 };
 export type FxDuoTitleProps = { line1: string; line2: string; line3: string };
 

@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 120,
   description: "A name and role plate that slides in at the bottom left and out again.",
   props: { name: "Mira Chen", role: "Creative director" },
+  params: { name: { type: "string", default: "Mira Chen" }, role: { type: "string", default: "Creative director" } },
 };
 export type LowerThirdProps = { name: string; role: string };
 

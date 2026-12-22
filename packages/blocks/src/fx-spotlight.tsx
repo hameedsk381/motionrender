@@ -13,6 +13,15 @@ export const meta = {
   description: "Your footage darkened to a near-black set with an electric-blue diagonal light beam, soft haze, drifting particles and a slow push-in, with glowing title type. The title is in front of the subject.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", title: "OPEN VIDEO ENGINE", subtitle: "CREATE WITHOUT LIMITS" },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+    title: { type: "string", default: "OPEN VIDEO ENGINE" },
+    subtitle: { type: "string", default: "CREATE WITHOUT LIMITS" },
+  },
 };
 export type FxSpotlightProps = { footage: string; title: string; subtitle: string };
 

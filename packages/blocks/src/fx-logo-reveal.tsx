@@ -15,6 +15,11 @@ export const meta = {
   description: "Kinetic brand bumper / logo reveal: geometric halo ring scales in, SVG stroke draws, and brand title snaps with glow aura.",
   transition: { type: "fade", durationFrames: 12 },
   props: { logo: "", brand: "ACME STUDIO", tagline: "Crafted with precision" },
+  params: {
+    logo: { type: "string", default: "", description: "Logo image or SVG (asset id or path)" },
+    brand: { type: "string", default: "ACME STUDIO", description: "Brand or product name" },
+    tagline: { type: "string", default: "Crafted with precision", description: "Brand slogan or subtitle" },
+  },
 };
 export type FxLogoRevealProps = { logo: string; brand: string; tagline: string };
 

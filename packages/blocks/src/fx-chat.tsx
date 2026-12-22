@@ -10,6 +10,10 @@ export const meta = {
   durationFrames: 200,
   description: "A short chat: typing dots, then a question in a grey bubble, then dots again and an answer in an accent bubble.",
   props: { message1: "How do I make a 30 second video?", message2: "Describe it. OVE renders it." },
+  params: {
+    message1: { type: "string", default: "How do I make a 30 second video?" },
+    message2: { type: "string", default: "Describe it. OVE renders it." },
+  },
 };
 export type FxChatProps = { message1: string; message2: string };
 

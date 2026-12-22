@@ -17,6 +17,14 @@ export const meta = {
     task3: "Frames rendered",
     task4: "Video exported",
   },
+  params: {
+    heading: { type: "string", default: "VIDEO PRODUCTION" },
+    sub: { type: "string", default: "OVE rendering pipeline" },
+    task1: { type: "string", default: "Composition created" },
+    task2: { type: "string", default: "Schema validated" },
+    task3: { type: "string", default: "Frames rendered" },
+    task4: { type: "string", default: "Video exported" },
+  },
 };
 export type FxChecklistProps = { heading: string; sub: string; task1: string; task2: string; task3: string; task4: string };
 

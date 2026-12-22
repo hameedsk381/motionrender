@@ -13,6 +13,13 @@ export const meta = {
   description: "Your footage turning from warm daylight to a cool blue night over about two seconds, with a darkening vignette.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "" },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+  },
 };
 export type FxDayToNightProps = { footage: string };
 

@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 90,
   description: "Two black bars slide in from the top and bottom to give the picture a widescreen cinema frame, with an optional line of title text in the lower bar.",
   props: { caption: "" },
+  params: { caption: { type: "string", default: "" } },
 };
 export type FxLetterboxProps = { caption: string };
 

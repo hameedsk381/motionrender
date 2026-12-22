@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyTheme, listThemes, lookThemes } from '../../packages/cli/src/blocks';
+import { listThemes, lookThemes } from '../../packages/cli/src/blocks';
 import { explainerLookDefs, explainerLooks } from '@ove/schema';
 import { contrast } from '@ove/schema/palette';
 
-// The designed looks are the block themes too, so a JSON video built from blocks and an explainer share one set of designs.
+// The designed looks are the block themes too, so a video made of blocks and an explainer share one set of designs.
 describe('look themes', () => {
   it('offers every designed look, and keeps the hand-made themes no look replaces', async () => {
     const ids = (await listThemes()).map(theme => theme.id);
@@ -24,11 +24,5 @@ describe('look themes', () => {
       expect(contrast(v.muted!, v.bg!), `${theme.id} muted`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(v.accent!, v.bg!), `${theme.id} accent`).toBeGreaterThanOrEqual(4.5);
     }
-  });
-
-  it('sets the composition background to the theme ground', () => {
-    const theme = lookThemes().find(t => t.id === 'paper')!;
-    const raw = applyTheme({ background: '#101827' }, theme);
-    expect(raw.background).toBe(theme.variables.bg);
   });
 });

@@ -18,6 +18,22 @@ export const meta = {
       { icon: "clock", label: "Always on time", detail: "Delivered when you expect it." },
     ],
   },
+  params: {
+    title: { type: "string", default: "Why people switch" },
+    items: {
+      type: "list",
+      items: {
+        icon: { type: "string", default: "check" },
+        label: { type: "string", default: "" },
+        detail: { type: "string", default: "" },
+      },
+      default: [
+        { icon: "bolt", label: "Fast", detail: "Ready in minutes, not days." },
+        { icon: "heart", label: "Loved", detail: "Rated 4.9 by our customers." },
+        { icon: "clock", label: "Always on time", detail: "Delivered when you expect it." },
+      ],
+    },
+  },
 };
 export type IconRowProps = { title: string; items: Record<string, any>[] };
 

@@ -328,18 +328,21 @@ These work in `layers`, group `children`, `scenes` and repeat bodies:
 
 Ready-made pieces you copy into a video, like a component library. A **block** is a scene (title, big number, quote, bullet list, numbered steps, stat grid, section divider, call to action, phone mockup, image with caption, icon row, split screen) or an overlay (lower third, badge, progress bar, handle). Scenes come with a slow camera push, drifting background shapes, a push transition and soft built-in sound effects, and new compositions get light motion blur; the picture blocks take a screenshot or photo (`--set image=shot.png`, or an asset id). Blocks are sized from the canvas, so each one fits 16:9, 9:16, 1:1 and 4:5, and they read their colours from a **theme** (`midnight`, `paper`, `neon`, `espresso`).
 
+A video made of blocks is two files: `props.json` (a theme and a list of block instances, `{ "block": "big-stat", "props": { "value": "48 h" }, "frames": 75 }`) and a generated `video.tsx` that draws them one after another, under the theme (overlay blocks sit over the video from a frame). There is no template language: a block is a React component, and its props are plain values.
+
 ```sh
-mr add big-stat                              # copy a block's React source into ./blocks/ (edit it; use it in a <Sequence>)
-mr add big-stat my-video/video.tsx           # or beside a video.tsx
-# the JSON route (older): blocks added to a composition.json
-ove blocks                                   # list blocks and themes
-ove add title-hero reel/composition.json --aspect 9:16 --theme neon --set headline="Fresh roasted, daily"
-ove add stat-grid reel/composition.json      # appends a scene
-ove add lower-third reel/composition.json --scene title-hero --at 20 --set name="Sam Lee"
-ove theme espresso reel/composition.json     # switch every block's colours at once
+mr blocks                                    # the blocks, with what each is filled in with
+mr init my-video --blocks --theme ink --aspect 9:16
+mr add big-stat my-video --set value="48 h" --set label="from roaster to door" --frames 75
+mr add badge my-video --set label=NEW --at 15 --frames 40      # an overlay: over the video from frame 15
+mr theme paper my-video                      # switch every block's colours at once (a look by name)
+mr ai compose my-video --blocks --brief "..." # with a model key: it chooses the blocks and fills in their props, checked against the catalog
+mr make my-video/video.tsx                   # the same check as any video
+
+mr add big-stat                              # in a project that is not a block project: copy the block's React source into ./blocks/ to edit it
 ```
 
-`ove add` writes plain JSON: a component (named after the block, with underscores) under `components` and a placement whose `with` holds the text, so a block is yours to edit afterwards. Scenes are appended and overlap by their fade; overlays go inside a scene (`--scene`, default the last) from `--at`. Expressions can read `canvas.width`, `canvas.height` and `canvas.fps`, which is how blocks resize themselves. Blocks live in `packages/cli/blocks/*.json` and themes in `packages/cli/themes/*.json`. Themes change colours, corner radius and heading weight; fonts stay Inter unless you add font assets.
+A prop that the block does not have is refused, with the ones it has. To change what a block *draws*, copy its source into a project of your own (the last command) and edit that: the copy is yours.
 
 `ove init <dir>` starts from a small starter video; `ove add` brings in blocks. The AI can also write a whole video from a brief; see `docs/ai.md`.
 

@@ -12,6 +12,7 @@ export const meta = {
   durationFrames: 300,
   description: "A thin bar along the bottom that fills over the length you give it.",
   props: { frames: 300 },
+  params: { frames: { type: "number", default: 300, description: "How many frames the bar takes to fill" } },
 };
 export type ProgressBarProps = { frames: number };
 

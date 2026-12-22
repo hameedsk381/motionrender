@@ -1,5 +1,6 @@
 import { makeGlb } from './glb';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { fillCanvas } from './fixtures/canvas-project';
 import { existsSync } from 'node:fs';
 import { request } from 'node:http';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
@@ -32,13 +33,13 @@ describe('Studio projects', () => {
   let id = '';
   it('starts empty, then makes a blank project and fills it from the library', async () => {
     expect((await get('/api/projects')).projects).toEqual([]);
-    id = (json(await post('/api/project/blank', { name: 'Spring Sale', aspect: '1:1' })) as { id: string }).id;
+    id = (json(await post('/api/project/blank', { name: 'Spring Sale', aspect: '1:1', layers: true })) as { id: string }).id;
     expect(id).toBe('spring-sale');
     const library = await get('/api/library');
     expect(library.blocks.length).toBeGreaterThan(10); expect(library.themes.length).toBeGreaterThan(2); expect(library.templates).toBeUndefined();
-    const scene = library.blocks.find((block: any) => block.kind === 'scene');
-    const added = json(await post('/api/add-block', { id, block: scene.id }));
-    expect(added.where).toMatch(/^scene /);
+    expect((await get(`/api/project?id=${id}`)).scenes).toHaveLength(1);   // a new canvas has a scene to put things in
+    expect(json(await post('/api/add-block', { id, block: 'title-hero' })).error).toMatch(/made of blocks/);
+    await fillCanvas(join(root, id), { name: 'Spring Sale', width: 1080, height: 1080 });
     const list = (await get('/api/projects')).projects;
     expect(list).toHaveLength(1); expect(list[0]).toMatchObject({ id, name: 'Spring Sale', width: 1080, height: 1080, mode: 'template', scenes: 1 });
   });
@@ -56,9 +57,9 @@ describe('Studio projects', () => {
       expect((await post('/api/variables', { id, values: { [text.name]: 'Hello there' } })).status).toBe(200);
       expect((await get(`/api/project?id=${id}`)).variables.find((variable: any) => variable.name === text.name).value).toBe('Hello there');
     }
-    const themes = (await get('/api/library')).themes, other = themes.find((theme: any) => theme.id !== 'midnight');
-    expect((await post('/api/theme', { id, theme: other.id })).status).toBe(200);
-    expect((await get(`/api/project?id=${id}`)).theme.accent).toBe(other.variables.accent);
+    expect(json(await post('/api/theme', { id, theme: 'paper' })).error).toMatch(/made of blocks/);   // a look belongs to a video made of blocks
+    expect((await post('/api/variables', { id, values: { accent: '#ff8800' } })).status).toBe(200);
+    expect((await get(`/api/project?id=${id}`)).theme.accent).toBe('#ff8800');
     expect((await get(`/api/project?id=${id}`)).mode).toBe('template');
     expect((await get(`/api/history?file=${id}/composition.json`)).revisions.length).toBeGreaterThanOrEqual(2);
     const refused = await post('/api/variables', { id, values: { notAThing: 1 } });
@@ -129,9 +130,8 @@ describe('Studio media library', () => {
   let id = '';
 
   it('lists uploads with how often the video uses each, then puts one into a scene', async () => {
-    id = (json(await post('/api/project/blank', { name: 'Media Room', aspect: '9:16' })) as { id: string }).id;
-    const scene = (await get('/api/library')).blocks.find((block: any) => block.kind === 'scene');
-    await post('/api/add-block', { id, block: scene.id });
+    id = (json(await post('/api/project/blank', { name: 'Media Room', aspect: '9:16', layers: true })) as { id: string }).id;
+    await fillCanvas(join(root, id), { name: 'Media Room' });
     for (const name of ['photo.png', 'clip.mp4', 'voice.mp3']) expect((await send('POST', `/api/upload?project=${id}&name=${name}`, octet(), png)).status).toBe(200);
     const listed = (await get(`/api/project?id=${id}`)).assets;
     expect(listed.map((asset: any) => [asset.name, asset.kind, asset.uses])).toEqual([['clip.mp4', 'video', 0], ['photo.png', 'image', 0], ['voice.mp3', 'audio', 0]]);
@@ -190,9 +190,8 @@ describe('Studio media library', () => {
 
 describe('Studio 3D models', () => {
   it('takes a .glb upload and places it in a scene as a slowly turning model, nowhere else', async () => {
-    const id = (json(await post('/api/project/blank', { name: 'Model Room', aspect: '9:16' })) as { id: string }).id;
-    const scene = (await get('/api/library')).blocks.find((block: any) => block.kind === 'scene');
-    await post('/api/add-block', { id, block: scene.id });
+    const id = (json(await post('/api/project/blank', { name: 'Model Room', aspect: '9:16', layers: true })) as { id: string }).id;
+    await fillCanvas(join(root, id), { name: 'Model Room' });
     expect((await send('POST', `/api/upload?project=${id}&name=box.glb`, { origin: base(), 'content-type': 'application/octet-stream' }, makeGlb() as any)).status).toBe(200);
     expect((await get(`/api/project?id=${id}`)).assets.map((asset: any) => [asset.name, asset.kind])).toEqual([['box.glb', 'model']]);
     expect((await post('/api/asset/use', { id, name: 'box.glb', as: 'background', scene: 0 })).status).toBeGreaterThanOrEqual(400);

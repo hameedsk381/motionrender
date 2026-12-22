@@ -13,6 +13,15 @@ export const meta = {
   description: "A phone showing your screenshot (or a stand-in app) beside a headline. Side by side on wide video, stacked on tall.",
   transition: { type: "push", durationFrames: 16, direction: "left", easing: "glide" },
   props: { headline: "Everything in one place", subtitle: "See your whole day at a glance.", image: "" },
+  params: {
+    headline: { type: "string", default: "Everything in one place" },
+    subtitle: { type: "string", default: "See your whole day at a glance." },
+    image: {
+      type: "string",
+      default: "",
+      description: "A screenshot (asset id or relative path); leave empty for a stand-in app",
+    },
+  },
 };
 export type PhoneMockupProps = { headline: string; subtitle: string; image: string };
 

@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 90,
   description: "A keyword in bold type with an accent highlight bar sweeping across behind it, left to right.",
   props: { word: "ENDLESS" },
+  params: { word: { type: "string", default: "ENDLESS" } },
 };
 export type FxHighlighterProps = { word: string };
 

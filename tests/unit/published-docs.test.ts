@@ -52,7 +52,7 @@ describe('the package build', () => {
   // A `//` comment at the end of a line that also holds the copies after it comments them out: the package was once built without its skills, guides and themes that way.
   it('copies the skills, guides, themes and blocks into the package, none of them inside a comment', () => {
     const lines = read('scripts/build-package.mjs').split(/\r?\n/);
-    for (const source of ['packages/cli/skills', 'packages/cli/guides', 'packages/cli/themes', 'packages/cli/blocks', 'packages/blocks/src']) {
+    for (const source of ['packages/cli/skills', 'packages/cli/guides', 'packages/cli/themes', 'packages/blocks/src']) {
       const line = lines.find(candidate => candidate.includes(`join(root, '${source}')`));
       expect(line, `${source} is copied`).toBeDefined();
       const before = line!.slice(0, line!.indexOf(`join(root, '${source}')`));

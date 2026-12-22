@@ -18,6 +18,18 @@ export const meta = {
       { value: "100%", label: "repeatable" },
     ],
   },
+  params: {
+    title: { type: "string", default: "The results" },
+    stats: {
+      type: "list",
+      items: { value: { type: "string", default: "" }, label: { type: "string", default: "" } },
+      default: [
+        { value: "3x", label: "faster to make" },
+        { value: "40%", label: "lower cost" },
+        { value: "100%", label: "repeatable" },
+      ],
+    },
+  },
 };
 export type StatGridProps = { title: string; stats: Record<string, any>[] };
 

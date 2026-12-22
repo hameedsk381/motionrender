@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { fillCanvas } from './fixtures/canvas-project';
 import { request } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -29,9 +30,9 @@ describe('Studio production plan', () => {
   let id = '', plan: any, planModified = 0, compositionRevisions = 0;
 
   it('starts without a plan, scaffolds one from the timeline once, and reports it as valid', async () => {
-    id = (json(await post('/api/project/blank', { name: 'Night Shift', aspect: '9:16' })) as { id: string }).id;
-    const scene = (await get('/api/library')).blocks.find((block: any) => block.kind === 'scene');
-    await post('/api/add-block', { id, block: scene.id });
+    id = (json(await post('/api/project/blank', { name: 'Night Shift', aspect: '9:16', layers: true })) as { id: string }).id;
+    await fillCanvas(join(root, id), { name: 'Night Shift' });
+    await post('/api/project/rename', { id, name: 'Night Shift' });   // the timeline has a history from here
     const before = await get(`/api/production?id=${id}`);
     expect(before).toMatchObject({ production: null, valid: false, issues: [], summary: null, modified: 0, base: `/files/${id}/` });
 

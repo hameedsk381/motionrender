@@ -14,6 +14,14 @@ export const meta = {
   description: "The footage drains to black and white while the speaker stays in full colour. Needs a matte of the speaker.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", matte: "" },
+  params: {
+    footage: { type: "string", default: "", description: "Your video (asset id or relative path)" },
+    matte: {
+      type: "string",
+      default: "",
+      description: "A matte video or picture of the speaker: white where the speaker is. Make it with rembg, Robust Video Matting or an editor.",
+    },
+  },
 };
 export type FxColorPopProps = { footage: string; matte: string };
 

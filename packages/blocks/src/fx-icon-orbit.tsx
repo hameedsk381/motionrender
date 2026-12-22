@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 180,
   description: "Six icons (video, motion, image, audio, animation, AI) travel round an ellipse behind and in front of the middle of the frame, larger when near and smaller when far. A 2D stand-in for a 3D orbit.",
   props: {  },
+  params: {  },
 };
 export type FxIconOrbitProps = {  };
 

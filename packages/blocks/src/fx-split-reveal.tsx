@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 44,
   description: "Two panels in the theme colour cover the frame and slide apart (up and down) to reveal what is under them, with an accent line down the middle.",
   props: {  },
+  params: {  },
 };
 export type FxSplitRevealProps = {  };
 

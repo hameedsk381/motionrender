@@ -5,7 +5,7 @@ type Spec = { values?: string[]; flags?: string[]; positionals?: number };
 const variables = ['--var', '--vars'];
 const renderValues = ['--output', '--format', '--codec', '--frames', '--crf', '--bitrate', '--audio-bitrate', '--scale', '--supersample', '--loudness', '--concurrency', '--preset', '--workers', '--chunk-size', '--token', '--batch', '--aspect'];
 export const commandSpecs: Record<string, Spec> = {
-  init: { values: [], flags: ['--force', '--no-skill', '--react', '--composition'], positionals: 1 },
+  init: { values: ['--theme', '--aspect'], flags: ['--force', '--no-skill', '--react', '--composition', '--blocks'], positionals: 1 },
   schema: { values: ['--output', '--kind', '--layer'], flags: ['--explainer', '--list'] },
   soundtrack: { values: ['--audio', '--output'], positionals: 1 },
   doctor: {},
@@ -18,7 +18,7 @@ export const commandSpecs: Record<string, Spec> = {
   convert: { flags: ['--force'], positionals: 1 },
   polish: { values: ['--rounds', '--brief', '--provider', '--model', '--base-url', '--every'], flags: ['--no-look', '--json'], positionals: 1 },
   thumbnail: { values: ['--frame', '--title', '--width', '--output', ...variables], flags: ['--allow-code'], positionals: 1 },
-  add: { values: ['--set', '--at', '--frames', '--track', '--scene', '--id', '--aspect', '--theme', '--name'], positionals: 2 },
+  add: { values: ['--set', '--at', '--frames', '--track', '--scene', '--id', '--aspect', '--theme', '--name', '--index'], positionals: 2 },
   theme: { flags: ['--json'], positionals: 2 },
   figma: { values: ['--token', '--out', '--output-comp', '--fps', '--duration'], positionals: 1 },
   'launch-reel': { values: ['--name', '--brand', '--style', '--aspect', '--engine', '--voice', '--tagline', '--cta', '--shot', '--out', '--output-dir'], flags: ['--no-voice', '--draft', '--final', '--render'], positionals: 1 },
@@ -46,7 +46,7 @@ export const commandSpecs: Record<string, Spec> = {
   review: { values: ['--safe-zone', '--motion', '--clips-dir', '--output', '--every', '--sheet-frames', '--frames', '--aspect', '--target', ...variables], flags: ['--json', '--allow-code', '--show-safe-zones'], positionals: 1 },
   render: { values: ['--frame-cache', '--cache-namespace', ...renderValues, ...variables], flags: ['--transparent', '--no-motion-blur', '--allow-code'], positionals: 1 },
   ai: { values: ['--public-port', '--host', '--allow-host', '--instruction', '--prompt', '--provider', '--model', '--base-url', '--brief', '--kind', '--aspect', '--duration', '--fps', '--out', '--voice', '--language', '--lang', '--size', '--composition', '--id', '--start', '--output', '--template', '--typography', '--motion-pacing', '--pacing', '--audio-mood', '--mood', '--voice-tone', '--cta', '--out-dir', '--fields', '--max-attempts', '--tail', '--asset', '--source', '--content', '--transcript', '--corrected-text', '--require-copy', '--limit', '--port', '--crf', '--bitrate', '--audio-bitrate', '--scale', '--loudness', '--concurrency', '--preset', '--codec', '--format', '--max-silence', '--width', '--height', '--count', '--min', '--max'],
-    flags: ['--force', '--dry-run', '--json', '--review', '--strict', '--full', '--narration', '--render', '--schema', '--no-captions', '--no-plan', '--no-react', '--transparent', '--no-motion-blur', '--sfx', '--keep-fillers', '--no-cut', '--research', '--no-research', '--local-transcription'], positionals: 3 },
+    flags: ['--force', '--dry-run', '--json', '--review', '--strict', '--full', '--blocks', '--narration', '--render', '--schema', '--no-captions', '--no-plan', '--no-react', '--transparent', '--no-motion-blur', '--sfx', '--keep-fillers', '--no-cut', '--research', '--no-research', '--local-transcription'], positionals: 3 },
 };
 // Edit distance, for "did you mean".
 const distance = (a: string, b: string) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]); for (let j = 1; j <= b.length; j++) d[0]![j] = j;

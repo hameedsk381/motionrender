@@ -27,6 +27,7 @@ export * from './plan';
 export * from './video-plan';
 export * from './copy';
 export * from './smart';
+export * from './block-compose';
 export * from './explainer';
 export * from './explainer-images';
 export * from './launch-reel';

@@ -18,6 +18,16 @@ export const meta = {
     subtitle: "One clear line about why it matters.",
     variant: "left",
   },
+  params: {
+    kicker: { type: "string", default: "INTRODUCING" },
+    headline: { type: "string", default: "Make something people remember" },
+    subtitle: { type: "string", default: "One clear line about why it matters." },
+    variant: {
+      type: "string",
+      default: "left",
+      description: "Layout: left (stacked left), center (centred stack) or band (accent panel on the left)",
+    },
+  },
 };
 export type TitleHeroProps = { kicker: string; headline: string; subtitle: string; variant: string };
 
@@ -116,7 +126,7 @@ export default function TitleHero({ kicker = "INTRODUCING", headline = "Make som
             fontSize: round(min(canvas.width, canvas.height) * 0.1),
             color: variant == 'band' ? bg : text,
             fontWeight: headWeight,
-            lineHeight: 1.05,
+            lineHeight: 1.14,
             maxWidth: round(canvas.width * (variant == 'band' ? 0.28 : 0.84)),
             maxLines: 4,
             minFontSize: round(min(canvas.width, canvas.height) * 0.06),

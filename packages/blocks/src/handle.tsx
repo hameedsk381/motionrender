@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 120,
   description: "A social handle or website in the bottom right corner.",
   props: { handle: "@yourbrand" },
+  params: { handle: { type: "string", default: "@yourbrand" } },
 };
 export type HandleProps = { handle: string };
 

@@ -11,6 +11,7 @@ export const meta = {
   description: "A short divider: a big number and a section name.",
   transition: { type: "push", durationFrames: 16, direction: "left", easing: "glide" },
   props: { number: "01", title: "The setup" },
+  params: { number: { type: "string", default: "01" }, title: { type: "string", default: "The setup" } },
 };
 export type SectionTitleProps = { number: string; title: string };
 

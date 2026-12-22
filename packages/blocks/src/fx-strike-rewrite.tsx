@@ -10,6 +10,10 @@ export const meta = {
   durationFrames: 120,
   description: "An old statement in white, struck through in red, with the corrected statement rising in beneath it in the accent colour.",
   props: { old: "Edit every frame by hand", corrected: "Describe the video once" },
+  params: {
+    old: { type: "string", default: "Edit every frame by hand" },
+    corrected: { type: "string", default: "Describe the video once" },
+  },
 };
 export type FxStrikeRewriteProps = { old: string; corrected: string };
 

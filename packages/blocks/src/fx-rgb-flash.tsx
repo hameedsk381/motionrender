@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 24,
   description: "A quick chromatic flash for cutting between scenes: red, green and blue copies of a white flash split apart and fade.",
   props: {  },
+  params: {  },
 };
 export type FxRgbFlashProps = {  };
 

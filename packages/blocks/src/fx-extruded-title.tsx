@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 150,
   description: "A big title with a solid 3D-looking depth made of stacked copies, that turns into place. In front of the picture, not behind the subject.",
   props: { title: "BUILD. COMPOSE. RENDER." },
+  params: { title: { type: "string", default: "BUILD. COMPOSE. RENDER." } },
 };
 export type FxExtrudedTitleProps = { title: string };
 

@@ -19,6 +19,19 @@ export const meta = {
       { text: "Edit it all as plain JSON" },
     ],
   },
+  params: {
+    title: { type: "string", default: "What you get" },
+    items: {
+      type: "list",
+      items: { text: { type: "string", default: "" } },
+      default: [
+        { text: "Frame-exact, repeatable renders" },
+        { text: "Text that fits and reflows" },
+        { text: "Sound, captions and music in one file" },
+        { text: "Edit it all as plain JSON" },
+      ],
+    },
+  },
 };
 export type FeatureListProps = { title: string; items: Record<string, any>[] };
 

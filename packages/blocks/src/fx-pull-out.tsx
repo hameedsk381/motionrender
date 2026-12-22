@@ -13,6 +13,13 @@ export const meta = {
   description: "Starts on a close crop (1.35 times) of your footage and pulls out to the full frame in about 1.2 seconds.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "" },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+  },
 };
 export type FxPullOutProps = { footage: string };
 

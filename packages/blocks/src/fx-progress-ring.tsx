@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 120,
   description: "A glowing ring that draws itself round to a percentage, with the number counting up in the middle and a label under it.",
   props: { value: 87, label: "RENDER COMPLETE" },
+  params: { value: { type: "number", default: 87 }, label: { type: "string", default: "RENDER COMPLETE" } },
 };
 export type FxProgressRingProps = { value: number; label: string };
 

@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 90,
   description: "A big title that tears in with red and blue copies jumping apart, slicing and flickering for a moment, then settles clean.",
   props: { title: "SYSTEM ONLINE" },
+  params: { title: { type: "string", default: "SYSTEM ONLINE" } },
 };
 export type FxGlitchTitleProps = { title: string };
 

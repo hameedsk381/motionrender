@@ -22,7 +22,7 @@ export async function runServe(env: NodeJS.ProcessEnv = process.env): Promise<vo
   const config = readApiConfig(env);
   const { dataDir: root, port, host, publicOrigin, secure } = config;
   // The API only reads and edits scene data (props.json); it builds nothing, so a video.tsx that is code is never run here.
-  const store = new FsProjectStore(root, { problems: projectStoreOptions.problems }), users = await PgUserStore.connect(config.databaseUrl);
+  const store = new FsProjectStore(root, { problems: projectStoreOptions.problems, catalog: projectStoreOptions.catalog }), users = await PgUserStore.connect(config.databaseUrl);
   const queue = new RedisQueue(redisConnection(config.redisUrl), hideStorage(root));
   // Jobs are checked here and run by the workers; the API holds no AI key and starts no browser.
   const runner = createJobRunner(jobEnvFor(store, () => { throw new Error('AI work runs on the job workers'); }, () => ({}), false));

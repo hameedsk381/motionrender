@@ -14,6 +14,14 @@ export const meta = {
   description: "A stylised map (grid and soft land shapes, not real geography) with a route drawing itself from one place to another and two pins dropping in. Give the places and where they sit on the map.",
   transition: { type: "fade", durationFrames: 12 },
   props: { from: "San Francisco", to: "Tokyo", fromX: 0.2, fromY: 0.55, toX: 0.8, toY: 0.4 },
+  params: {
+    from: { type: "string", default: "San Francisco" },
+    to: { type: "string", default: "Tokyo" },
+    fromX: { type: "number", default: 0.2, description: "Left to right, 0 to 1" },
+    fromY: { type: "number", default: 0.55, description: "Top to bottom, 0 to 1" },
+    toX: { type: "number", default: 0.8 },
+    toY: { type: "number", default: 0.4 },
+  },
 };
 export type FxMapJourneyProps = { from: string; to: string; fromX: number; fromY: number; toX: number; toY: number };
 

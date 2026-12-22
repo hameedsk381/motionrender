@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fillCanvas } from './fixtures/canvas-project';
 import { request } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -27,11 +28,12 @@ afterAll(async () => { await studio?.close(); if (root) await rm(root, { recursi
 
 describe('studio API follows @ove/contracts', () => {
   it('sends the shapes the schemas describe', async () => {
-    const blank = await post('/api/project/blank', { name: 'Contract check', aspect: '1:1' });
+    const blank = await post('/api/project/blank', { name: 'Contract check', aspect: '1:1', layers: true });
     expect(blank.status).toBe(200); const id = blank.json.id as string;
     const library = librarySchema.parse(await get('/api/library'));
-    const scene = library.blocks.find(block => block.kind === 'scene')!;
-    expect((await post('/api/add-block', { id, block: scene.id })).status).toBe(200);
+    expect(library.blocks.length).toBeGreaterThan(10);
+    await fillCanvas(join(root, id), { name: 'Contract check', width: 1080, height: 1080 });
+    expect((await post('/api/variables', { id, values: { accent: '#ff8800' } })).status).toBe(200);
     expect(projectListSchema.parse(await get('/api/projects')).projects).toHaveLength(1);
     expect(detailSchema.parse(await get(`/api/project?id=${id}`))).toMatchObject({ id, mode: 'template' });
     expect(historySchema.parse(await get(`/api/history?file=${id}/composition.json`)).revisions.length).toBeGreaterThan(0);

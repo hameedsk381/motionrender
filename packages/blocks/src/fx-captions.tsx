@@ -12,6 +12,13 @@ export const meta = {
   durationFrames: 300,
   description: "Captions that follow the speech word by word, the word being said in the accent colour and the rest in white, in a dark rounded box. Needs word timings: run ove ai transcribe on the audio and give the captions asset id.",
   props: { src: "" },
+  params: {
+    src: {
+      type: "string",
+      default: "",
+      description: "A captions asset id or a .json/.srt/.vtt file with word timings",
+    },
+  },
 };
 export type FxCaptionsProps = { src: string };
 

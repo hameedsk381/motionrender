@@ -15,6 +15,20 @@ export const meta = {
     xKeys: [{ frame: 0, value: 700 }, { frame: 299, value: 700 }],
     yKeys: [{ frame: 0, value: 700 }, { frame: 299, value: 700 }],
   },
+  params: {
+    text: { type: "string", default: "MotionRender" },
+    caption: { type: "string", default: "Founder" },
+    xKeys: {
+      type: "list",
+      items: { frame: { type: "number", default: 0 }, value: { type: "number", default: 0 } },
+      default: [{ frame: 0, value: 700 }, { frame: 299, value: 700 }],
+    },
+    yKeys: {
+      type: "list",
+      items: { frame: { type: "number", default: 0 }, value: { type: "number", default: 0 } },
+      default: [{ frame: 0, value: 700 }, { frame: 299, value: 700 }],
+    },
+  },
 };
 export type FxTrackedLabelProps = { text: string; caption: string; xKeys: Record<string, any>[]; yKeys: Record<string, any>[] };
 

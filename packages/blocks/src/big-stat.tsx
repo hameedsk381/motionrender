@@ -13,6 +13,15 @@ export const meta = {
   description: "One huge number with a line of context.",
   transition: { type: "push", durationFrames: 16, direction: "left", easing: "glide" },
   props: { value: "87%", label: "of viewers keep watching until the end", variant: "center" },
+  params: {
+    value: { type: "string", default: "87%" },
+    label: { type: "string", default: "of viewers keep watching until the end" },
+    variant: {
+      type: "string",
+      default: "center",
+      description: "Layout: center (one centred column), left (aligned left) or split (number left, label right)",
+    },
+  },
 };
 export type BigStatProps = { value: string; label: string; variant: string };
 

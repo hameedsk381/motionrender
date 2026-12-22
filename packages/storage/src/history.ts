@@ -52,6 +52,14 @@ function summarizeReactChange(previous: any, next: { composition: any; props: an
   if (JSON.stringify(before?.composition) !== JSON.stringify(next.composition) && !changes.length) changes.push('scenes edited');
   if (JSON.stringify(before?.narration) !== JSON.stringify(next.props?.narration)) changes.push(next.props?.narration ? 'narration added or changed' : 'narration removed');
   if (JSON.stringify(before?.content) !== JSON.stringify(next.props?.content) && !before?.composition) changes.push('script changed');
+  if (JSON.stringify(before?.blocks) !== JSON.stringify(next.props?.blocks)) {
+    const was = before?.blocks, now = next.props?.blocks;
+    const [a, b] = [(was?.scenes ?? []).length, (now?.scenes ?? []).length], [c, d] = [(was?.overlays ?? []).length, (now?.overlays ?? []).length];
+    if (a !== b) changes.push(`blocks ${a} → ${b}`);
+    if (c !== d) changes.push(`overlays ${c} → ${d}`);
+    if (was?.theme !== now?.theme) changes.push('theme changed');
+    if (a === b && c === d && was?.theme === now?.theme) changes.push('block settings edited');
+  }
   return changes.slice(0, 6);
 }
 const indexFile = (compositionFile: string) => join(historyDir(compositionFile), 'index.json');
@@ -150,7 +158,7 @@ async function saveReactRevision(videoFile: string, meta: RevisionMeta): Promise
   const last = list.at(-1);
   const previous = last ? parseJson(await readText(join(historyDir(videoFile), last.file))) : undefined;
   const n = (last?.n ?? 0) + 1;
-  const scenes = Array.isArray(now.composition?.scenes) ? now.composition.scenes.length : 0;
+  const scenes = Array.isArray(now.composition?.scenes) ? now.composition.scenes.length : Array.isArray(now.props?.blocks?.scenes) ? now.props.blocks.scenes.length : 0;
   const revision: Revision = { n, file: `${pad(n)}.json`, at: new Date().toISOString(), ...meta, frames: now.frames, scenes, changes: summarizeReactChange(previous, now, previous?.['video.tsx'] !== JSON.parse(now.text)['video.tsx']) };
   await mkdir(historyDir(videoFile), { recursive: true });
   await writeFile(join(historyDir(videoFile), revision.file), now.text);

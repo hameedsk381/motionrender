@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 60,
   description: "A warm lens flare sweeping across the frame: a bright source with a streak, rings and soft discs along a line, all blended in as light.",
   props: {  },
+  params: {  },
 };
 export type FxLensFlareProps = {  };
 

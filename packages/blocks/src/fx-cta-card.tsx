@@ -13,6 +13,16 @@ export const meta = {
   description: "A dark closing card with a big call to action, animated chat bubbles and your footage cropped into a rounded window at the bottom.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", line1: "CREATE WITH OVE", line2: "36 CREATIVE EFFECTS.", line3: "COMMENT 'OVE'" },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+    line1: { type: "string", default: "CREATE WITH OVE" },
+    line2: { type: "string", default: "36 CREATIVE EFFECTS." },
+    line3: { type: "string", default: "COMMENT 'OVE'" },
+  },
 };
 export type FxCtaCardProps = { footage: string; line1: string; line2: string; line3: string };
 

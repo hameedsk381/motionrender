@@ -15,6 +15,11 @@ export const meta = {
   description: "Editorial paper-collage B-roll: stop-motion cutouts drop and slide over cardstock backing with tape strips and punchy label tags.",
   transition: { type: "fade", durationFrames: 12 },
   props: { subject: "", label: "KEY TAKEAWAY", headline: "Visual metaphor in motion" },
+  params: {
+    subject: { type: "string", default: "", description: "Subject cutout image (asset id or path)" },
+    label: { type: "string", default: "KEY TAKEAWAY", description: "Punchy kicker on tape tag" },
+    headline: { type: "string", default: "Visual metaphor in motion", description: "Editorial caption text" },
+  },
 };
 export type FxPaperCollageProps = { subject: string; label: string; headline: string };
 

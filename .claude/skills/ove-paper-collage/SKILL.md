@@ -39,8 +39,8 @@ Scaffold the project or add the effect block:
 # 1. Initialize a standalone 5-second collage B-roll project
 mr init my-broll
 
-# 2. Or insert into an existing video composition
-mr add fx-paper-collage video/composition.json --at 120 --frames 150 --set label="BREAKTHROUGH" --set headline="The inflection point"
+# 2. Or add it to a video made of blocks (mr init video --blocks)
+mr add fx-paper-collage video --frames 150 --set label="BREAKTHROUGH" --set headline="The inflection point"
 ```
 
 ---
@@ -73,6 +73,6 @@ mr add fx-paper-collage video/composition.json --at 120 --frames 150 --set label
 
 Validate and review the result with:
 ```bash
-mr review video/composition.json --show-safe-zones --output review.png
+mr review video/video.tsx --show-safe-zones --output review.png
 ```
 

@@ -10,6 +10,12 @@ export const meta = {
   durationFrames: 120,
   description: "A very large number counting up from zero, with a label and a line of description.",
   props: { value: 36, suffix: "", label: "CREATIVE EFFECTS", detail: "One engine, endless compositions." },
+  params: {
+    value: { type: "number", default: 36 },
+    suffix: { type: "string", default: "" },
+    label: { type: "string", default: "CREATIVE EFFECTS" },
+    detail: { type: "string", default: "One engine, endless compositions." },
+  },
 };
 export type FxCounterHeroProps = { value: number; suffix: string; label: string; detail: string };
 

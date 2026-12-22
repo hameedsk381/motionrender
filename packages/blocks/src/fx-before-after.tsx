@@ -13,6 +13,15 @@ export const meta = {
   description: "A slider sweeps across your footage: the left side is plain and desaturated, the right side the graded version, with a glowing handle and labels.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", before: "BEFORE", after: "AFTER" },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+    before: { type: "string", default: "BEFORE" },
+    after: { type: "string", default: "AFTER" },
+  },
 };
 export type FxBeforeAfterProps = { footage: string; before: string; after: string };
 

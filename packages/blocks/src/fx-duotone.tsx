@@ -13,6 +13,14 @@ export const meta = {
   description: "Your footage as a two-colour poster: shadows in the theme background colour, highlights in the accent, with a bold title.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", title: "BUILD THE FUTURE" },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+    title: { type: "string", default: "BUILD THE FUTURE" },
+  },
 };
 export type FxDuotoneProps = { footage: string; title: string };
 

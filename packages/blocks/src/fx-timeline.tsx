@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 180,
   description: "A video-editor panel that builds itself low in the frame: tracks for footage, graphics, effects and audio, clips that light up as a playhead moves across, and a timecode.",
   props: { heading: "ONE COMPOSITION. COMPLETE CONTROL." },
+  params: { heading: { type: "string", default: "ONE COMPOSITION. COMPLETE CONTROL." } },
 };
 export type FxTimelineProps = { heading: string };
 

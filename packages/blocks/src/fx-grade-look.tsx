@@ -15,6 +15,19 @@ export const meta = {
   description: "Your footage with a colour look (warm, cool, cinematic, teal-orange, noir, vivid or faded) plus an optional vignette. The grade is the scene's grade property, so you can fine-tune exposure, contrast, saturation, temperature, tint, shadows, highlights and fade.",
   transition: { type: "fade", durationFrames: 12 },
   props: { footage: "", look: "cinematic", vignette: 0.55 },
+  params: {
+    footage: {
+      type: "string",
+      default: "",
+      description: "The video to put the effect on (asset id or relative path); the theme background shows without one",
+    },
+    look: {
+      type: "string",
+      default: "cinematic",
+      description: "warm, cool, cinematic, teal-orange, noir, vivid or faded",
+    },
+    vignette: { type: "number", default: 0.55, description: "0 for none, 1 for strong" },
+  },
 };
 export type FxGradeLookProps = { footage: string; look: string; vignette: number };
 

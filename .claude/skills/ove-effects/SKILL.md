@@ -5,15 +5,15 @@ description: Put motion-graphics effects (glass cards, kinetic titles, icon orbi
 
 # Effects over footage
 
-Effects are blocks named `fx-*`. `ove blocks` lists them under "Effects". They are sized from the canvas, read the theme (`ove theme signal` uses a navy and #2457FF palette), and carry their own motion and sound.
+Effects are blocks named `fx-*`. `mr blocks` lists them under "Effects". They are React components sized from the video, read the theme, and carry their own motion and sound. A video of them is a block project: `props.json` lists the scenes (they play one after another) and the overlays (they sit over the video from a frame).
 
 ## Steps
 
-1. Put the footage in: `ove add footage video/composition.json --aspect 9:16 --theme signal --set src=clip.mp4 --frames 300`.
-2. Overlay effects (they sit inside a scene, on top): `ove add fx-glass-cards video/composition.json --scene footage --at 60 --frames 90`. Change text with `--set name=value`; `ove blocks --json` shows every parameter.
-3. Scene effects replace the picture for a while and bring their own copy of the footage: `ove add fx-stats-split video/composition.json --set footage=clip.mp4 --at 300 --frames 90`. Use `--at` for the start frame, and `--frames` to shorten or lengthen them.
-4. Check: `ove validate`, then `ove review video/composition.json --output review.png`, and look at stills at the middle of each effect. Fix text that overlaps the speaker's face (effects keep to the top, the lower third or the edges, but check).
-5. Render a draft with `--scale 0.5 --no-motion-blur`, then the final.
+1. Start a block project with the footage beside it: `mr init video --blocks --aspect 9:16 --theme navy`, copy `clip.mp4` into `video/`, then `mr add footage video --set src=clip.mp4 --frames 300`. Remove the starter `title-hero` scene from `video/props.json` if you do not want it.
+2. Overlay effects (over the video from a frame): `mr add fx-glass-cards video --at 60 --frames 90`. Change text with `--set name=value`; `mr blocks --json` shows every prop.
+3. Scene effects replace the picture for a while and bring their own copy of the footage: `mr add fx-stats-split video --set footage=clip.mp4 --frames 90`. Scenes follow each other; `--index n` puts one at place n (from 0).
+4. Check: `mr make video/video.tsx`, open the contact sheet, and look at stills at the middle of each effect. Fix text that overlaps the speaker's face (effects keep to the top, the lower third or the edges, but check).
+5. Draft with `mr make video/video.tsx --draft`, then `mr render video/video.tsx --output out.mp4`.
 
 ## Which block makes which effect
 
@@ -57,7 +57,7 @@ Effects are blocks named `fx-*`. `ove blocks` lists them under "Effects". They a
 
 ## Effects that need a matte
 
-15 neon outline (`fx-neon-outline`), 17 colour pop (`fx-color-pop`), 23 background swap (`fx-background-swap`), 24 sticker freeze (`fx-sticker-freeze`) and 25 tracked label (`fx-tracked-label`) need a matte of the speaker: a video or picture, white where the speaker is. OVE does not make it; the user makes it with a matting tool such as rembg or Robust Video Matting, or an editor, and you give it with `--set matte=speaker-matte.mp4` (and `--set footage=clip.mp4`). Without a matte these effects show the footage plain. For the tracked label run `ove track speaker-matte.mp4 --output track.json` and then `ove add fx-tracked-label video/composition.json --scene footage --track track.json`. Do not claim a result without a matte.
+15 neon outline (`fx-neon-outline`), 17 colour pop (`fx-color-pop`), 23 background swap (`fx-background-swap`), 24 sticker freeze (`fx-sticker-freeze`) and 25 tracked label (`fx-tracked-label`) need a matte of the speaker: a video or picture, white where the speaker is. OVE does not make it; the user makes it with a matting tool such as rembg or Robust Video Matting, or an editor, and you give it with `--set matte=speaker-matte.mp4` (and `--set footage=clip.mp4`). Without a matte these effects show the footage plain. For the tracked label run `ove track speaker-matte.mp4 --output track.json` and then `mr add fx-tracked-label video --track track.json`. Do not claim a result without a matte.
 
 Anything the handbook puts "behind the subject" (duo title, spotlight title, extruded title) is placed in front by default; with a matte, put the title in a layer under a `matte`d copy of the footage to put it behind.
 
@@ -67,4 +67,4 @@ Anything the handbook puts "behind the subject" (duo title, spotlight title, ext
 
 ## A whole video
 
-`npx tsx examples/effects-demo/build.mjs clip.mp4` builds the handbook's 30-second master timeline (900 frames, 1080x1920) from these blocks and validates it.
+`npx tsx examples/effects-demo/build.mjs clip.mp4` writes the handbook's 30-second master timeline (900 frames, 1080x1920) as a block project in `examples/effects-demo/out/`.

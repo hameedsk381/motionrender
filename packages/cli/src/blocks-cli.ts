@@ -1,82 +1,59 @@
-// `ove blocks`, `ove add` and `ove theme`: browse the reusable blocks and themes, copy a block into a composition, switch a theme.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, resolve } from 'node:path';
-import { compositionJsonSchema, loadComposition } from '@ove/schema';
+// `mr blocks`, `mr add` and `mr theme`: browse the blocks and themes, put a block in a video made of blocks (or copy its React source into a project), switch a theme.
+import { readFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { labelKeyframes, type TrackPoint } from './track';
-import { addBlock, addReactBlock, applyTheme, copyBlockFiles, emptyComposition, listBlocks, listThemes, readBlock, readTheme, themeDefaults } from './blocks';
+import { addReactBlock, blockCatalog, listThemes } from './blocks';
 
-const sizes: Record<string, [number, number]> = { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080], '4:5': [1080, 1350] };
 const option = (argv: string[], name: string) => { const at = argv.indexOf(name); return at < 0 ? undefined : argv[at + 1]; };
 const options = (argv: string[], name: string) => argv.flatMap((arg, i) => arg === name && argv[i + 1] !== undefined ? [argv[i + 1]!] : []);
-const exists = (file: string) => readFile(file, 'utf8').then(() => true, () => false);
-const save = (file: string, raw: unknown) => writeFile(file, JSON.stringify(raw, null, 2) + '\n');
+const oldFormat = (target: string) => `${target} is a composition.json, which is no longer a video format. Convert it once with: mr convert ${target}, or start a video made of blocks: mr init <dir> --blocks`;
+/** The folder a target names: itself, or the folder of a video file; the current folder when none is given. */
+const folderOf = (target: string | undefined) => { const where = target && !target.startsWith('--') ? resolve(target) : process.cwd(); return /\.[jt]sx?$/i.test(where) ? dirname(where) : where; };
 
 export async function runBlocks(argv: string[]): Promise<void> {
-  const [blocks, themes] = [await listBlocks(), await listThemes()];
-  if (argv.includes('--json')) { console.log(JSON.stringify({ blocks: blocks.map(({ layers, ...rest }) => rest), themes }, null, 2)); return; }
+  const [blocks, themes] = [blockCatalog(), await listThemes()];
+  if (argv.includes('--json')) { console.log(JSON.stringify({ blocks, themes }, null, 2)); return; }
   const effects = blocks.filter(block => block.category === 'effect'), plain = blocks.filter(block => block.category !== 'effect');
   const line = (id: string, text: string, detail: string) => `  ${id.padEnd(20)} ${text.padEnd(50)} ${detail}`;
   const show = (list: typeof blocks, seconds: boolean) => { for (const block of list) console.log(line(block.id, block.description.slice(0, 50), `${seconds ? `${(block.durationFrames / 30).toFixed(1)}s  ` : ''}${Object.keys(block.params).join(', ')}`)); };
-  console.log('Scenes (each becomes a new scene at the end):'); show(plain.filter(block => block.kind === 'scene'), true);
-  console.log('\nOverlays (go inside a scene, on top):'); show(plain.filter(block => block.kind === 'overlay'), false);
-  console.log('\nEffects (fx-*: motion-graphics effects for footage; add "footage" first, then overlays with --scene footage, or effect scenes with --set footage=clip.mp4):');
+  console.log('Scenes (they play one after another):'); show(plain.filter(block => block.kind === 'scene'), true);
+  console.log('\nOverlays (they sit over the video from a frame):'); show(plain.filter(block => block.kind === 'overlay'), false);
+  console.log('\nEffects (fx-*: motion-graphics effects for footage; give the clip with --set footage=clip.mp4):');
   show(effects, true);
-  console.log(`\nThemes: ${themes.map(theme => theme.id).join(', ')}  (ove theme <id> <composition.json>)`);
-  console.log('Add one with: ove add <block> <composition.json> [--set name=value] [--at frame] [--scene id]');
+  console.log(`\nThemes: ${themes.map(theme => theme.id).join(', ')}  (mr theme <look> <block project folder>)`);
+  console.log('Add one with: mr add <block> <block project folder> [--set name=value] [--frames n] [--at frame]   (mr init <dir> --blocks starts one),\nor mr add <block> [folder | video.tsx] to copy its React source into a project to edit.');
 }
 
 export async function runAdd(argv: string[]): Promise<void> {
   const [, blockId, target] = argv;
-  // `mr add <block> [folder | video.tsx]` copies the React block into the project; with a composition.json it still adds the JSON block, as before.
-  if (blockId && !blockId.startsWith('--') && !(target && /\.json$/i.test(target))) {
-    const where = target && !target.startsWith('--') ? resolve(target) : process.cwd();
-    const dir = /\.[jt]sx?$/i.test(where) ? dirname(where) : where;
+  if (!blockId || blockId.startsWith('--')) throw new Error('Usage: mr add <block> [folder | video.tsx] [--set name=value] [--frames n] [--at frame] [--index n] [--id name] [--track track.json] [--force]');
+  if (target && /\.json$/i.test(target)) throw new Error(oldFormat(target));
+  const dir = folderOf(target);
+  const { isBlockProject, addToBlockProject, readBlockProject } = await import('./block-project');
+  if (!(await isBlockProject(dir))) {
+    // Any other project: the block's React source is copied in, to use in a <Sequence> and edit.
+    if (option(argv, '--track')) throw new Error('--track puts the path in a video made of blocks (mr init <dir> --blocks); in a code video pass the keyframes to the block yourself');
     const added = await addReactBlock(blockId, dir, { force: argv.includes('--force') });
     console.log(added.lines.join('\n'));
     return;
   }
-  if (!blockId || blockId.startsWith('--') || !target || target.startsWith('--')) throw new Error('Usage: ove add <block> <composition.json> [--set name=value] [--at frame] [--frames n] [--scene id] [--id name] [--aspect 16:9] [--theme id]');
-  const file = resolve(target), block = await readBlock(blockId);
-  const set: Record<string, unknown> = {};
-  for (const pair of options(argv, '--set')) {
-    const at = pair.indexOf('=');
-    if (at < 1) throw new Error(`--set takes name=value, not "${pair}"`);
-    set[pair.slice(0, at)] = pair.slice(at + 1).replace(/\\n/g, '\n');
-  }
-  const atText = option(argv, '--at'), at = atText === undefined ? undefined : Number(atText);
-  const framesText = option(argv, '--frames'), frames = framesText === undefined ? undefined : Number(framesText);
-  if (frames !== undefined && !(Number.isInteger(frames) && frames >= 1)) throw new Error('--frames needs a whole number of frames, 1 or more');
-  if (at !== undefined && !(Number.isInteger(at) && at >= 0)) throw new Error('--at needs a frame number, 0 or more');
+  const set: Record<string, string> = {};
+  for (const pair of options(argv, '--set')) { const at = pair.indexOf('='); if (at < 1) throw new Error(`--set takes name=value, not "${pair}"`); set[pair.slice(0, at)] = pair.slice(at + 1); }
   const trackFile = option(argv, '--track');
   if (trackFile) {
-    if (!('xKeys' in block.params)) throw new Error(`${block.id} does not follow a track; --track is for fx-tracked-label`);
+    const block = blockCatalog().find(candidate => candidate.id === blockId);
+    if (block && !('xKeys' in block.params)) throw new Error(`${blockId} does not follow a track; --track is for fx-tracked-label`);
     const points = JSON.parse(await readFile(resolve(trackFile), 'utf8')) as TrackPoint[];
-    if (!Array.isArray(points) || !points.length || typeof points[0]?.right !== 'number') throw new Error('--track needs a file written by ove track');
-    const canvas = await readFile(file, 'utf8').then(text => JSON.parse(text.replace(/^\uFEFF/, '')) as { width: number; height: number }, () => ({ width: 1080, height: 1920 }));
-    const keys = labelKeyframes(points, canvas, { width: Math.round(canvas.width * 0.3), height: Math.round(Math.min(canvas.width, canvas.height) * 0.11) });
+    if (!Array.isArray(points) || !points.length || typeof points[0]?.right !== 'number') throw new Error('--track needs a file written by mr track');
+    const { width = 1080, height = 1920 } = ((await readBlockProject(dir)) as { config?: { width?: number; height?: number } }).config ?? {};
+    const keys = labelKeyframes(points, { width, height }, { width: Math.round(width * 0.3), height: Math.round(Math.min(width, height) * 0.11) });
     set.xKeys = JSON.stringify(keys.xKeys); set.yKeys = JSON.stringify(keys.yKeys);
   }
-  const created = !(await exists(file));
-  let raw: any;
-  if (created) {
-    const aspect = option(argv, '--aspect') ?? '16:9', size = sizes[aspect];
-    if (!size) throw new Error(`--aspect must be one of ${Object.keys(sizes).join(', ')}`);
-    raw = emptyComposition(option(argv, '--name') ?? basename(dirname(file)), size[0], size[1]);
-    applyTheme(raw, await readTheme(option(argv, '--theme') ?? themeDefaults.id));
-  } else {
-    raw = JSON.parse((await readFile(file, 'utf8')).replace(/^﻿/, ''));
-    if (argv.includes('--aspect') || argv.includes('--theme')) throw new Error('--aspect and --theme only apply when the composition is created; use ove theme <id> to change the theme');
-  }
-  const result = addBlock(raw, block, { at, frames, scene: option(argv, '--scene'), id: option(argv, '--id'), set });
-  if (created) {
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(resolve(dirname(file), 'composition.schema.json'), JSON.stringify(compositionJsonSchema, null, 2) + '\n');
-  }
-  await copyBlockFiles(result.files, dirname(file));
-  await save(file, result.composition);
-  const resolved = loadComposition(result.composition);
-  console.log(`${created ? 'Created' : 'Updated'} ${file}\n  added ${block.id} as "${result.placed}" (${result.where}); the video is now ${resolved.durationFrames} frames, ${resolved.scenes.length} scene${resolved.scenes.length === 1 ? '' : 's'}`);
-  console.log(`  the block is a component named "${block.id.replace(/-/g, '_')}" in the file: edit it there, or change its text with "with" on the placement`);
+  const number = (name: string) => { const text = option(argv, name); return text === undefined ? undefined : Number(text); };
+  const at = number('--at');
+  if (at !== undefined && !(Number.isInteger(at) && at >= 0)) throw new Error('--at needs a frame number, 0 or more');
+  const done = await addToBlockProject(dir, blockId, { set, frames: number('--frames'), at, index: number('--index'), id: option(argv, '--id') });
+  console.log(`Added ${blockId} to ${dir}: ${done.where === 'overlays' ? `an overlay from frame ${done.at}` : `scene ${done.index + 1}`}, ${done.frames} frames. Look at it: mr make ${join(dir, 'video.tsx')}`);
 }
 
 export async function runTheme(argv: string[]): Promise<void> {
@@ -86,14 +63,13 @@ export async function runTheme(argv: string[]): Promise<void> {
     if (argv.includes('--json')) { console.log(JSON.stringify(themes, null, 2)); return; }
     const width = Math.max(...themes.map(theme => theme.id.length)) + 1;
     for (const theme of themes) console.log(`  ${theme.id.padEnd(width)} ${theme.description}\n  ${''.padEnd(width)}${['bg', 'surface', 'text', 'muted', 'accent', 'accent2'].map(name => `${name} ${theme.variables[name]}`).join('  ')}`);
-    console.log('\nApply one with: ove theme <id> <composition.json>');
+    console.log('\nApply a look to a video made of blocks with: mr theme <look> <folder>');
     return;
   }
-  if (!target || target.startsWith('--')) throw new Error('Usage: ove theme <id> <composition.json>');
-  const file = resolve(target), theme = await readTheme(themeId);
-  const raw = JSON.parse((await readFile(file, 'utf8')).replace(/^﻿/, ''));
-  applyTheme(raw, theme);
-  loadComposition(raw);
-  await save(file, raw);
-  console.log(`Applied the ${theme.name} theme to ${file}: ${Object.keys(theme.variables).join(', ')} are now variables you can edit`);
+  if (target && /\.json$/i.test(target)) throw new Error(oldFormat(target));
+  const dir = folderOf(target);
+  const { isBlockProject, setBlockProjectTheme } = await import('./block-project');
+  if (!(await isBlockProject(dir))) throw new Error(`${dir} is not a video made of blocks. In a code video, wrap it in <ThemeProvider theme="${themeId}">.`);
+  await setBlockProjectTheme(dir, themeId);
+  console.log(`Theme of ${dir} is now ${themeId}.`);
 }

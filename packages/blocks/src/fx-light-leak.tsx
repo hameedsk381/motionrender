@@ -10,6 +10,7 @@ export const meta = {
   durationFrames: 48,
   description: "A warm light sweeping across the frame and flashing white at its peak, as a transition between two scenes.",
   props: {  },
+  params: {  },
 };
 export type FxLightLeakProps = {  };
 

@@ -13,6 +13,13 @@ export const meta = {
     label: "LIVE",
     message: "OPEN VIDEO ENGINE  ·  ONE COMPOSITION, ENDLESS POSSIBILITIES  ·  BUILD  ·  COMPOSE  ·  RENDER  ·  ",
   },
+  params: {
+    label: { type: "string", default: "LIVE" },
+    message: {
+      type: "string",
+      default: "OPEN VIDEO ENGINE  ·  ONE COMPOSITION, ENDLESS POSSIBILITIES  ·  BUILD  ·  COMPOSE  ·  RENDER  ·  ",
+    },
+  },
 };
 export type FxTickerProps = { label: string; message: string };
 

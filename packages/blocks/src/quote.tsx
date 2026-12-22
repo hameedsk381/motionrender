@@ -15,6 +15,11 @@ export const meta = {
     author: "Mira Chen",
     role: "Creative director",
   },
+  params: {
+    quote: { type: "string", default: "The best videos are built one honest frame at a time." },
+    author: { type: "string", default: "Mira Chen" },
+    role: { type: "string", default: "Creative director" },
+  },
 };
 export type QuoteProps = { quote: string; author: string; role: string };
 

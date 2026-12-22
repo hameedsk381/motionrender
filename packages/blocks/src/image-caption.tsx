@@ -13,6 +13,11 @@ export const meta = {
   description: "A full-frame picture with a caption over a soft shade at the bottom. Falls back to a colour wash without a picture.",
   transition: { type: "push", durationFrames: 16, direction: "left", easing: "glide" },
   props: { image: "", kicker: "THIS WEEK", headline: "Roasted Monday, at your door by Wednesday" },
+  params: {
+    image: { type: "string", default: "", description: "A picture (asset id or relative path)" },
+    kicker: { type: "string", default: "THIS WEEK" },
+    headline: { type: "string", default: "Roasted Monday, at your door by Wednesday" },
+  },
 };
 export type ImageCaptionProps = { image: string; kicker: string; headline: string };
 

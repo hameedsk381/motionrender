@@ -38,3 +38,6 @@ scratch/
 .agents/
 skills-lock.json
 !.env.example
+
+# The effects demo writes its video here
+examples/effects-demo/out/
