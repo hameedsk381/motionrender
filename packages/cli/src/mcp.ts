@@ -5,7 +5,7 @@ import readline from 'node:readline';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { appendFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
-import { createProvider, refineVideo, saveRevision, planBatch, renderBatch, captionAudio, createLaunchReel, type ComposeOptions } from '@ove/ai';
+import { createProvider, launchBrief, refineVideo, saveRevision, planBatch, renderBatch, captionAudio, type ComposeOptions } from '@ove/ai';
 import { loadComposition, renderMedia, renderStill, reviewComposition, reviewRepairTasks, measureMedia, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, compileProduction } from '@ove/core';
 import { composeSmart } from './compose-source';
 import { buildVideoSource, isVideoSource } from './build';
@@ -15,8 +15,7 @@ import { readProduction, summaryText } from './production';
 import { assetNoteLines, collectAssetNotes } from './asset-notes';
 import { AGENT_TOOLS, handleAgentTool, listResources, readResource } from './mcp-agent-tools';
 import { CLI_TOOLS, handleCliTool } from './mcp-cli-tools';
-import { buildReact } from './build';
-import { loadVideoRaw, projectScript, refineVideoProject, saveJobProject, setProjectScript, videoFileOf } from './video-project';
+import { projectScript, refineVideoProject, saveJobProject, setProjectScript, videoFileOf } from './video-project';
 
 const TOOLS = [
   {
@@ -176,20 +175,19 @@ const TOOLS = [
   },
   {
     name: 'motionrender_launch_reel',
-    description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Generate an end-to-end 15-second kinetic product launch video from a website URL or screenshot image. Automatically captures hero section, parses brand colors & typography, and synthesizes 4 synchronized narrative beats with voiceover.',
+    description: 'A launch film for a product, from its website or a screenshot. Collects what is true (the hero screenshot, brand colour, the page\'s own words, a voice line) into a project folder with a brief in launch.json. With an AI model key the engine then writes the film as custom code; without one, write video.tsx yourself from that brief and check it with motionrender_make_video. There are no ready-made styles.',
     inputSchema: {
       type: 'object',
       properties: {
         urlOrImage: { type: 'string', description: 'Website URL (e.g. "https://linear.app") or path to local screenshot image' },
         name: { type: 'string', description: 'Product or company name (optional)' },
         brandColor: { type: 'string', description: 'Primary brand accent color in hex, e.g. "#6366f1" (optional)' },
-        style: { type: 'string', enum: ['keynote', 'terminal', 'editorial', 'blueprint', 'neon', 'bento'], description: 'Visual archetype (keynote, terminal, editorial, blueprint, neon, bento). Defaults to auto-detected.' },
-        engine: { type: 'string', enum: ['react', 'json'], description: 'Rendering engine (react for high-end React/TSX components with spring physics, or json for deterministic JSON layers). Defaults to react.' },
+        duration: { type: 'number', description: 'Length in seconds (default 15)' },
         aspect: { type: 'string', enum: ['9:16', '16:9', '1:1'], description: 'Aspect ratio (default 9:16 vertical reel)' },
         voice: { type: 'boolean', description: 'Synthesize voiceover narration via Edge-TTS (default true)' },
         tagline: { type: 'string', description: 'Custom tagline or product description' },
         ctaText: { type: 'string', description: 'Call-to-action button text, e.g. "Get Started Free"' },
-        outputDir: { type: 'string', description: 'Target directory for composition.json and assets' }
+        outputDir: { type: 'string', description: 'Project folder for video.tsx, launch.json and assets' }
       },
       required: ['urlOrImage']
     }
@@ -768,35 +766,17 @@ ${outComp ? `- Composition saved: ${outComp}` : ''}`
     }
 
     case 'motionrender_launch_reel': {
-      const urlOrImage = String(args.urlOrImage || '').trim();
-      const engine = args.engine ? (String(args.engine) as any) : 'react';
-      const result = await createLaunchReel({
-        urlOrImage,
-        name: args.name ? String(args.name) : undefined,
-        brandColor: args.brandColor ? String(args.brandColor) : undefined,
-        style: args.style ? (String(args.style) as any) : undefined,
-        engine,
-        aspect: args.aspect as any,
-        voice: args.voice !== false,
-        tagline: args.tagline ? String(args.tagline) : undefined,
-        ctaText: args.ctaText ? String(args.ctaText) : undefined,
-        outputDir: args.outputDir ? String(args.outputDir) : undefined,
-        buildHelper: buildReact,
-        ...(engine === 'react' ? { loadHelper: loadVideoRaw } : {}),
-      });
-
+      const { launchFilm, writeItYourself } = await import('./launch-reel'), { stylesRemoved } = await import('./removed');
+      if (args.style || args.engine) throw new Error(stylesRemoved);
+      const text = (value: unknown) => (value ? String(value) : undefined);
+      const { pack, video, reason, notes } = await launchFilm({
+        urlOrImage: String(args.urlOrImage || ''), name: text(args.name), brandColor: text(args.brandColor), aspect: args.aspect as any, durationSeconds: Number(args.duration) > 0 ? Number(args.duration) : undefined,
+        voice: args.voice !== false, tagline: text(args.tagline), ctaText: text(args.ctaText), outputDir: text(args.outputDir),
+      }, () => createProvider({}));
       return {
-        content: [{
-          type: 'text',
-          text: `Successfully generated 15-second Launch Reel!
-- Rendering Engine: ${result.engine.toUpperCase()}${result.tsxFile ? ` (${result.tsxFile})` : ''}
-- Visual Archetype: ${result.style.toUpperCase()}
-- Project folder: ${result.projectDir}
-- Video: ${result.tsxFile ?? `${result.projectDir}/composition.json`}
-- Aspect: ${result.composition.width}x${result.composition.height}
-- Duration: ${result.composition.durationFrames / result.composition.fps}s (${result.composition.durationFrames} frames)
-- Assets generated: screenshot.png ${result.composition.assets.some(a => a.type === 'audio') ? '+ Edge-TTS voiceover.wav' : ''}`
-        }],
+        content: [{ type: 'text', text: video
+          ? `Wrote the launch film: ${video} (${pack.width}x${pack.height}, ${pack.durationSeconds} s)${notes.map(note => `\n- ${note}`).join('')}\nLook at it with motionrender_make_video, then render it with motionrender_render_video.`
+          : `No film was written: ${reason}\n${writeItYourself(pack)}\n\nThe brief:\n${launchBrief(pack)}` }],
         isError: false
       };
     }

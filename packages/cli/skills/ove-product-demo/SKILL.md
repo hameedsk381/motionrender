@@ -11,13 +11,13 @@ Build the story around a real product outcome, not generic animated interface ch
 
 Collect the approved product URL or screenshots, target audience, one primary promise, feature proof, CTA, brand colors, and target aspect/duration. Use a user-provided capture or obtain permission before browsing or capturing an authenticated product.
 
-For an editable 15-second starting point, run:
+Collect it into a project in one step:
 
 ```sh
-mr launch-reel <url-or-screenshot> --name "Product" --tagline "Verified benefit" --cta "Call to action" --style bento --engine react --output-dir launch
+mr launch-reel <url-or-screenshot> --name "Product" --tagline "Verified benefit" --cta "Call to action" --output-dir launch
 ```
 
-`mr launch-reel` is a starting composition, not publication approval. Inspect its capture and replace inferred copy with verified copy.
+It saves the product's screenshot, its colour, the page's own words and a voice line, with a brief in `launch/launch.json`. With a model key it also has a first film written; without one, write `launch/video.tsx` yourself from that brief. There are no ready-made styles. Look at the capture and replace inferred copy with verified copy.
 
 ## Direct the sequence
 
@@ -27,4 +27,4 @@ For a custom build, use `ove-react-video`. Keep UI state deterministic: one fram
 
 ## Finish
 
-Run `mr make video.tsx` (or the generated composition), open `review.png`, and check the capture is current, product copy is exact, cursor targets are obvious, and the CTA is readable in the target platform safe zones. Render a draft before the final output.
+Run `mr make video.tsx` open `review.png`, and check the capture is current, product copy is exact, cursor targets are obvious, and the CTA is readable in the target platform safe zones. Render a draft before the final output.

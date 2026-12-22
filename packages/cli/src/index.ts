@@ -1,10 +1,7 @@
 #!/usr/bin/env node
 try { process.loadEnvFile?.(); } catch { /* .env is optional */ }
-import { explainerJsonSchema } from '@ove/schema'; import { readFile, writeFile } from 'node:fs/promises'; import { existsSync, appendFileSync } from 'node:fs'; import { resolve, dirname, join } from 'node:path'; import { prepareComposition, reviewComposition, measureMedia, captionTrack, formatCaptions, compositionJsonSchema, variablesSchema, resolveVariables, interpolate, describeError, outputFormats, renderMedia, renderStill, defaultConcurrency, x264Presets, defaultPreset, checkFfmpeg, describeBrowser, ffprobePath, renderDistributed, httpWorker, cacheUsage, cleanCache, ensureChromium, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, type Composition, type OutputFormat, type X264Preset } from '@ove/core'; import { initProject } from './init'; import { checkArgs, commandHelp, wantsHelp, wantsVersion } from './args'; import { startDevServer } from './dev'; import { startWorker } from './worker'; import { spawnSync } from 'node:child_process';
-const launchReelUsage = `mr launch-reel <url|image.png> [--name "Name"] [--brand "#38bdf8"]
-    [--style keynote|terminal|editorial|blueprint|neon|bento] [--engine react|json] [--aspect 9:16|16:9|1:1]
-    [--tagline "Verified description"] [--cta "Your call to action"] [--shot screenshot.png] [--output-dir project]
-    [--voice voice-name|--no-voice] [--draft|--final|--render] [--out video.mp4]`;
+import { explainerJsonSchema } from '@ove/schema'; import { readFile, writeFile } from 'node:fs/promises'; import { existsSync, appendFileSync } from 'node:fs'; import { resolve, dirname } from 'node:path'; import { prepareComposition, reviewComposition, measureMedia, captionTrack, formatCaptions, compositionJsonSchema, variablesSchema, resolveVariables, interpolate, describeError, outputFormats, renderMedia, renderStill, defaultConcurrency, x264Presets, defaultPreset, checkFfmpeg, describeBrowser, ffprobePath, renderDistributed, httpWorker, cacheUsage, cleanCache, ensureChromium, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, type Composition, type OutputFormat, type X264Preset } from '@ove/core'; import { initProject } from './init'; import { checkArgs, commandHelp, wantsHelp, wantsVersion } from './args'; import { startDevServer } from './dev'; import { startWorker } from './worker'; import { spawnSync } from 'node:child_process';
+import { launchReelUsage } from './removed';
 
 const usage = `MotionRender: JSON-first, frame-deterministic motion graphics video engine.
 
@@ -27,7 +24,7 @@ Commands:
   mr build <video.ts|video.js> [--output composition.json]   run a video written as code (motionrender/builder) and write its composition JSON
   mr track <matte> [--fps 30] [--output track.json]   follow the speaker through a matte video
   ${launchReelUsage}
-    Prepare an editable 15-second reel from a website or screenshot. Review the copy and capture before publishing.
+    A launch film written for a product: collects its screenshot, colour, copy and a voice line, then a model writes the film (needs a key); with no key the material and a brief are left for you or a coding agent.
   mr serve                       the studio for many people (sign-in, Postgres, Redis); settings come from the environment, see docs/hosting.md
   mr job-worker                  runs queued jobs for mr serve (JOB_LANE=render|ai)
   mr worker [--port 4400] [--host 127.0.0.1] [--token T] [--concurrency n]   render chunks for other machines
@@ -207,41 +204,7 @@ Press Ctrl+C to stop.`);
       console.log(`Wrote imported Figma composition to ${outComp}`);
     }
   }
-  else if (command === 'launch-reel') {
-    if (!file || file.startsWith('--')) throw new Error('Usage: ' + launchReelUsage);
-    const { createLaunchReel } = await import('@ove/ai');
-    const { buildReact } = await import('./build');
-    const engine = (option('--engine') as any) ?? 'react';
-    const result = await createLaunchReel({
-      urlOrImage: file,
-      name: option('--name'),
-      brandColor: option('--brand'),
-      style: option('--style') as any,
-      aspect: (option('--aspect') as any) ?? '9:16',
-      engine,
-      voice: flag('--no-voice') ? false : (option('--voice') ?? true),
-      tagline: option('--tagline'),
-      ctaText: option('--cta'),
-      screenshot: option('--shot'),
-      outputDir: option('--output-dir'),
-      buildHelper: buildReact,
-      ...(engine === 'react' ? { loadHelper: (await import('./video-project')).loadVideoRaw } : {}),
-      onProgress: msg => console.log(msg),
-    });
-    console.log(`Created launch reel at ${result.tsxFile ?? `${result.projectDir}/composition.json`}`);
-    const shouldRender = flag('--render') || flag('--draft') || flag('--final') || option('--out');
-    if (shouldRender) {
-      const out = resolve(option('--out') ?? join(result.projectDir, 'launch.mp4'));
-      console.log(`Rendering launch reel to ${out}...`);
-      await renderMedia(result.composition, {
-        output: out,
-        baseDir: result.projectDir,
-        allowCode: true,
-        scale: flag('--draft') ? 0.5 : 1,
-      });
-      console.log(`✓ Rendered launch reel to ${out}`);
-    }
-  }
+  else if (command === 'launch-reel') process.exitCode=await (await import('./launch-reel')).runLaunchReel(argv);
   else if (command === 'ai') { if (!file) { const { aiUsage } = await import('./ai'); console.log(aiUsage); } else process.exitCode=await (await import('./ai')).runAi(argv); }
   else if (command === 'script') await (await import('./script')).runScript(argv);
   else if (command === 'production') await (await import('./production')).runProduction(argv);

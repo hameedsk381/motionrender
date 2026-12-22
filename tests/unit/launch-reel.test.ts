@@ -1,194 +1,63 @@
-import { describe, expect, it } from 'vitest';
-import { mkdtemp, readFile, rm, writeFile, stat } from 'node:fs/promises';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createLaunchReel, generateReactLaunchReelTsx, launchReelTagline } from '@ove/ai';
-import { buildReact } from '../../packages/cli/src/build';
+import { collectLaunchPack, launchBrief, launchReelTagline, type AiProvider, type ChatMessage } from '@ove/ai';
+import { launchFilm, runLaunchReel, writeItYourself } from '../../packages/cli/src/launch-reel';
 
-describe('One-Click Screenshot-to-Launch-Reel Engine', () => {
-  it('uses the supplied copy in a 15-second local-image reel without invented features', async () => {
-    const tempDir = await mkdtemp(join(tmpdir(), 'mr-launch-reel-'));
-    const dummyImage = join(tempDir, 'dashboard.png');
-    // 1x1 png base64
-    const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-    await writeFile(dummyImage, Buffer.from(pngBase64, 'base64'));
+// A launch film is written for its product: what is collected is only what is true, there are no styles to pick from, and without a model the material is left with a brief.
+let dir = '', image = '';
+beforeAll(async () => {
+  process.env.OVE_AI_CRITIQUE = '0';
+  dir = await mkdtemp(join(tmpdir(), 'mr-launch-')); image = join(dir, 'dashboard.png');
+  await writeFile(image, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+});
+afterAll(async () => { delete process.env.OVE_AI_CRITIQUE; await rm(dir, { recursive: true, force: true }); });
+const given = { name: 'NexusAI', brandColor: '#6366f1', tagline: 'Agents for software teams.', ctaText: 'Start free', voice: false } as const;
 
-    try {
-      const result = await createLaunchReel({
-        urlOrImage: dummyImage,
-        name: 'NexusAI',
-        brandColor: '#6366f1',
-        engine: 'json',
-        aspect: '9:16',
-        voice: false,
-        tagline: 'Autonomous AI agents for software engineering.',
-        ctaText: 'Start Free Trial',
-        outputDir: join(tempDir, 'project'),
-      });
-
-      expect(result).toBeDefined();
-      expect(result.composition).toBeDefined();
-
-      const comp = result.composition;
-      expect(comp.width).toBe(1080);
-      expect(comp.height).toBe(1920);
-      expect(comp.fps).toBe(30);
-      expect(comp.durationFrames).toBe(450); // Exactly 15 seconds
-
-      expect(comp.scenes).toHaveLength(3);
-      const [s1, s2, s3] = comp.scenes;
-
-      // Scene 1: Hook
-      expect(s1.id).toBe('scene-hook');
-      expect(s1.durationFrames).toBe(105);
-      expect(s1.layers.some((l: any) => l.content === 'NexusAI')).toBe(true);
-      expect(s1.layers.some((l: any) => l.content === 'Autonomous AI agents for software engineering.')).toBe(true);
-
-      // Scene 2: Product Reveal
-      expect(s2.id).toBe('scene-reveal');
-      expect(s2.durationFrames).toBe(255);
-      expect(s2.layers.length).toBeGreaterThan(0);
-
-      expect(s3.id).toBe('scene-cta');
-      expect(s3.durationFrames).toBe(90);
-      expect(JSON.stringify(s3)).toContain('Start Free Trial');
-      expect(JSON.stringify(s3)).not.toContain('motionrender.com');
-
-      // Verify screenshot asset was created in project assets
-      const screenshotFile = join(result.projectDir, 'assets', 'screenshot.png');
-      const info = await stat(screenshotFile);
-      expect(info.isFile()).toBe(true);
-    } finally {
-      await rm(tempDir, { recursive: true, force: true });
-    }
+describe('the material for a launch film', () => {
+  it('keeps the picture, the given copy and a brief, and claims nothing else', async () => {
+    const pack = await collectLaunchPack({ ...given, urlOrImage: image, aspect: '1:1', outputDir: join(dir, 'pack') });
+    expect(pack).toMatchObject({ name: 'NexusAI', brandColor: '#6366f1', cta: 'Start free', screenshot: 'assets/screenshot.png', width: 1080, height: 1080, durationSeconds: 15, excerpts: [] });
+    expect((await stat(join(pack.projectDir, pack.screenshot!))).size).toBeGreaterThan(0);
+    const kept = JSON.parse(await readFile(join(pack.projectDir, 'launch.json'), 'utf8'));
+    expect(kept.brief).toContain('Agents for software teams.'); expect(kept.brief).toContain('./assets/screenshot.png'); expect(kept.brief).toMatch(/no invented features/);
+    expect(JSON.stringify(kept)).not.toContain(dir.replace(/\\/g, '\\\\'));   // the project can move: no path of this machine in it
   });
+
+  it('has no made-up picture when the page cannot be captured', async () => {
+    const pack = await collectLaunchPack({ ...given, urlOrImage: 'https://launch-reel-test.invalid', outputDir: join(dir, 'offline') });   // .invalid never resolves (RFC 6761)
+    expect(pack.screenshot).toBeUndefined(); expect(await readdir(pack.projectDir)).toEqual(['launch.json']);
+    expect(launchBrief(pack)).toMatch(/no picture of the product: do not draw a made-up interface/);
+  }, 60_000);
 
   it('selects a complete website sentence or leaves a long description out', () => {
     const long = 'A ministry for students and young adults from parishes and communities across Andhra Pradesh and Telangana.';
     expect(launchReelTagline(long)).toBe('');
     expect(launchReelTagline(`A ministry for young adults. ${long}`)).toBe('A ministry for young adults.');
   });
+});
 
-  it.each(['keynote', 'terminal', 'editorial', 'blueprint', 'neon', 'bento'] as const)('uses the brand color for every %s glow', style => {
-    const source = generateReactLaunchReelTsx({
-      style, targetName: 'Garden', brandColor: '#1f6f5c', tagline: '', ctaText: 'Visit the garden', displayUrl: '',
-      features: [], width: 1080, height: 1920, aspect: '9:16', fps: 30, hasVoice: false,
-    });
-    expect(source).toContain("brandColor: '#1f6f5c'");
-    expect(source.match(/color: THEME\.brandColor, opacity: [\d.]+, speed:/g)).toHaveLength(3);
-    expect(source).not.toMatch(/#6366f1|#a855f7/);
+describe('the launch film', () => {
+  it('is written by the model around the material', async () => {
+    const seen: ChatMessage[][] = [];
+    const code = "```tsx\nimport { AbsoluteFill, Img, useCurrentFrame } from 'motionrender/react';\nexport const config = { id: 'nexus', name: 'NexusAI', width: 1080, height: 1920, fps: 30, durationInFrames: 60, background: '#12110f', assets: [{ id: 'product', type: 'image', src: './assets/screenshot.png' }] };\nexport default function Film() { const f = useCurrentFrame(); return <AbsoluteFill><Img src=\"product\" style={{ position: 'absolute', left: 90 + f * 6, top: 300, width: 600, height: 400 }} /><div style={{ position: 'absolute', left: 90, top: 900 + f, fontSize: 120, lineHeight: 1.2, color: '#f4f3f0' }}>NexusAI</div></AbsoluteFill>; }\n```";
+    const model: AiProvider = { id: 'fake', model: 'm', baseUrl: 'fake://', chat: async messages => { seen.push(messages); return code; } };
+    const result = await launchFilm({ ...given, urlOrImage: image, durationSeconds: 2, outputDir: join(dir, 'film') }, () => model);
+    expect(result.video).toBe(join(dir, 'film', 'video.tsx'));
+    expect(await readFile(result.video!, 'utf8')).toContain('export default function Film');
+    expect(JSON.stringify(seen)).toContain('Agents for software teams.');
+    expect(await readdir(join(dir, 'film'))).not.toContain('composition.json');
+  }, 120_000);
+
+  it('without a model leaves the material and says how to go on', async () => {
+    const result = await launchFilm({ ...given, urlOrImage: image, outputDir: join(dir, 'no-model') }, () => { throw new Error('GROQ_API_KEY is not set'); });
+    expect(result.video).toBeUndefined(); expect(result.reason).toBe('GROQ_API_KEY is not set');
+    expect(writeItYourself(result.pack)).toContain('Write video.tsx there from that brief');
   });
 
-  it('supports widescreen 16:9 and square 1:1 aspect ratios', async () => {
-    const tempDir = await mkdtemp(join(tmpdir(), 'mr-aspect-reel-'));
-    const dummyImage = join(tempDir, 'mock.png');
-    await writeFile(dummyImage, Buffer.from('fake'));
-
-    try {
-      // 16:9
-      const res169 = await createLaunchReel({
-        urlOrImage: dummyImage,
-        aspect: '16:9',
-        voice: false,
-        outputDir: join(tempDir, 'p169'),
-        buildHelper: buildReact,
-      });
-      expect(res169.composition.width).toBe(1920);
-      expect(res169.composition.height).toBe(1080);
-      expect(res169.engine).toBe('react');
-      const source = await readFile(res169.tsxFile!, 'utf8');
-      expect(source).toContain('const FEATURES = [];');
-      expect(source).not.toMatch(/Get Started Free|Sub-Millisecond Execution|motionrender\.com/i);
-
-      // 1:1
-      const res11 = await createLaunchReel({
-        urlOrImage: dummyImage,
-        aspect: '1:1',
-        voice: false,
-        outputDir: join(tempDir, 'p11'),
-        buildHelper: buildReact,
-      });
-      expect(res11.composition.width).toBe(1080);
-      expect(res11.composition.height).toBe(1080);
-      expect(res11.engine).toBe('react');
-    } finally {
-      await rm(tempDir, { recursive: true, force: true });
-    }
+  it('refuses the old styles with the reason', async () => {
+    await expect(runLaunchReel(['launch-reel', image, '--style', 'neon'])).rejects.toThrow(/styles .* were removed in 0\.15/);
+    await expect(runLaunchReel(['launch-reel', image, '--engine', 'json'])).rejects.toThrow(/removed/);
   });
-
-  it('gracefully handles web URL capture fallback with placeholder card', async () => {
-    const tempDir = await mkdtemp(join(tmpdir(), 'mr-url-reel-'));
-
-    try {
-      // A name that can never resolve (.invalid, RFC 6761) fails fast on any machine, so this tests the fallback and not the network: it should gracefully fall back to SVG mockup card without throwing
-      const result = await createLaunchReel({
-        urlOrImage: 'https://launch-reel-test.invalid',
-        name: 'StartupX',
-        brandColor: '#ec4899',
-        aspect: '9:16',
-        voice: false,
-        outputDir: join(tempDir, 'project-url'),
-        buildHelper: buildReact,
-      });
-
-      expect(result.composition).toBeDefined();
-      expect(result.engine).toBe('react');
-      expect(result.composition.name).toContain('StartupX Launch Reel');
-      const screenshotFile = join(result.projectDir, 'assets', 'screenshot.png');
-      const info = await stat(screenshotFile);
-      expect(info.size).toBeGreaterThan(0);
-    } finally {
-      await rm(tempDir, { recursive: true, force: true });
-    }
-  }, 60000);
-
-  it('generates a high-end React/TSX launch reel with video.tsx and buildReact compilation', async () => {
-    const tempDir = await mkdtemp(join(tmpdir(), 'mr-react-reel-'));
-    const dummyImage = join(tempDir, 'dashboard.png');
-    const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-    await writeFile(dummyImage, Buffer.from(pngBase64, 'base64'));
-
-    try {
-      const { buildReact } = await import('../../packages/cli/src/build');
-      const result = await createLaunchReel({
-        urlOrImage: dummyImage,
-        name: 'ReactPulse',
-        brandColor: '#38bdf8',
-        style: 'keynote',
-        aspect: '9:16',
-        engine: 'react',
-        voice: false,
-        tagline: 'High-velocity animation engine for modern teams.',
-        ctaText: 'Explore Now',
-        outputDir: join(tempDir, 'project-react'),
-        buildHelper: buildReact,
-      });
-
-      expect(result).toBeDefined();
-      expect(result.engine).toBe('react');
-      expect(result.tsxFile).toBeDefined();
-      const tsxStat = await stat(result.tsxFile!);
-      expect(tsxStat.isFile()).toBe(true);
-      const source = await readFile(result.tsxFile!, 'utf8');
-      expect(source).toContain('background: THEME.brandColor');
-      expect(source).toContain('Explore Now');
-
-      const comp = result.composition;
-      expect(comp.width).toBe(1080);
-      expect(comp.height).toBe(1920);
-      expect(comp.fps).toBe(30);
-      expect(comp.durationFrames).toBe(450);
-
-      // Verify composition contains the react layer
-      const mainScene = comp.scenes[0];
-      expect(mainScene).toBeDefined();
-      expect(mainScene.layers.some((l: any) => l.type === 'react')).toBe(true);
-
-      // Verify composition file exists on disk
-      const compStat = await stat(join(result.projectDir, 'composition.json'));
-      expect(compStat.isFile()).toBe(true);
-    } finally {
-      await rm(tempDir, { recursive: true, force: true });
-    }
-  }, 20000);
 });

@@ -5,6 +5,7 @@ import { createProvider, directionShape, planBuild, runVideoAgent, type VideoFor
 import { buildReact } from './build';
 import { reactCritiqueFrames, reactVisualCheck } from './react-video';
 import { cliRegistry } from './compose-source';
+import { tidyScratch } from './video-project';
 
 const option = (argv: string[], name: string): string | undefined => {
   const at = argv.indexOf(name);
@@ -142,8 +143,6 @@ Examples:
 
   console.log(`\n📁 React video files created:`);
   console.log(`   Component:   ${result.videoPath}`);
-  console.log(`   Composition: ${result.compositionPath}`);
-  console.log(`   Bundle:      ${result.bundlePath}`);
   if (result.directionPath) console.log(`   Direction:   ${result.directionPath}`);
 
   if (shouldRender) {
@@ -184,9 +183,10 @@ Examples:
     console.log(`🎬 Video exported: ${mp4Path}`);
   } else {
     console.log(`\nNext:`);
-    console.log(`  ove still ${result.compositionPath} --allow-code --frame 30 --output preview.png`);
-    console.log(`  ove render ${result.compositionPath} --allow-code --output out.mp4`);
+    console.log(`  mr make ${result.videoPath}   (check it and draw one contact sheet)`);
+    console.log(`  mr render ${result.videoPath} --output out.mp4`);
   }
 
+  await tidyScratch(targetDir);   // the working composition and bundle: the video is video.tsx
   return 0;
 }

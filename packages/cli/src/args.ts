@@ -21,7 +21,7 @@ export const commandSpecs: Record<string, Spec> = {
   add: { values: ['--set', '--at', '--frames', '--track', '--scene', '--id', '--aspect', '--theme', '--name', '--index'], positionals: 2 },
   theme: { flags: ['--json'], positionals: 2 },
   figma: { values: ['--token', '--out', '--output-comp', '--fps', '--duration'], positionals: 1 },
-  'launch-reel': { values: ['--name', '--brand', '--style', '--aspect', '--engine', '--voice', '--tagline', '--cta', '--shot', '--out', '--output-dir'], flags: ['--no-voice', '--draft', '--final', '--render'], positionals: 1 },
+  'launch-reel': { values: ['--name', '--brand', '--style', '--aspect', '--engine', '--duration', '--provider', '--model', '--voice', '--tagline', '--cta', '--shot', '--out', '--output-dir'], flags: ['--no-voice', '--draft', '--final', '--render'], positionals: 1 },
   worker: { values: ['--port', '--host', '--token', '--concurrency'] },
   mcp: { values: ['--config'] },
   setup: { flags: ['--force', '--no-skills', '--local'], positionals: 1 },
