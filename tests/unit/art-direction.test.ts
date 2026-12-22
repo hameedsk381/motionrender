@@ -7,7 +7,7 @@ import {
 
 // The model decides the design: the planner's look is validated and carried
 // into every prompt. These tests hold that contract so no fixed house style creeps back in.
-const registry = buildRegistry({});
+const registry = buildRegistry();
 const planOptions: PlanOptions = { brief: 'a craft coffee launch', width: 1080, height: 1080, fps: 30, durationSeconds: 6, registry };
 const beat = { name: 'Hook', onScreen: 'the bag on a wooden counter', seconds: 6 };
 

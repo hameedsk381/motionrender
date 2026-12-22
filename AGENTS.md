@@ -80,7 +80,6 @@ Add to `.cursor/mcp.json`:
 | `motionrender_review_video` | `file`, `output?`, `showSafeZones?` | Automated design, type scale, safe-zone, and contrast checks with a contact sheet (and, for a `video.tsx` with named scenes, a strip around each cut) of a `video.tsx`. |
 | `motionrender_validate` | `file` | Validates a `video.tsx` (it builds) and returns errors. |
 | `motionrender_inspect` | `file` | Returns a structured summary of duration, scenes, layers, and assets; for a `video.tsx` also what it contains (sounds, footage, captions, named scenes). |
-| `motionrender_list_blocks` | *(none)* | Lists the scene blocks and colour themes. |
 | `motionrender_refine_video` | `file`, `instruction`, `review?` | Applies natural language edits to an existing video (a `video.tsx` folder, or an older `composition.json`); a revision of the previous version is kept. |
 | `motionrender_script` | `file`, `script?`, `output?`, `format?` | Reads the video's content script (spoken lines, on-screen copy, figures and their sources) or, when `script` is given, validates and imports a replacement. Claims must cite quotes that appear in the cited source. |
 | `motionrender_production_validate` | `file` | Validates a `production.json` manifest: brief, script, cast, locations, shot list, and every asset reference, reporting all broken references at once. |
@@ -112,12 +111,12 @@ For Claude Code or Anthropic agent environments, MotionRender includes 26 skills
 - `ove-explainer`: Vertical explainer videos from scenes and spoken lines (how-it-works, system design, money basics): the fastest route to a finished video, no AI key needed.
 - `ove-agent`: Autonomous video director: brief to a finished React or JSON video, with a visual self-check loop.
 - `ove-ai-compose`: Generate or change a video from a brief with `ove ai`, keeping every AI change reversible.
-- `ove-make-reel`: Quick vertical or square social videos from ready-made blocks and themes.
+- `ove-make-reel`: Short vertical or square social films, each written for its subject.
 - `ove-react-video`: High-end React videos with spring physics, bento cards and glowing orbs.
 - `ove-code-video`: Videos written as TypeScript, JavaScript or React when JSON cannot express the logic.
 - `motion-design`: Motion principles for video, from [LottieFiles/motion-design-skill](https://github.com/LottieFiles/motion-design-skill) (MIT): personality archetypes, easing and duration tables, choreography, a quality checklist, with a note on using it in frames. Read it before choosing timing and easing.
 - `ove-motion-graphics`: Kinetic typography, bento grids, code walk-throughs and audio waveforms.
-- `ove-effects`: Motion effects over footage: glass cards, kinetic titles, tracked labels, grain and grading.
+- `ove-effects`: Custom motion graphics over footage: titles, callouts, tracked labels, cut-outs behind a speaker.
 - `ove-voiceover-captions`: Voiceover and word-timed captions, with scenes cut to the speech.
 - `ove-batch-videos`: Many personalised or localised videos from one composition with variables and a list of rows.
 - `ove-broll-loop`: Seamless looping B-roll timed to a voiceover.
@@ -149,7 +148,7 @@ To integrate with OpenAI Custom GPTs or Codex Action agents:
 
 ## 5. The Agent Production Loop
 
-A video written as code is the loop's shortest form: write `video.tsx` (a React component; `mr init my-video --react` starts one), then `mr make video.tsx` (builds it, reviews it, draws one contact sheet), `mr make video.tsx --draft` and `mr render video.tsx --output out.mp4`. There is no composition.json to keep: the build keeps its work in a hidden `.motionrender/` folder. While you work, `mr dev video.tsx` previews it and reloads on every save. One component can make many videos: `config.props` are its defaults, `--var name=value` sets one, and `mr render video.tsx --batch rows.json --output "out/{{name}}.mp4"` renders one video per row of props. Blocks are React components too: `mr add big-stat` copies one into your project to edit. With a model key, `mr polish video.tsx` runs the whole check-and-fix loop for you (build, review, a vision model looks at rendered frames, the editing model fixes what it finds; an edit is kept only if it is better, and the file is never left worse than it was found); with no key you run the same loop by hand with `mr make`. 
+A video written as code is the loop's shortest form: write `video.tsx` (a React component; `mr init my-video --react` starts one), then `mr make video.tsx` (builds it, reviews it, draws one contact sheet), `mr make video.tsx --draft` and `mr render video.tsx --output out.mp4`. There is no composition.json to keep: the build keeps its work in a hidden `.motionrender/` folder. While you work, `mr dev video.tsx` previews it and reloads on every save. One component can make many videos: `config.props` are its defaults, `--var name=value` sets one, and `mr render video.tsx --batch rows.json --output "out/{{name}}.mp4"` renders one video per row of props. Every video is custom code: there are no ready-made blocks. With a model key, `mr polish video.tsx` runs the whole check-and-fix loop for you (build, review, a vision model looks at rendered frames, the editing model fixes what it finds; an edit is kept only if it is better, and the file is never left worse than it was found); with no key you run the same loop by hand with `mr make`. 
 
 Whenever an agent builds or edits a video without MCP:
 ```

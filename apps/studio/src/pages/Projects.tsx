@@ -35,7 +35,7 @@ export function Projects() {
   const [making, setMaking] = useState(false);
   const blankCanvas = () => {
     setMaking(true);
-    api<{ id: string }>('/api/project/blank', { name: 'Blank canvas', aspect: shapeOfCanvas, layers: true }).then(
+    api<{ id: string }>('/api/project/blank', { name: 'Blank canvas', aspect: shapeOfCanvas }).then(
       made => go(editorPath(made.id)),
       cause => { setMaking(false); toast((cause as Error).message, 'error'); }
     );

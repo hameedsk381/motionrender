@@ -164,7 +164,7 @@ pnpm mr ai batch products.json --brief "A clean product card" --output "out/{{id
 pnpm mr ai image "a soft teal background, no text" --out assets/bg.png --composition video.json --id bg
 pnpm mr ai narrate --brief "Why deterministic rendering matters" --composition video.json
 pnpm mr ai transcribe assets/voice.wav --composition video.json --start 1.2
-pnpm mr ai capabilities               # every block, component, effect, transition and sound the AI may use
+pnpm mr ai capabilities               # every component, effect, move and sound the AI may use
 pnpm mr agent "A viral launch reel for an open-source vector database"   # writes a creative direction, then React code, then produces the video
 pnpm mr ai doctor
 ```
@@ -211,16 +211,7 @@ export default v;
 
 ### Effects over footage
 
-`mr blocks` lists 29 motion-graphics effects named `fx-*`: glass cards, duo and glitch and extruded titles, icon orbit, stats split, spotlight, checklist, editing timeline, command bridge, word-synced captions, highlighter, strike and rewrite, typewriter quote, day to night, light leak, duotone, clone wall, pull-out, punch-in, notifications, chat, before and after, counter hero, map journey, step tracker, split reveal, gallery and an end card. Start a video made of blocks, put footage in, then lay effects over it:
-
-```sh
-mr init video --blocks --aspect 9:16 --theme navy          # then copy clip.mp4 into video/
-mr add footage video --set src=clip.mp4 --frames 300
-mr add fx-glass-cards video --at 60 --frames 90            # an overlay, from frame 60
-mr add fx-stats-split video --set footage=clip.mp4 --frames 90
-```
-
-`npx tsx examples/effects-demo/build.mjs clip.mp4` writes a 30-second, 900-frame vertical video made of them. Five more (neon outline, colour pop, background swap, sticker freeze, tracked label) use a **matte** of the speaker that you make with any tool (rembg, Robust Video Matting, an editor): a layer's `matte` property shows it only where the matte is white, and `mr track matte.mp4` follows the speaker for labels. A layer or scene `grade` (exposure, contrast, saturation, temperature, tint, shadows, highlights, fade, or a look such as cinematic, teal-orange or noir) colour-grades footage, and `fx-grade-look`, letterbox, shake-hit, progress ring, ticker, lens flare and RGB flash round out the library. In `mr dev` the Studio timeline moves and resizes scenes and layers, trims layer starts, and drags keyframes (Alt+arrows nudge the selected layer, edits snap to the playhead, Ctrl+Z undoes). See the `ove-effects` skill for the full list.
+Footage plays under (or, with `layer="front"`, over) your component with `<Video>`, and the effects are your own React. A **matte** of the speaker that you make with any tool (rembg, Robust Video Matting, an editor) shows footage only where it is white: `<Video matte={{ src: 'assets/matte.mp4' }} layer="front" />` puts a title behind a person, and `mr track matte.mp4` follows the speaker for labels. A layer or scene `grade` (exposure, contrast, saturation, temperature, tint, shadows, highlights, fade, or a look such as cinematic, teal-orange or noir) colour-grades footage, and `fx-grade-look`, letterbox, shake-hit, progress ring, ticker, lens flare and RGB flash round out the library. In `mr dev` the Studio timeline moves and resizes scenes and layers, trims layer starts, and drags keyframes (Alt+arrows nudge the selected layer, edits snap to the playhead, Ctrl+Z undoes). See the `ove-effects` skill for the full list.
 
 ### Video as React components
 
@@ -251,23 +242,6 @@ Adjacent sequences can play the same `Audio` source without gaps. Give each cue 
 
 Composition scenes and TypeScript builder scene options also accept `opacity`, `fadeIn`, and `fadeOut`. Set `overlap` or `startFrame` to time overlapping composition scenes.
 
-## Blocks and themes
-
-Ready-made React pieces, like a component library. A **block** is a scene (title, big number, quote, bullet list, numbered steps, stat grid, section divider, call to action, phone mockup, image with caption, icon row, split screen) or an overlay (lower third, badge, progress bar, handle). Blocks are sized from the video, so each one fits 16:9, 9:16, 1:1 and 4:5, and they read their colours and type from a **theme**.
-
-A video made of blocks is two files: `props.json` (a theme, the scenes as `{ block, props, frames }`, and overlays) and a generated `video.tsx` that draws them.
-
-```sh
-mr blocks                                                  # the blocks, their props, and the themes
-mr init reel --blocks --theme ink --aspect 9:16
-mr add big-stat reel --set value="48 h" --set label="from roaster to door"
-mr add lower-third reel --at 20 --set name="Sam Lee"     # an overlay over the video from frame 20
-mr theme paper reel
-mr make reel/video.tsx                                     # check it and draw a contact sheet
-```
-
-In a code video instead, `mr add big-stat` copies the block's React source into `blocks/` for you to edit. With a model key, `mr ai compose reel --blocks --brief "..."` chooses the blocks and fills in their words. The block sources are in `packages/blocks/src`.
-
 ## Examples
 
 Each folder in [examples/](examples) is a runnable project; render one with `pnpm mr render examples/<name>/composition.json --output out.mp4`.
@@ -290,7 +264,7 @@ From each project's own GitHub README and repository page, read on 21 November 2
 | Cloud rendering | A Docker stack with a queue and workers (a shared disk; no serverless option yet; not yet run end to end) | Lambda and client-side rendering | Also the rendering core behind hosted products | A headless render API, parallel workers and a Cloud Run example |
 | Voice and captions | A free Edge voice (needs a connection) and word-timed captions | Captions docs | A captions skill; voice and music models in the Pro plan | Media and audio components |
 | Check before rendering | `mr make`: a design review and a contact sheet, and nothing renders over errors | Not stated | Skills mention lint, preview and render | A React player for preview |
-| Ready-made pieces | 63 blocks and 5 themes | Templates, elements, effects, transitions, captions | A block registry (size not rechecked) | Not stated |
+| Ready-made pieces | None: every video is its own code | Templates, elements, effects, transitions, captions | A block registry (size not rechecked) | Not stated |
 
 The other three are larger and more established: Remotion and HyperFrames have tens of thousands of stars, Revideo thousands, and MotionRender is new. They also have hosted or serverless rendering (Lambda, Cloud Run, a studio app with a Pro plan) that MotionRender does not. MotionRender's bet is different: a route from words to video that needs no AI key, a design review that stops bad output before it renders, and sourced facts, not a bigger catalog or hosting.
 
@@ -314,7 +288,7 @@ The other three are larger and more established: Remotion and HyperFrames have t
 | `mr render <composition.json> [--output file.mp4] [--loudness -14] [--no-motion-blur] [--format f] [--codec h264\|h265] [--transparent] [--frames a-b] [--crf n | --bitrate 8M] [--scale 0.5] [--concurrency n] [--preset name]` | Render the video. `--crf`/`--bitrate` (and `--audio-bitrate`) set quality (default crf 20 for H.264); `--scale 0.5` makes a quick half-size draft. The format follows the output extension (`.mp4`, `.webm`, `.mov`, `.gif`, or no extension for a folder of PNG frames) unless `--format` says otherwise. `--transparent` keeps the background see-through (webm, mov, png). `--frames 30-89` renders part of it. Frames are drawn on `n` browser pages at once (default: half the CPU cores, at most 4); `--preset` is the x264/x265 speed/size trade-off (default `veryfast`) |
 | `mr render <composition.json> --batch rows.json --output "dir/{{var}}.mp4"` | Render one video per row of variable values |
 | `mr ai doctor` | Show the AI provider, model and capabilities |
-| `mr ai capabilities` | List the capability registry: every block, React component, effect, transition and sound the AI may use |
+| `mr ai capabilities` | List the capability registry: every React component, effect, move and sound the AI may use |
 | `mr ai compose <dir> --brief "…"` | Plan the route (JSON composition or React), generate, validate and repair (optional `--no-plan`, narration and render) |
 | `mr ai refine <composition.json> --instruction "…"` | Refine an existing composition using natural language instructions while preserving the rest |
 | `mr ai narrate <script\|--brief>` | Write/speak a voiceover and add word-timed captions to a video |

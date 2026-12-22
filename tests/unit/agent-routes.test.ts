@@ -6,10 +6,11 @@ describe('agent instructions: the routes', () => {
   const text = agentInstructions();
   const at = (needle: string) => text.indexOf(needle);
 
-  it('lists code first, then the explainer, then the composition', () => {
+  it('lists code first, then the explainer, and no route that assembles ready-made scenes', () => {
     expect(at('1. **Code (the default')).toBeGreaterThan(-1);
     expect(at('1. **Code (the default')).toBeLessThan(at('2. **Explainer**'));
-    expect(at('2. **Explainer**')).toBeLessThan(at('3. **Composition**'));
+    expect(at('2. **Explainer**')).toBeGreaterThan(-1);
+    expect(at('**Composition**')).toBe(-1);
   });
 
   it('tells the agent to take the layout, colours and type from the content', () => {

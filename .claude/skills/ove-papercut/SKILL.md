@@ -46,16 +46,6 @@ cd my-papercut
 mr dev composition.json
 ```
 
-### Insert a Papercut Scene into an Existing Timeline:
-```bash
-mr add fx-papercut-explainer video.json \
-  --at 120 \
-  --frames 150 \
-  --set kicker="STEP 01" \
-  --set headline="Layered tactile depth" \
-  --set caption="Physical papercraft builds instant emotional rapport."
-```
-
 ### Automated Review & Safe-Zone Assertions:
 ```bash
 mr review composition.json --show-safe-zones --output review.png

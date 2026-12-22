@@ -30,7 +30,7 @@ describe('Studio production plan', () => {
   let id = '', plan: any, planModified = 0, compositionRevisions = 0;
 
   it('starts without a plan, scaffolds one from the timeline once, and reports it as valid', async () => {
-    id = (json(await post('/api/project/blank', { name: 'Night Shift', aspect: '9:16', layers: true })) as { id: string }).id;
+    id = (json(await post('/api/project/blank', { name: 'Night Shift', aspect: '9:16' })) as { id: string }).id;
     await fillCanvas(join(root, id), { name: 'Night Shift' });
     await post('/api/project/rename', { id, name: 'Night Shift' });   // the timeline has a history from here
     const before = await get(`/api/production?id=${id}`);

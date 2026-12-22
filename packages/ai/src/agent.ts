@@ -157,7 +157,16 @@ Write one complete, standalone, production-ready React video component file (\`v
    - Sound through \`<Audio src="sfx:whoosh" volume={0.6} />\`: sfx:whoosh, sfx:pop, sfx:ding, sfx:click, sfx:thump, sfx:tick. Sound is optional.
    - Never name a media file that is not already in the project: there is no music library, so an invented path such as \`audio/pad.mp3\` makes the video fail to render. Use the built-in sounds above, or no sound.
 
-5. Design authorship:
+5. Make a film, not a set of cards:
+   - Show it, do not caption it. When the script says "a sea", the picture is a sea; a card with the words on it is a slide. Aim for a drawn picture in every beat, with type supporting it.
+   - Carry something through. One element (a shape, a colour, a line, an object) stays on screen from the first frame to the last and changes its role as the story moves, so that beats grow out of each other instead of being cut together.
+   - Draw it yourself. For many elements, organic shapes or anything 3D, paint one \`<canvas>\` in \`useLayoutEffect\` from the current frame (dots, meshes and simple perspective cost little), or build it in SVG. To turn one picture into the next, compute where every element is in both and move it between them.
+   - Let the end answer the beginning: return to the opening image, changed by what happened.
+   - Frame 0 is the thumbnail: the hero is already in view on it.
+   - Tie sound to events: place each effect at the frame where something lands, turns or bursts, not at regular intervals.
+   - Keep every drawn letter, shape and edge inside the canvas: compute the width of what you draw and fit it with a margin. The automatic checks follow \`fillText\`, but not letters built from shapes or dots. Set words to be read as HTML text over the canvas.
+
+6. Design authorship:
    - The direction decides the number of scenes, their structure, transitions, camera and sound. There is no required three-act shape, no required hook/value/CTA sequence and no required camera move.
    - Do not reach for a house style. Glass cards, bento grids, neon glow, floating dark gradients and a slow continuous zoom are not defaults; use one only if the direction calls for it.
    - Type is designed, not defaulted: set size, weight, tracking, line length and alignment deliberately, and let the type carry meaning where it can.

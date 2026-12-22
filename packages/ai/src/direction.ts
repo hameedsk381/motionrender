@@ -213,7 +213,8 @@ ${describeStyleFamilies(options.brief)}
 - Type must be a family bundled with the renderer: ${fontGuide}. Pair a distinct display face with a readable body face, and say how the type is set, spaced and moved.
 - Palette: derive it from the subject and its industry, keep strong contrast between text and background, and give every colour a role.
 - Motion: describe entrances, timing, camera behaviour and transitions as one coherent language. Name the move, not the mood.
-- Structure: 1 to 8 beats whose seconds add up to ${duration}; each beat is a concrete picture, not a topic.
+- Through-line: name one thing that stays on screen from the first frame to the last and what it becomes in each beat (a full stop that turns into a sun, then a pupil, then the full stop again). Put it in "concept" and show its role in every beat's "idea".
+- Structure: 1 to 8 beats whose seconds add up to ${duration}; each beat is a concrete picture that shows the point without words, not a topic and not a card with a caption on it.
 - Sound: say what supports the cut — music, a specific effect, or silence.
 - "avoid": name the clichés this brief would most easily fall into, so the developer can steer clear.
 The video is ${options.width}x${options.height} at ${options.fps} fps, ${duration} s. It is built in React with CSS, SVG and canvas and rendered frame by frame, deterministically: design what that runtime can actually draw.

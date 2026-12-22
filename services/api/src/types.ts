@@ -18,10 +18,8 @@ export interface Quotas {
   beforeUpload(who: Principal, bytes: number): Promise<void>;
 }
 
-/** What the studio shows in its library: scene blocks and themes. They ship with the command line, so the caller supplies them. */
+/** What an empty canvas of layers starts as, and the names of the look's variables. They ship with the command line, so the caller supplies them. */
 export type ApiLibrary = {
-  listBlocks(): Promise<any[]>;
-  listThemes(): Promise<any[]>;
   emptyComposition(name: string, width: number, height: number, fps: number): any;
   themeTokens: readonly string[];
 };

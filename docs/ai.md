@@ -121,7 +121,7 @@ The planner and the creative direction are shown ten style families, each with r
 
 Nothing forces a kinetic headline or a camera move any more. In scene-by-scene composing the style contract chooses `motion` (`none` sets type still) and `camera` (`none` holds the frame, `push` adds a slow zoom); in plan mode the only craft checks are 3 scenes of unequal length and that something moves.
 
-When the planner may choose React (the local studio and CLI), it is told React is the default for a video that should look designed rather than assembled. `json` is for plainly structured pieces that blocks express fully.
+When the planner may choose React (the local studio and CLI), it is told React is the default for a video that should look designed rather than assembled. `json` is for plainly structured pieces.
 
 ### A brand in the brief
 
@@ -133,7 +133,7 @@ The planner chooses between a JSON composition and React code. A weak planner an
 
 ### Every video is React
 
-By default, model-written output that the React view can draw is saved as one `react` layer plus audio layers. A scene-by-scene composition or a catalogue block is drawn by `CompositionView` (`@ove/react`), a shared component that reads the composition as data; the generated `video.tsx` holds that data and nothing a model wrote. It reuses the JSON renderer's own text layout, easing, animation and camera code, so the two agree to within anti-aliasing. A composition that uses something the view cannot draw yet (video, Lottie, shader or code layers, captions, gradient text, split rich text, colour grading, mattes and masks, path trimming) stays as JSON layers, and the compose note says which feature. Pass `--json-layers` to keep JSON layers regardless; the hosted worker renders JSON layers only.
+By default, model-written output that the React view can draw is saved as one `react` layer plus audio layers. A scene-by-scene composition is drawn by `CompositionView` (`@ove/react`), a shared component that reads the composition as data; the generated `video.tsx` holds that data and nothing a model wrote. It reuses the JSON renderer's own text layout, easing, animation and camera code, so the two agree to within anti-aliasing. A composition that uses something the view cannot draw yet (video, Lottie, shader or code layers, captions, gradient text, split rich text, colour grading, mattes and masks, path trimming) stays as JSON layers, and the compose note says which feature. Pass `--json-layers` to keep JSON layers regardless; the hosted worker renders JSON layers only.
 
 ### What the video says
 
@@ -172,7 +172,7 @@ With `--narration`, a scripted video speaks its own beats: one script over the w
 
 ## A written video
 
-When the planner does not choose React, `mr ai compose` writes a full composition: layout, motion and timing are all the model's, built from the blocks, effects and moves in the registry. The planner and the script come first, so every beat's copy and look are decided before any layer is written.
+When the planner does not choose React, `mr ai compose` writes a full composition: layout, motion and timing are all the model's, built from the effects and moves in the registry. The planner and the script come first, so every beat's copy and look are decided before any layer is written.
 
 When a full composition has problems, the model is asked for a patch instead of the whole composition again: `{"fixes": [{"path": "scenes[1].layers[0]", "value": {…}}, {"layer": "title", "set": {…}}, {"path": "scenes[0].layers[3]", "remove": true}]}`. A complete composition is still accepted as the reply.
 
@@ -194,7 +194,7 @@ mr ai capabilities            # list every registered capability the AI may use
 mr ai capabilities --json     # machine-readable, with ids, descriptions, params and paths
 ```
 
-The registry (registry v2, about 140 capabilities in a starter install) is built from the blocks on disk plus the built-in effects, transitions, sound effects, the React component kit and the named motion moves. `@ove/ai` exposes `buildRegistry` / `planBuild` for SDK callers, and the cloud jobs `composeSmart` inherits the same routing.
+The registry (registry v3) is built from the built-in effects, transitions, sound effects, the React component kit and the named motion moves. `@ove/ai` exposes `buildRegistry` / `planBuild` for SDK callers, and the cloud jobs `composeSmart` inherits the same routing.
 
 That routing — `composeSmart` in `packages/ai/src/smart.ts` — is where the brief is turned into a decision: plan first or not, write the whole composition or author React code. It takes the capability list and (optionally) the React builder from the host (`ComposeSource`), so every host routes a brief the same way without depending on the command line; a host that supplies no builder never has React offered to its planner. A build that fails is reported in `warnings`, never swallowed.
 
@@ -248,7 +248,7 @@ The studio is a React + Vite app (`apps/studio`; `pnpm build:studio` builds it, 
 - **Projects**: every video as a card with a thumbnail, size, length and last edit; open, duplicate, rename, delete (a deleted project moves to `.trash` inside `--out`).
 - **New video**: pick a kind, describe it, drop in pictures or footage (saved to the project's `assets` folder and offered to the model), optionally add a voiceover with captions.
 - **Editor**: a live preview (the browser Player, so it matches renders closely) with play, scrub and scene jumps. *Edit* changes the text: a video that keeps variables and components makes each text and colour a field; a finished video lists every text layer. *Ask AI* applies a natural-language change. *Look* applies a theme or adds a block from the library. *History* restores any saved version. *Export* renders the MP4, runs the problem check, or makes a thumbnail.
-- **Library** (blocks and themes) and **Settings** (output folder, provider status).
+- **Settings** (output folder, provider status).
 
 A job bar shows live progress over server-sent events. Every job calls the same `@ove/ai` and `@ove/core` functions as the CLI, so nothing about the output or its determinism changes. The preview does not run code layers (`allowCode` is off in the Studio). A compose that finished with repairs, or that the design review still faults, does not redirect into the player: the page stops and lists what was changed and what is still wrong, with a button to open the video anyway.
 

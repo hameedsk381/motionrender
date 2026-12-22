@@ -1,1 +1,0 @@
-{"name":"@ove/blocks","version":"0.1.0","type":"module","exports":{".":"./src/index.ts","./catalog":"./src/catalog.json"},"dependencies":{"@ove/react":"workspace:*"}}

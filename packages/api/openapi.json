@@ -268,38 +268,17 @@
     "/api/library": {
       "get": {
         "operationId": "getLibrary",
-        "summary": "List the scene blocks and themes",
-        "description": "Returns the built-in scene blocks and colour themes.",
+        "summary": "List the bundled fonts",
+        "description": "Returns the font families a video can use without a font file.",
         "responses": {
           "200": {
-            "description": "MotionRender library catalogue",
+            "description": "Bundled fonts",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "blocks": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": { "type": "string" },
-                          "name": { "type": "string" },
-                          "description": { "type": "string" },
-                          "category": { "type": "string" }
-                        }
-                      }
-                    },
-                    "themes": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": { "type": "string" },
-                          "name": { "type": "string" }
-                        }
-                      }
-                    }
+                    "fonts": { "type": "array", "items": { "type": "string" } }
                   }
                 }
               }

@@ -33,14 +33,11 @@ Identify the core message of the voiceover line and translate it into a physical
 - Apply high-contrast black-and-white halftone filter via layer `filter`.
 
 ### Gate 3: MotionRender Assembly
-Scaffold the project or add the effect block:
+Scaffold the project:
 
 ```bash
-# 1. Initialize a standalone 5-second collage B-roll project
+# A standalone 5-second collage B-roll project
 mr init my-broll
-
-# 2. Or add it to a video made of blocks (mr init video --blocks)
-mr add fx-paper-collage video --frames 150 --set label="BREAKTHROUGH" --set headline="The inflection point"
 ```
 
 ---

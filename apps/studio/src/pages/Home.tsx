@@ -209,7 +209,6 @@ export function Home({ email }: { email?: string }) {
             <h3>Workspace</h3>
             <div className="home-links">
               <a href={discoverPath}><CompassIcon size={14} /> Browse Discover</a>
-              <a href="#/library"><LayersIcon size={14} /> Open asset library</a>
               <a href="#/settings"><SlidersIcon size={14} /> Studio settings</a>
             </div>
           </section>

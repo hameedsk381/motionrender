@@ -2,6 +2,17 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
+## 0.15.0 (unreleased)
+
+**Breaking: ready-made blocks are gone. MotionRender makes custom films only: every video is its own code.**
+
+- **Removed:** the 63 blocks, `motionrender/blocks`, `mr blocks`, `mr add`, `mr theme`, `mr init --blocks`, `mr ai compose --blocks`, the MCP tool `motionrender_list_blocks`, the hand-made themes, and the studio's Assets page, Style tab and block list. Each command says what to do instead. A video already made of blocks still renders with `motionrender@0.14.1`.
+- **`motionrender_create_video` (MCP) writes custom React code**, as `mr ai compose` and the local studio's New video already did. `full: true` still makes a canvas of layers. A hosted studio still makes layers, since it does not run generated code.
+- **The writing model is directed towards films, not cards:** one through-line from the first frame to the last, a picture that shows each beat, transitions that grow out of what is on screen, and an ending that answers the opening.
+- **The review reads the colour a canvas really paints behind text.** Text over a `<canvas>` was compared with the video's base colour, which gave false contrast warnings and could miss real ones. Words drawn inside a canvas with `fillText` are now checked too: off the frame, too small, on screen too briefly. Letters built from shapes or dots still cannot be read automatically; the agent's own look at its frames now asks about them.
+- **The agent looks at more of its own film:** up to 8 frames for a longer video instead of 4, judged for a through-line, for pictures over captions, and for anything cut off by the frame.
+- **Studio:** **Add scene** adds an empty scene to a canvas of layers (`POST /api/scene/add`). The preview of a code video no longer keeps an old bundle after an edit.
+
 ## 0.14.1 (2026-12-22)
 
 - **Studio:** the Projects page has a **Blank canvas** button (9:16, 16:9 or 1:1): an empty canvas of layers with one scene, for placing uploaded pictures, clips, 3D models and text. The studio's other way in is **New video**, the AI composer. A video made of blocks is started from the command line (`mr init --blocks`, `mr ai compose --blocks`) or the API (`/api/project/blank`); the studio then edits it (block list, settings, look). A hosted studio makes canvases of layers: it has no builder to draw a block project.

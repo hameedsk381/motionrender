@@ -27,20 +27,15 @@ export type Asset = z.infer<typeof assetSchema>;
 export const sceneSummarySchema = z.object({ id: z.string(), name: z.string(), startFrame: z.number(), durationFrames: z.number(), beat: z.string().optional() });
 export type Scene = z.infer<typeof sceneSummarySchema>;
 
-/** One setting of a block placed in the video (a stat's number, a call to action's button words), with what it says now. */
+/** One setting of a component placed in the video (a stat's number, a call to action's button words), with what it says now. */
 export const blockParamSchema = z.object({ name: z.string(), type: z.enum(['string', 'number', 'boolean', 'color']), description: z.string().optional(), default: z.unknown().optional(), value: z.unknown() });
-/** A block placed in a scene ({ use, with }) and the settings it can be given. */
+/** A component placed in a scene ({ use, with }) and the settings it can be given. */
 export const blockSlotSchema = z.object({ path: z.string(), scene: z.string(), id: z.string(), component: z.string(), description: z.string().optional(), params: z.array(blockParamSchema) });
 export type BlockSlot = z.infer<typeof blockSlotSchema>;
-/** One block of a video made of blocks, in the order the editor lists them: a scene (one after another) or an overlay (over the video from a frame). */
-export const blockItemSchema = z.object({ path: z.string(), where: z.enum(['scenes', 'overlays']), index: z.number(), id: z.string(), block: z.string(), name: z.string(), startFrame: z.number(), frames: z.number() });
-export type BlockItem = z.infer<typeof blockItemSchema>;
 export const detailSchema = z.object({
   id: z.string(), name: z.string(), width: z.number(), height: z.number(), fps: z.number(), durationFrames: z.number(), mode: projectModeSchema,
   scenes: z.array(sceneSummarySchema), variables: z.array(variableSchema), theme: z.record(z.string(), z.union([z.string(), z.number()])), texts: z.array(textLayerSchema),
   assets: z.array(assetSchema), revisions: z.number(), blocks: z.array(blockSlotSchema),
-  /** 'blocks' for a video made of blocks (props.json), which the editor lists, reorders and fills in; absent for scene data. */
-  project: z.enum(['composition', 'blocks']).optional(), blockList: z.array(blockItemSchema).optional(), blockTheme: z.string().optional(),
   /** What the browser Player needs: the composition as written, its measured media, and the URL its relative files are served under. */
   source: z.object({ raw: z.unknown(), media: z.record(z.string(), z.unknown()), base: z.string() }),
 });
@@ -123,11 +118,7 @@ export const compileProductionResultSchema = z.object({
 export type CompileProductionResult = z.infer<typeof compileProductionResultSchema>;
 
 /* Library */
-export const blockSchema = z.object({ id: z.string(), name: z.string(), description: z.string(), category: z.string(), kind: z.enum(['scene', 'overlay']), durationFrames: z.number() }).passthrough();
-export type Block = z.infer<typeof blockSchema>;
-export const themeSchema = z.object({ id: z.string(), name: z.string(), description: z.string(), variables: z.record(z.string(), z.union([z.string(), z.number()])) });
-export type Theme = z.infer<typeof themeSchema>;
-export const librarySchema = z.object({ blocks: z.array(blockSchema), themes: z.array(themeSchema), fonts: z.array(z.string()).optional(), /** The looks a video made of blocks can be given. */ looks: z.array(z.string()).optional() });
+export const librarySchema = z.object({ fonts: z.array(z.string()) });
 export type Library = z.infer<typeof librarySchema>;
 
 /* Jobs and status */
@@ -150,11 +141,10 @@ export type ResultFile = z.infer<typeof resultFileSchema>;
 
 /* Requests that change a project */
 const id = z.string().min(1, 'project is required');
-export const newProjectRequest = z.object({ name: z.string().trim().min(1, 'name is required'), /** Start from an empty canvas of layers (scenes, media, text) instead of a list of blocks. */ layers: z.boolean().optional(), kind: z.string().optional(), aspect: z.string().optional(), duration: z.union([z.string(), z.number()]).optional(), fps: z.union([z.string(), z.number()]).optional() });
+export const newProjectRequest = z.object({ name: z.string().trim().min(1, 'name is required'), kind: z.string().optional(), aspect: z.string().optional(), duration: z.union([z.string(), z.number()]).optional(), fps: z.union([z.string(), z.number()]).optional() });
 export const renameRequest = z.object({ id, name: z.string().trim().min(1, 'name is required').max(120) });
 export const idRequest = z.object({ id });
 export const variablesRequest = z.object({ id, values: z.record(z.string(), z.unknown()) });
-export const themeRequest = z.object({ id, theme: z.string().min(1, 'theme is required') });
 /** Move layers by offsets: one `moves` list, or a single path with dx and dy. */
 export const snapRequest = z.object({ id, moves: z.array(z.object({ path: z.string().min(1), dx: z.number().default(0), dy: z.number().default(0), maxWidth: z.number().positive().optional() })).min(1).max(100).optional(), path: z.string().min(1).optional(), dx: z.number().optional(), dy: z.number().optional() }).refine(v => v.moves || v.path, { message: 'moves or path is required' });
 /** Update layer visual/motion properties directly by path. */
@@ -183,14 +173,13 @@ export const stockImportRequest = z.object({ id, provider: stockProviderSchema, 
 export const assetUseRequest = z.object({ id, name: z.string().min(1, 'name is required'), as: z.enum(['background', 'picture', 'logo', 'sound']), scene: z.number().int().min(0).optional() });
 /** Delete an uploaded file; `force` says to do so even while the video still refers to it. */
 export const assetDeleteRequest = z.object({ id, name: z.string().min(1, 'name is required'), force: z.boolean().optional() });
-/** New settings for blocks, in one saved change: for each block's path, the settings to change. */
+/** New settings for placed components, in one saved change: for each one's path, the settings to change. */
 export const blockPropsRequest = z.object({ id, edits: z.array(z.object({ path: z.string().min(1, 'path is required'), values: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])) })).min(1, 'edits is required').max(100) });
-/** Remove a block of a video made of blocks, or move a scene to another place in the order. */
-export const arrangeBlocksRequest = z.object({ id, action: z.enum(['remove', 'move']), path: z.string().min(1, 'path is required'), to: z.number().int().min(0).optional() });
 /** Several text edits in one saved change. */
 export const textsRequest = z.object({ id, edits: z.array(z.object({ path: z.string().min(1, 'path is required'), content: z.string().min(1, 'text is required') })).min(1, 'edits is required').max(200) });
 export const textRequest = z.object({ id, path: z.string().min(1, 'path is required'), content: z.string().min(1, 'text is required') });
-export const addBlockRequest = z.object({ id, block: z.string().min(1, 'block is required'), at: z.union([z.string(), z.number()]).optional(), frames: z.union([z.string(), z.number()]).optional(), scene: z.string().optional(), set: z.record(z.string(), z.unknown()).optional() });
+/** Add an empty scene to a canvas of layers, after the last one. */
+export const addSceneRequest = z.object({ id, seconds: z.number().positive().max(600).optional() });
 export const restoreRequest = z.object({ file: z.string().min(1), n: z.number().int().min(1) });
 export type NewProjectRequest = z.infer<typeof newProjectRequest>;
 

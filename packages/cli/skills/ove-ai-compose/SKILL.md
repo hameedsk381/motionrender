@@ -34,12 +34,4 @@ AI runs before rendering; the video is still deterministic. Check the provider w
 
 ## Studio
 
-`ove ai studio` opens a local app (127.0.0.1:3100): projects with thumbnails, a create flow, and an editor with live preview, text editing, Ask AI, looks, history and export. Do not expose the port.
-
-## A video from blocks: `--blocks`
-
-```sh
-mr ai compose my-video --blocks --brief "A short launch reel for Kettle & Co, a coffee subscription" --duration 12
-```
-
-The model does not write code or layers: it picks ready-made blocks (`mr blocks`), fills in their props with copy for the brief, and chooses a theme. The answer is checked against the real catalog before anything is written (an unknown block, a prop the block does not have, a number that is text, a scene block used as an overlay, a length far from the target are all sent back with every problem listed), then written as a block project: `props.json` (the data) and a generated `video.tsx`. Nothing in it runs model-written code, so it needs no `--allow-code` and is safe anywhere. Check it with `mr make my-video/video.tsx`; change it by editing `props.json` or with `mr add <block> my-video --set k=v` and `mr theme <look> my-video`. `--dry-run` prints the project without writing it; `--content script.json` gives the scenes a written script to follow.
+`ove ai studio` opens a local app (127.0.0.1:3100): projects with thumbnails, a create flow, and an editor with live preview, text editing, Ask AI, history and export. Do not expose the port.

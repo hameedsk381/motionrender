@@ -5,26 +5,26 @@ description: Create and edit videos with MotionRender (mr/motionrender) by writi
 
 # Making videos with MotionRender
 
-This is the entry-point skill for OVE: start here, choose the route below, and load the short task guide that matches the request — `ove-explainer` (a vertical explainer video written as scenes and spoken lines: the fastest route for anything that teaches one idea, and it needs no AI key), `ove-react-video` (high-end React videos with spring physics, glassmorphism and kinetic typography), `ove-code-video` (video written as code, code layers), `ove-make-reel` (social video from blocks), `ove-voiceover-captions`, `ove-batch-videos` and `ove-ai-compose` (AI drafts, refine, history). Come back here for field details.
+This is the entry-point skill for OVE: start here, choose the route below, and load the short task guide that matches the request — `ove-explainer` (a vertical explainer video written as scenes and spoken lines: the fastest route for anything that teaches one idea, and it needs no AI key), `ove-react-video` (high-end React videos with spring physics, glassmorphism and kinetic typography), `ove-code-video` (video written as code, code layers), `ove-make-reel` (a short social film), `ove-voiceover-captions`, `ove-batch-videos` and `ove-ai-compose` (AI drafts, refine, history). Come back here for field details.
 
-**A `composition.json` is no longer rendered.** Every command (`render`, `still`, `review`, `validate`, `inspect`, `make`, `dev` and the MCP tools) refuses one and says `mr convert composition.json`, which writes `video.tsx` + `props.json` beside it. The sections below that talk about `composition.json` describe the older format (its fields, blocks and themes are still how scenes are stored as data in a generated video's `props.json`); the way to work is the loop below, on a `video.tsx`.
+**A `composition.json` is no longer rendered.** Every command (`render`, `still`, `review`, `validate`, `inspect`, `make`, `dev` and the MCP tools) refuses one and says `mr convert composition.json`, which writes `video.tsx` + `props.json` beside it. The sections below that talk about `composition.json` describe the older format (its fields are still how scenes are stored as data in a generated video's `props.json`); the way to work is the loop below, on a `video.tsx`.
 
 ## Choose the route first
 
-**Default for a video about a topic: code-first.** Write a `video.tsx` (the `ove-react-video` skill, and `mr guide layout`) so the layout, colours and type are made for this content. The JSON routes below suit ready-made blocks and themes, variables and batch rendering, and quick narrated explainers.
+**Default for a video about a topic: code-first.** Write a `video.tsx` (the `ove-react-video` skill, and `mr guide layout`) so the layout, colours and type are made for this content. MotionRender makes custom films: there are no ready-made blocks to assemble one from.
 
 
-Before composing anything, decide *how* this video gets made, in one step: run `ove ai capabilities` (machine-readable with `--json`) and pick the route that fits the brief. Write a full composition, or React code when the brief needs motion graphics no layout carries.
+Before composing anything, decide *how* this video gets made, in one step: run `ove ai capabilities` (machine-readable with `--json`) and pick the route that fits the brief. Write a full composition, or React code when the brief needs motion graphics.
 
-- **JSON route** — `ove ai compose --brief "…"` writes a full composition, or you write `composition.json` by hand from the fields below. Length, layout and motion are all yours; the registry lists every block, effect and sound you can name. This route carries structured, typographic and data-led videos well.
-- **React route** — when the brief needs spring physics, interlocking layouts, 3D, canvas or generated visuals that no block layout carries: `ove ai compose` on your machine can have the planner write the component and build it, or you load `ove-react-video` (or `ove-code-video` for scene logic as code) and use a `type: "react"` layer inside an otherwise ordinary composition. Hosted workers never write React code from a prompt.
+- **JSON route** — `ove ai compose --brief "…"` writes a full composition, or you write `composition.json` by hand from the fields below. Length, layout and motion are all yours; the registry lists every effect, move and sound you can name. This route carries structured, typographic and data-led videos well.
+- **React route** — when the brief needs spring physics, interlocking layouts, 3D, canvas or generated visuals: `ove ai compose` on your machine can have the planner write the component and build it, or you load `ove-react-video` (or `ove-code-video` for scene logic as code) and use a `type: "react"` layer inside an otherwise ordinary composition. Hosted workers never write React code from a prompt.
 - **Batch or narration** — many rows of fields → `ove-batch-videos`; voiceover or captions → `ove-voiceover-captions`.
 - **Raw footage** — a recorded clip to clean up (talking head, demo, vlog) → `ove ai edit` (below): transcribe, cut silences and fillers, caption, and write an edited project. A long recording to split up (podcast, stream, webinar) → `ove ai shorts` (below): one transcription, the strongest runs scored and written as separate vertical reel projects. No brief needed; the clip is the input. For footage work beyond that (HDR to SDR tone mapping, stabilising, multicam switching, loudness to a platform target, frame-accurate lossless cuts, platform spec checks), the companion [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) (MIT, local, no key; needs Python and FFmpeg) covers it: the user installs it with `npx ffmpeg-skill` (it writes to their `~/.claude/skills`, so ask first), then hand the finished project's clips to it, or use it to prepare clips before they go into a composition.
 - **Motion and timing** — before choosing easing, durations, staggers or an animation style, read the `motion-design` skill (personality archetypes, easing and duration tables, choreography, a quality checklist; it has a short section on using it in frames).
 
 If the brief also carries batch fields (`--fields metric,value`), it goes to the JSON route: React videos take neither batch fields nor data-driven lists. The chosen route is a real routing contract, not a suggestion — the AI planner makes the same decision (`json` or, where the host can run the code, `react`) before generating. `--no-plan` opts out; `--no-react` keeps it off the React route.
 
-The registry the planner reads is the same list you just saw: `ove ai capabilities --json` is the machine-readable menu of every block, component, effect and sound, one entry per capability with its kind and name. Third-party agents and skills should compose *on* OVE — read that registry, write a `composition.json`, and use the validate → still → review loop here — rather than re-implementing rendering. Whatever generates the JSON (planner, model, or you), it stays outside the render path: the renderer only ever reads a validated schema-compliant composition.
+The registry the planner reads is the same list you just saw: `ove ai capabilities --json` is the machine-readable menu of every component, effect, move and sound, one entry per capability with its kind and name. Third-party agents and skills should compose *on* OVE — read that registry, write a `composition.json`, and use the validate → still → review loop here — rather than re-implementing rendering. Whatever generates the JSON (planner, model, or you), it stays outside the render path: the renderer only ever reads a validated schema-compliant composition.
 
 ## Loop
 
@@ -125,7 +125,6 @@ There is no html layer. When a layout is easier to say as markup and CSS than wi
 - Pictures it uses are declared in `assets` and named by id or path in `<img src>`. Nothing loads from the web.
 - The layer moves, fades, scales and rotates like any other, and works under the camera, in groups and with transitions. `resolution: 2` keeps it sharp when scaled up.
 - Prefer ordinary text layers for headlines and captions: `ove review` reads their text, but cannot see text inside a react layer.
-- The `fx-*` blocks are built this way: `ove add fx-counter-hero` copies a shared `fx.bundle.js` beside the composition, and each block's layer picks its effect with `props.effect`.
 
 ## Lottie, shaders and layout
 
@@ -323,30 +322,6 @@ These work in `layers`, group `children`, `scenes` and repeat bodies:
 - One video per row: `ove render composition.json --batch rows.json --output "out/{{customer}}.mp4"`, where `rows.json` is an array of `{ "customer": "Priya", ... }` objects. Every row is checked before anything renders, and two rows may not write the same file.
 - Mistakes are reported all at once, each with its location: unknown names and fields, values of the wrong type, bad expressions, unknown components and missing params.
 - Editors validating against `composition.schema.json` will flag `"{{left}}"` in a number field and `repeat`/`use` entries in layer lists; that is expected. `ove validate` is the real check.
-
-## Blocks and themes
-
-Ready-made pieces you copy into a video, like a component library. A **block** is a scene (title, big number, quote, bullet list, numbered steps, stat grid, section divider, call to action, phone mockup, image with caption, icon row, split screen) or an overlay (lower third, badge, progress bar, handle). Scenes come with a slow camera push, drifting background shapes, a push transition and soft built-in sound effects, and new compositions get light motion blur; the picture blocks take a screenshot or photo (`--set image=shot.png`, or an asset id). Blocks are sized from the canvas, so each one fits 16:9, 9:16, 1:1 and 4:5, and they read their colours from a **theme** (`midnight`, `paper`, `neon`, `espresso`).
-
-A video made of blocks is two files: `props.json` (a theme and a list of block instances, `{ "block": "big-stat", "props": { "value": "48 h" }, "frames": 75 }`) and a generated `video.tsx` that draws them one after another, under the theme (overlay blocks sit over the video from a frame). There is no template language: a block is a React component, and its props are plain values.
-
-```sh
-mr blocks                                    # the blocks, with what each is filled in with
-mr init my-video --blocks --theme ink --aspect 9:16
-mr add big-stat my-video --set value="48 h" --set label="from roaster to door" --frames 75
-mr add badge my-video --set label=NEW --at 15 --frames 40      # an overlay: over the video from frame 15
-mr theme paper my-video                      # switch every block's colours at once (a look by name)
-mr ai compose my-video --blocks --brief "..." # with a model key: it chooses the blocks and fills in their props, checked against the catalog
-mr make my-video/video.tsx                   # the same check as any video
-
-mr add big-stat                              # in a project that is not a block project: copy the block's React source into ./blocks/ to edit it
-```
-
-A prop that the block does not have is refused, with the ones it has. To change what a block *draws*, copy its source into a project of your own (the last command) and edit that: the copy is yours.
-
-`ove init <dir>` starts from a small starter video; `ove add` brings in blocks. The AI can also write a whole video from a brief; see `docs/ai.md`.
-
-Before building scenes by hand, check `ove blocks`: a block plus `--set` is faster and consistent. Validate and review as usual afterwards.
 
 ## Planning a video
 

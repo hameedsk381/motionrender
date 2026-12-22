@@ -17,7 +17,6 @@ import type { JobCapabilities } from '@ove/jobs';
 import { ensureBaseline, extractCode, refineVideo, writeCompositionProject, type AiProvider, type ProjectWriter } from '@ove/ai';
 import { unsupportedFeatures, type CompositionData } from '@ove/react';
 import { buildVideoSource } from './build';
-import { blockCatalog } from './blocks';
 
 export type ProjectProps = { composition?: Record<string, any>; narration?: Record<string, any>; content?: unknown; [key: string]: unknown };
 
@@ -231,5 +230,4 @@ export const saveJobProject: NonNullable<JobCapabilities['saveProject']> = async
 export const projectStoreOptions: StoreOptions = {
   build: async file => (await buildVideoSource(file)).raw,
   problems: composition => viewerProblems(composition),
-  catalog: () => blockCatalog(),
 };

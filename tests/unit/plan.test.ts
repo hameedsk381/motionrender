@@ -3,9 +3,7 @@ import { buildRegistry, planBuild, readBuildPlan, type AiProvider, type BuildPla
 
 // The planner: its answer is checked against the capability registry, the model is sent the exact problems and asked to
 // correct, and an untrustworthy answer becomes undefined so the caller falls back to the routing that always worked.
-const registry = buildRegistry({
-  blocks: [{ id: 'title-bar', name: 'Title bar', description: 'A lower third', category: 'titles', kind: 'overlay', durationFrames: 90 }],
-});
+const registry = buildRegistry();
 const beat = (over: Record<string, unknown> = {}) => ({ name: 'Hook', onScreen: 'the headline springs in over a glow', seconds: 3, ...over });
 const options: PlanOptions = { brief: 'a product intro', width: 1080, height: 1080, fps: 30, durationSeconds: 6, registry };
 const scripted = (...replies: unknown[]): AiProvider & { seen: ChatMessage[][] } => { const seen: ChatMessage[][] = []; let at = 0;
@@ -56,7 +54,7 @@ describe('planBuild', () => {
     const plan = await planBuild(provider, options);
     expect(plan).toMatchObject({ path: 'json', reasons: ['bespoke needs'] });
     expect(String(provider.seen[0]![0]!.content)).toContain('Available capabilities:');
-    expect(String(provider.seen[0]![0]!.content)).toContain('- title-bar:');
+    expect(String(provider.seen[0]![0]!.content)).toContain('- word-cascade:');
   });
 
   it('shows the planner how wrong its answer was, then accepts the corrected one', async () => {

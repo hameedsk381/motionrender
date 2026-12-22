@@ -1,10 +1,10 @@
 // The capability registry: one catalogue of everything the AI may use to make a video, so the planner can choose from
-// real capabilities instead of inventing unsupported ones. It is built from the actual catalogues (blocks) plus the schema's built-in effects and sounds and the React component kit. Nothing here calls a model; the
+// real capabilities instead of inventing unsupported ones. It is built from the schema's built-in effects and sounds, the named motion moves and the React component kit. Nothing here calls a model; the
 // planner in plan.ts reads the text form and its answer is checked back against this registry.
 import { sfxNames } from '@ove/schema';
 
 export type GenerationPath = 'json' | 'react';
-export type CapabilityKind = 'block' | 'component' | 'effect' | 'sound' | 'move';
+export type CapabilityKind = 'component' | 'effect' | 'sound' | 'move';
 
 export type Param = { name: string; type: string; description?: string };
 
@@ -34,13 +34,7 @@ export type Registry = {
   counts(): Record<CapabilityKind, number>;
 };
 
-/** Entries the calling package knows: its own block catalogue. Metadata only; no source JSON. */
-export type BlockEntry = { id: string; name: string; description: string; category: string; kind: 'scene' | 'overlay'; durationFrames: number };
-export type RegistryInput = {
-  blocks?: BlockEntry[];
-};
-
-export const registryVersion = '2';
+export const registryVersion = '3';
 
 /** A named motion move: a reusable animation pattern with a hint terse enough for a prompt glossary. */
 export type Move = Capability & { hint: string };
@@ -168,21 +162,13 @@ const moves: Move[] = [
 /** One line per move for the JSON composer's prompt, so a plan that names a move meets a composer that knows its recipe. */
 export const movesGlossary = `Named motion moves (a plan may name these; here is each recipe): ${moves.map(move => `${move.id} (${move.hint})`).join('; ')}.`;
 
-export function buildRegistry(input: RegistryInput = {}): Registry {
+export function buildRegistry(): Registry {
   const capabilities: Capability[] = [];
   const push = (capability: Capability) => {
     if (!/^[a-zA-Z][a-zA-Z0-9:._-]*$/.test(capability.id)) throw new Error(`Capability ids use letters, digits, dashes, dots or colons, not "${capability.id}"`);
     if (capabilities.some(own => own.kind === capability.kind && own.id === capability.id)) throw new Error(`Two ${capability.kind} capabilities share the id "${capability.id}"`);
     capabilities.push(capability);
   };
-  for (const block of input.blocks ?? []) {
-    push({
-      id: block.id, kind: 'block', name: block.name, description: block.description,
-      paths: ['json'], version: registryVersion,
-      params: [], fit: `${block.kind === 'overlay' ? 'overlay' : 'scene'}, about ${Math.round(block.durationFrames / 30)} s at 30 fps, category "${block.category}"`,
-      durationSeconds: block.durationFrames / 30,
-    });
-  }
   for (const component of components) push(component);
   for (const entry of [...transitions, ...effects]) push(entry);
   for (const move of moves) push(move);
@@ -195,18 +181,18 @@ export function buildRegistry(input: RegistryInput = {}): Registry {
     capabilities,
     select,
     find: (kind, id) => capabilities.find(capability => capability.kind === kind && capability.id === id),
-    counts: () => ({ block: select('block').length, component: select('component').length, effect: select('effect').length, sound: select('sound').length, move: select('move').length }),
+    counts: () => ({ component: select('component').length, effect: select('effect').length, sound: select('sound').length, move: select('move').length }),
   };
 }
 
-const kindTag: Record<CapabilityKind, string> = { block: 'Blocks', component: 'React components', effect: 'Effects', sound: 'Sounds', move: 'Motion moves' };
+const kindTag: Record<CapabilityKind, string> = { component: 'React components', effect: 'Effects', sound: 'Sounds', move: 'Motion moves' };
 
 /** The registry as compact text for the planner prompt, grouped by kind. */
-export function describeCapabilities(registry: Registry, fit: { width?: number; height?: number; allowReact?: boolean; /** Names and one short line each; no parameters, blocks or sounds. For providers with a small request limit. */ compact?: boolean }): string {
+export function describeCapabilities(registry: Registry, fit: { width?: number; height?: number; allowReact?: boolean; /** Names and one short line each; no parameters or sounds. For providers with a small request limit. */ compact?: boolean }): string {
   const lines: string[] = [];
   for (const [kind, tag] of Object.entries(kindTag) as [CapabilityKind, string][]) {
     const items = registry.select(kind);
-    if (!items.length || (fit.compact && (kind === 'block' || kind === 'sound'))) continue;
+    if (!items.length || (fit.compact && kind === 'sound')) continue;
     lines.push(`${tag}:`);
     for (const capability of items) {
       const shape = capability.fit ? ` (${capability.fit})` : '';

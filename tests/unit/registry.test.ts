@@ -1,26 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { buildRegistry, describeCapabilities, movesGlossary, registryVersion } from '@ove/ai';
 
-// The capability registry: pure metadata assembled from caller catalogues plus the built-in effects, sounds and React
-// kit. It must reject duplicate and malformed ids, and let the planner look capabilities back up by kind and id.
-const titleBar = { id: 'title-bar', name: 'Title bar', description: 'A lower third', category: 'titles', kind: 'overlay' as const, durationFrames: 90 };
+// The capability registry: pure metadata assembled from the built-in effects, moves, sounds and React kit, which
+// the planner looks up by kind and id.
 
 describe('buildRegistry', () => {
-  const registry = buildRegistry({ blocks: [titleBar] });
+  const registry = buildRegistry();
 
-  it('keeps caller entries and the built-in kit apart by kind', () => {
-    expect(registry.counts()).toMatchObject({ block: 1 });
+  it('keeps the built-in kinds apart, and has no ready-made blocks', () => {
     expect(registry.counts().sound).toBe(13);
     expect(registry.find('component', 'GlassCard')).toBeDefined();
-    expect(registry.find('block', 'GlassCard')).toBeUndefined();
+    expect(registry.find('effect', 'GlassCard')).toBeUndefined();
+    expect(Object.keys(registry.counts())).not.toContain('block');
     expect(registry.version).toBe(registryVersion);
-  });
-
-  it('describes a block with its length and paths', () => {
-    const block = registry.find('block', 'title-bar')!;
-    expect(block.paths).toEqual(['json']);
-    expect(block.fit).toContain('overlay');
-    expect(block.durationSeconds).toBe(3);
   });
 
   it('lists built-in sounds and transitions with their stable ids', () => {
@@ -49,23 +41,10 @@ describe('buildRegistry', () => {
     expect(movesGlossary).toContain('ken-burns (');
     expect(movesGlossary).toContain('word-cascade (');
   });
-
-  it('refuses duplicate and malformed ids at build time, not at plan time', () => {
-    expect(() => buildRegistry({ blocks: [titleBar, titleBar] })).toThrow(/share the id "title-bar"/);
-    expect(() => buildRegistry({ blocks: [{ ...titleBar, id: '9bad id' }] })).toThrow(/Capability ids use letters/);
-    expect(() => buildRegistry({ blocks: [{ ...titleBar, id: '9bad id' }, titleBar] })).toThrow(/Capability ids use letters/);
-  });
 });
 
 describe('describeCapabilities', () => {
-  const registry = buildRegistry({ blocks: [titleBar] });
-
-  it('lists blocks under their own heading with their fit', () => {
-    const text = describeCapabilities(registry, { width: 1080, height: 1080 });
-    expect(text).toContain('Blocks:');
-    expect(text).toContain('  - title-bar: A lower third (overlay');
-    expect(text).not.toContain('Templates');
-  });
+  const registry = buildRegistry();
 
   it('explains the React kit as reference when react is not allowed', () => {
     const text = describeCapabilities(registry, { width: 1080, height: 1080 });

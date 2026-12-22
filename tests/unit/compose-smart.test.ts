@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 // The smart composer routes a brief: the planner's answer picks the JSON or React path (with the beats as the motion plan), and a
 // refused or failed plan falls back to writing a composition straight away.
-const registry: Registry = buildRegistry({});
+const registry: Registry = buildRegistry();
 const scripted = (...replies: unknown[]): AiProvider & { seen: ChatMessage[][] } => { const seen: ChatMessage[][] = []; let at = 0;
   return { id: 'fake', model: 'fake-1', baseUrl: 'fake://', seen, chat: async messages => { seen.push(structuredClone(messages)); const reply = replies[Math.min(at++, replies.length - 1)]; return typeof reply === 'string' ? reply : JSON.stringify(reply); } }; };
 const composition = { version: '1.0', scenes: [{ id: 's', name: 'S', startFrame: 0, durationFrames: 60, layers: [{ id: 't', type: 'text', content: 'Hello', x: 40, y: 40, fontSize: 64 }] }] };

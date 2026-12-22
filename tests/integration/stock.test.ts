@@ -142,8 +142,6 @@ describe('bringing a result into a project', () => {
 
   it('downloads it into the project with its credit, once', async () => {
     id = (await call('POST', '/api/project/blank', { name: 'Stock Room', aspect: '16:9' })).json.id;
-    const scene = (await call('GET', '/api/library')).json.blocks.find((block: any) => block.kind === 'scene');
-    expect((await call('POST', '/api/add-block', { id, block: scene.id })).status).toBe(200);
     const result = await pick();
     const added = await call('POST', '/api/stock/import', body(result));
     expect(added.status).toBe(200); expect(added.json).toMatchObject({ added: true, name: 'pexels-11.jpeg' });

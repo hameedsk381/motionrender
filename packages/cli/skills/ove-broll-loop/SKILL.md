@@ -81,15 +81,6 @@ cd my-loop
 mr dev composition.json
 ```
 
-### Insert a Loop Scene into an Existing Timeline:
-```bash
-mr add fx-broll-loop video.json \
-  --at 150 \
-  --frames 150 \
-  --set label="TOPIC INSIGHT" \
-  --set headline="Seamless visual momentum"
-```
-
 ### Remotion / React Dual-Engine Syntax:
 Using `@ove/react`, loops can also be expressed as React components:
 ```tsx

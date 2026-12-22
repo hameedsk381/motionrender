@@ -1,5 +1,5 @@
 // `ove ai studio`: the studio on your own machine. It wires the API (services/api) to a folder of projects, an in-process job queue, the AI
-// provider from your environment, and the pieces that ship with this command (blocks, themes, the Player, the built web app).
+// provider from your environment, and the pieces that ship with this command (the Player, the built web app).
 // Hosted use wires the same API to accounts, a durable queue and render workers instead (see ./serve.ts).
 import { mkdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -14,7 +14,7 @@ import { createApp, loopbackAuth, type ApiLibrary, type PlayerFiles, type StockO
 import { InProcessQueue, canvasFor, createFsPaths, createJobRunner, folderName, localInputFile, type JobEnv } from '@ove/jobs';
 import { FsProjectStore, LOCAL_PRINCIPAL, StockSettingsStore, within, type Principal } from '@ove/storage';
 import { aiStudioPage } from './ai-studio-page';
-import { blockCatalog, emptyComposition, listThemes, themeTokens } from './blocks';
+import { emptyComposition, themeTokens } from './canvas';
 import { playerScript } from './dev';
 import { composeSmart } from './compose-source';
 import { makeThumbnail } from './thumbnail';
@@ -40,9 +40,9 @@ export type AiStudioServer = { url: string; close(): Promise<void> };
 // The request helpers live in @ove/jobs and the path rule in @ove/storage; they are re-exported because tests and callers import them from here.
 export { canvasFor, folderName, within };
 
-/** What ships with this command and the API shows: blocks and themes. */
+/** What an empty canvas of layers starts as, and the names of the look's variables. */
 export const studioLibrary: ApiLibrary = {
-  listBlocks: async () => blockCatalog(), listThemes, emptyComposition, themeTokens,
+  emptyComposition, themeTokens,
 };
 /** The Player and what it loads beside itself (the same files `ove dev` serves). */
 export const studioPlayer: PlayerFiles = {
@@ -52,7 +52,7 @@ export const studioPlayer: PlayerFiles = {
   async sound(name) { return (sfxNames as readonly string[]).includes(name) ? readFile(await sfxFile(name as (typeof sfxNames)[number])) : undefined; },
   async font(path) { const face = builtinFontFaces.find(f => `/fonts/${f.file}` === path); return face ? readFile(join(builtinFontDir(face.pkg), face.file)) : undefined; },
 };
-// The web app (apps/studio, built by `pnpm build:studio`) sits next to blocks/ and themes/, in the workspace and in the published package.
+// The web app (apps/studio, built by `pnpm build:studio`) sits beside this command, in the workspace and in the published package.
 // Without a build the studio falls back to the plain page in ai-studio-page.ts.
 export const studioApp = { dir: fileURLToPath(new URL('../studio', import.meta.url)), fallbackPage: aiStudioPage };
 

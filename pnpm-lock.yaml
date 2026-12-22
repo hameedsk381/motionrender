@@ -27,9 +27,6 @@ importers:
       '@ove/assets':
         specifier: workspace:*
         version: link:packages/assets
-      '@ove/blocks':
-        specifier: workspace:*
-        version: link:packages/blocks
       '@ove/builder':
         specifier: workspace:*
         version: link:packages/builder
@@ -174,12 +171,6 @@ importers:
       '@ove/schema':
         specifier: workspace:*
         version: link:../schema
-
-  packages/blocks:
-    dependencies:
-      '@ove/react':
-        specifier: workspace:*
-        version: link:../react
 
   packages/builder:
     dependencies:

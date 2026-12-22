@@ -18,7 +18,6 @@ Commands:
   mr guide [floor|layout|pictures|narration|motion|libraries|design|reel]   the craft guides: what every video is held to, and how to lay one out, picture it, narrate it, move it, and use npm libraries in it
   mr stock "<what you want>" [--kind photo|video] [--aspect 9:16] [--dir .]   a real photo or clip saved to assets/ with its credit (needs PIXABAY_API_KEY)
   mr init <dir> [--force] [--no-skill]   a code-first video.tsx project
-  mr init <dir> --blocks [--theme ink] [--aspect 9:16]   a video made of blocks: props.json lists them (mr add <block> <dir> puts one in)
   mr schema [--explainer] [--output composition.schema.json]   the JSON Schema of a composition, or of an explainer script
   mr schema --layer text | --explainer --kind stat           one layer type or scene kind only (a few KB, not the whole schema); --list names them
   mr doctor                      check Node, FFmpeg encoders and the browser
@@ -26,11 +25,7 @@ Commands:
   mr browser install             download Playwright's Chromium for rendering
   mr thumbnail <composition.json> [--frame n] [--title "text"] [--width 1280] [--output thumbnail.png] [variables]   a cover image, with an optional title over it
   mr build <video.ts|video.js> [--output composition.json]   run a video written as code (motionrender/builder) and write its composition JSON
-  mr track <matte> [--fps 30] [--output track.json]   follow the speaker through a matte video (for fx-tracked-label)
-  mr blocks [--json]             list the ready-made scenes and overlays and the themes
-  mr add <block> [folder | video.tsx] [--force]   copy a block (React source) into your project's blocks/ folder, and print how to use it
-  mr add <block> <composition.json> [--set name=value] [--at frame] [--scene id]   copy a block into a video (the JSON blocks) (creates the file if it is new: --aspect 9:16 --theme neon)
-  mr theme [id] [composition.json]   list themes, or switch a composition to one
+  mr track <matte> [--fps 30] [--output track.json]   follow the speaker through a matte video
   ${launchReelUsage}
     Prepare an editable 15-second reel from a website or screenshot. Review the copy and capture before publishing.
   mr serve                       the studio for many people (sign-in, Postgres, Redis); settings come from the environment, see docs/hosting.md
@@ -179,7 +174,7 @@ Press Ctrl+C to stop.`);
     if (option(explainer ? '--layer' : '--kind')) throw new Error(explainer ? '--layer is for a composition: mr schema --layer text' : '--kind is for an explainer script: mr schema --explainer --kind stat');
     if (flag('--list')) console.log(sliceNames(whole, key).join('\n'));
     else { const part=option(explainer ? '--kind' : '--layer'), json=JSON.stringify(part ? schemaSlice(whole, key, part) : whole,null,2)+'\n'; const output=option('--output'); if (output) { await writeFile(resolve(output),json); console.log(`Wrote ${resolve(output)}`); } else process.stdout.write(json); } }
-  else if (command === 'init' && flag('--blocks')) { if (!file || file.startsWith('--')) throw new Error(usage); const files=await (await import('./block-project')).initBlockProject(file, { theme: option('--theme'), aspect: option('--aspect'), force: flag('--force'), skill: !flag('--no-skill') }); console.log(`Created ${resolve(file)}\n${files.map(f => `  ${f}`).join('\n')}\n\nNext:\n  mr blocks                                       (the blocks)\n  mr add big-stat ${file} --set value="48 h"      (put one in)\n  mr make ${file}/video.tsx                       (checks it and draws one contact sheet)`); }
+  else if (['blocks', 'add', 'theme'].includes(command) || (command === 'init' && flag('--blocks'))) throw new Error((await import('./removed')).blocksRemoved);
   else if (command === 'init') { if (!file || file.startsWith('--')) throw new Error(usage); if (flag('--composition')) throw new Error('--composition is gone: a composition.json is no longer rendered. mr init creates a video.tsx project (add --react if you like; it is the default).'); const files=await initProject(file,{force:flag('--force'),skill:!flag('--no-skill'),react:!flag('--composition')}); console.log(`Created ${resolve(file)}\n${files.map(f=>`  ${f}`).join('\n')}\n\nNext:\n${!flag('--composition') ? `  cd ${file} && npm install --save-dev esbuild react react-dom     (once: the build needs them)\n  mr make ${file}/video.tsx                      (checks it and draws one contact sheet)\n  mr render ${file}/video.tsx --output ${file}/out.mp4` : `  ove still ${file}/composition.json --frame 45 --output still.png\n  ove render ${file}/composition.json --output ${file}/out.mp4 --var title="Hi there"`}`); }
   else if (command === 'dev') { if (!file || file.startsWith('--')) throw new Error(usage); if (!existsSync(resolve(file))) throw new Error(`${file} does not exist. dev previews a video.tsx (mr init creates one) or a composition.json`); const port=option('--port') === undefined ? undefined : Number(option('--port')); if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536)) throw new Error('--port must be a port number');
     const allowHosts=argv.flatMap((arg, i) => arg === '--allow-host' && argv[i+1] ? [argv[i+1]!] : []); const dev=await startDevServer(file, { port, values: await suppliedValues(), allowHosts, allowCode: flag('--allow-code'), aspect: option('--aspect') }); console.log(`Previewing ${resolve(file)}\n  ${dev.url}\nSaving the file (or anything a video.tsx imports) reloads the preview. Press Ctrl+C to stop.`);
@@ -189,9 +184,6 @@ Press Ctrl+C to stop.`);
   else if (command === 'thumbnail') { if (!file || file.startsWith('--')) throw new Error(usage); await (await import('./thumbnail')).runThumbnail(argv, await readJson(file), await suppliedValues(), dirname(resolve(file))); }
   else if (command === 'track') await (await import('./track')).runTrack(argv);
   else if (command === 'build') await (await import('./build')).runBuild(argv);
-  else if (command === 'blocks') await (await import('./blocks-cli')).runBlocks(argv);
-  else if (command === 'add') await (await import('./blocks-cli')).runAdd(argv);
-  else if (command === 'theme') await (await import('./blocks-cli')).runTheme(argv);
   else if (command === 'agent') await (await import('./agent-cli')).runAgentCli(argv);
   else if (command === 'figma') {
     if (!file || file.startsWith('--')) throw new Error('Usage: mr figma <tokens.json|fileKey> [--token FIGMA_TOKEN] [--out theme.json] [--output-comp composition.json]');

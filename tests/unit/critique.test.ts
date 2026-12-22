@@ -71,6 +71,13 @@ describe('critiqueFrameNumbers', () => {
     expect(picks.map(pick => pick.frame)).toEqual([45, 120, 195, 270]);
   });
 
+  it('looks at more moments of a longer film, up to eight', () => {
+    const film = { fps: 30, durationFrames: 960, scenes: [scene('main', 0, 960)] } as any;
+    expect(critiqueFrameNumbers(film)).toHaveLength(8);
+    expect(critiqueFrameNumbers(film).map(pick => pick.frame).at(-1)).toBe(864);
+    expect(critiqueFrameNumbers({ ...film, durationFrames: 3000 })).toHaveLength(8);
+  });
+
   it('thins a long scene list to the limit, keeping the first and the last', () => {
     const scenes = Array.from({ length: 9 }, (_, index) => scene(`s${index}`, index * 30, 30));
     const picks = critiqueFrameNumbers({ ...base, scenes } as any, 5);

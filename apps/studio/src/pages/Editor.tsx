@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { slotName } from '../slotName';
-import { api, cleanUserStatus, dur, runJob, type Block, type CompileProductionResult, type Detail, type Job, type Library, type ProductionState, type Revision, type RevisionRaw, type SaveProductionResult, type Scene, type TextLayer, type Variable } from '../api';
+import { api, cleanUserStatus, dur, runJob, type CompileProductionResult, type Detail, type Job, type ProductionState, type Revision, type RevisionRaw, type SaveProductionResult, type Scene, type TextLayer, type Variable } from '../api';
 import { composeNotesKey } from '../composeReport';
 import { MediaPanel } from './Media';
 import { PlayerView, type CompareTarget, type PlayerHandle } from '../Player';
@@ -18,7 +18,6 @@ import {
   ImagesIcon,
   LayersIcon,
   Notice,
-  PaletteIcon,
   PlusIcon,
   ShieldIcon,
   PanelRightIcon,
@@ -35,7 +34,6 @@ const tabs = [
   ['edit', 'Edit', FilmIcon] as const,
   ['media', 'Media', ImagesIcon] as const,
   ['ai', 'Ask AI', SparklesIcon] as const,
-  ['look', 'Style', PaletteIcon] as const,
 ];
 const humanize = (name: string) => { const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ').trim(); return words.charAt(0).toUpperCase() + words.slice(1); };
 /** The frame the player opens on: far enough into the first scene for its content to have appeared, not the empty first frame. */
@@ -59,7 +57,7 @@ const isBoundText = (detail: Detail, path: string) => {
 const sceneForBeat = (beat: { id?: string }, index: number, scenes: Scene[]): Scene | undefined => scenes.find(s => s.beat && s.beat === beat.id) ?? scenes.find(s => s.id === beat.id) ?? scenes[index];
 const tabOf = (tab: string) => (tab === 'script' ? 'edit' : tab);
 /** Which panel an address opens: anything unknown opens Edit. */
-const paneOf = (tab: string) => (['script', 'media', 'ai', 'look', 'history', 'export'].includes(tab) ? tab : 'edit');
+const paneOf = (tab: string) => (['script', 'media', 'ai', 'history', 'export'].includes(tab) ? tab : 'edit');
 /** Placeholder rows while a panel's data loads. */
 const SkeletonRows = ({ n = 3 }: { n?: number }) => (
   <div aria-hidden="true">{Array.from({ length: n }, (_, i) => <span key={i} className="skel skel-row" />)}</div>
@@ -327,7 +325,7 @@ export function Editor({ id, tab }: { id: string; tab: string }) {
           ) : (
             <span className="scene-meta">Pick a scene on the timeline to edit just that scene.</span>
           )}
-          <AddSceneMenu projectId={detail.id} save={save} />
+          <AddScene projectId={detail.id} save={save} />
         </div>
   );
 
@@ -486,11 +484,6 @@ export function Editor({ id, tab }: { id: string; tab: string }) {
               />
             </div>
           ) : null}
-          {open('look') ? (
-            <div hidden={pane !== 'look'}>
-              <Look {...props} />
-            </div>
-          ) : null}
           {open('history') ? (
             <div hidden={pane !== 'history'}>
               <History {...props} onCompare={openCompare} />
@@ -577,7 +570,7 @@ function Edit({
     try {
       const changedLines = lines.filter(t => texts[t.path]?.trim() && texts[t.path] !== t.content);
       if (changedLines.length) await api('/api/texts', { id: detail.id, edits: changedLines.map(t => ({ path: t.path, content: texts[t.path]! })) });
-      // The words of blocks (a stat's number, a button's label) are the block's settings.
+      // The words of a placed component (a number, a button's label) are its settings.
       const blockEdits = detail.blocks.flatMap(b => {
         const values: Record<string, string | number | boolean> = {};
         for (const p of b.params) {
@@ -659,7 +652,6 @@ function Edit({
           ))
         ) : null
       ) : null}
-      {detail.project === 'blocks' ? <BlockList detail={detail} save={save} /> : null}
       {detail.blocks.map(b => (
         <section key={b.path}>
           <h3 className="history-group">{humanize(b.component).toLowerCase() === b.scene.toLowerCase() ? b.scene : `${b.scene} · ${humanize(b.component)}`}</h3>
@@ -717,37 +709,6 @@ function Edit({
         </Button>
       ) : null}
     </>
-  );
-}
-
-/**
- * The blocks of a video made of blocks, in order: scenes one after another, then overlays over the video. A scene can be moved up or down and any block removed
- * (a video keeps at least one scene); each saves at once as one change. The settings of each block are edited just below, like any block's.
- */
-function BlockList({ detail, save }: { detail: Detail; save: PaneProps['save'] }) {
-  const items = detail.blockList ?? [], scenes = items.filter(item => item.where === 'scenes');
-  const act = (body: Record<string, unknown>, done: string) => void save('/api/blocks/arrange', { id: detail.id, ...body }, done).catch(() => {});
-  return (
-    <section aria-label="Blocks">
-      <h3 className="history-group">Blocks</h3>
-      <ol className="block-list" style={{ listStyle: 'none', padding: 0, margin: '0 0 12px', display: 'grid', gap: 6 }}>
-        {items.map(item => (
-          <li key={item.path} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <b>{item.name}</b>
-              <span className="sub" style={{ marginLeft: 6 }}>{item.where === 'overlays' ? `overlay from ${dur(item.startFrame / detail.fps)}` : dur(item.frames / detail.fps)}</span>
-            </span>
-            {item.where === 'scenes' ? (
-              <>
-                <Button size="sm" aria-label={`Move ${item.name} up`} disabled={item.index === 0} onClick={() => act({ action: 'move', path: item.path, to: item.index - 1 }, 'Moved up')}>↑</Button>
-                <Button size="sm" aria-label={`Move ${item.name} down`} disabled={item.index === scenes.length - 1} onClick={() => act({ action: 'move', path: item.path, to: item.index + 1 }, 'Moved down')}>↓</Button>
-              </>
-            ) : null}
-            <Button size="sm" aria-label={`Remove ${item.name}`} disabled={item.where === 'scenes' && scenes.length <= 1} onClick={() => act({ action: 'remove', path: item.path }, `Removed ${item.name}`)}>✕</Button>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }
 
@@ -1434,107 +1395,13 @@ function AskAi({ detail, file, reload, setNote, draft, onDraft, scene, sceneInde
   );
 }
 
-function Look({ detail, save }: PaneProps) {
-  const [lib, setLib] = useState<Library | null>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    api<Library>('/api/library').then(setLib, e => setError(e.message));
-  }, []);
-
-  const blocks = detail.project === 'blocks', canTheme = blocks || Object.keys(detail.theme).length > 0;
-
-  return (
-    <>
-      <h2>Style</h2>
-      <p className="sub">Pick a colour theme for every scene at once.</p>
-      {error ? <Notice tone="error">{error}</Notice> : null}
-
-      <div className="themes">
-        {blocks && lib?.looks ? lib.looks.map(look => (
-          <button key={look} className="theme" aria-pressed={detail.blockTheme === look} style={detail.blockTheme === look ? { outline: '2px solid var(--accent)' } : undefined}
-            onClick={() => void save('/api/theme', { id: detail.id, theme: look }, `Look: ${look}`).catch(() => {})}>
-            <b>{look}</b>
-          </button>
-        )) : null}
-        {blocks ? null : lib
-          ? lib.themes.map(t => (
-              <button
-                key={t.id}
-                className="theme"
-                disabled={!canTheme}
-                title={canTheme ? t.description : 'This video has custom colors'}
-                onClick={() => void save('/api/theme', { id: detail.id, theme: t.id }, `Theme applied: ${t.name}`).catch(() => {})}
-              >
-                <div className="swatches">
-                  {['bg', 'surface', 'accent', 'accent2'].map(k => (
-                    <i key={k} style={{ background: String(t.variables[k]) }} />
-                  ))}
-                </div>
-                <b>{t.name}</b>
-              </button>
-            ))
-          : error ? null : [0, 1, 2, 3].map(i => <span key={i} className="skel" style={{ height: 74 }} aria-hidden="true" />)}
-      </div>
-      {lib && !canTheme ? <p className="sub">This video sets its own colours, so a theme cannot be applied to it.</p> : null}
-    </>
-  );
-}
-
-/** Adds a scene or overlay from the catalog. It lives by the timeline, where scenes are. */
-function AddSceneMenu({ projectId, save }: { projectId: string; save: (path: string, body: unknown, done?: string) => Promise<void> }) {
-  const [open, setOpen] = useState(false);
-  const [lib, setLib] = useState<Library | null>(null);
-  const [error, setError] = useState('');
-  const [query, setQuery] = useState('');
-  const search = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    if (!lib) api<Library>('/api/library').then(setLib, e => setError(e.message));
-    const timer = window.setTimeout(() => search.current?.focus(), 0);
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => { window.clearTimeout(timer); window.removeEventListener('keydown', onKey); };
-  }, [open, lib]);
-
-  const q = query.trim().toLowerCase();
-  const shown = lib?.blocks.filter((b: Block) => !q || [b.name, b.description, b.category].some(text => String(text ?? '').toLowerCase().includes(q))) ?? [];
-
+/** Adds an empty scene after the last one, for media and text to be placed in. It lives by the timeline, where scenes are. */
+function AddScene({ projectId, save }: { projectId: string; save: (path: string, body: unknown, done?: string) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const add = () => { setBusy(true); void save('/api/scene/add', { id: projectId }, 'Added a scene').catch(() => {}).finally(() => setBusy(false)); };
   return (
     <div className="add-scene">
-      <Button size="sm" variant="secondary" icon={<PlusIcon size={13} />} aria-expanded={open} onClick={() => setOpen(value => !value)}>
-        Add scene
-      </Button>
-      {open ? (
-        <>
-          <div className="add-scene-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div className="add-scene-pop" role="dialog" aria-label="Add a scene">
-            <input ref={search} className="input" type="search" placeholder="Search scenes and overlays" aria-label="Search scenes and overlays" value={query} onChange={e => setQuery(e.target.value)} />
-            <div className="add-scene-list">
-              {error ? (
-                <Notice tone="error">{error}</Notice>
-              ) : !lib ? (
-                <SkeletonRows n={4} />
-              ) : shown.length ? (
-                shown.map((b: Block) => (
-                  <div className="row" key={b.id}>
-                    <div>
-                      <b>{b.name}</b>
-                      <small>{b.description}</small>
-                    </div>
-                    <Button size="sm" onClick={() => { setOpen(false); void save('/api/add-block', { id: projectId, block: b.id }, `Added ${b.name}`).catch(() => {}); }}>
-                      Add
-                    </Button>
-                  </div>
-                ))
-              ) : (
-                <p className="sub">Nothing matches.</p>
-              )}
-            </div>
-          </div>
-        </>
-      ) : null}
+      <Button size="sm" variant="secondary" loading={busy} icon={<PlusIcon size={13} />} onClick={add}>Add scene</Button>
     </div>
   );
 }

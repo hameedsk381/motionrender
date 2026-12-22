@@ -34,7 +34,6 @@
     "@ove/animation": "workspace:*",
     "@ove/api": "workspace:*",
     "@ove/assets": "workspace:*",
-    "@ove/blocks": "workspace:*",
     "@ove/builder": "workspace:*",
     "@ove/contracts": "workspace:*",
     "@ove/core": "workspace:*",

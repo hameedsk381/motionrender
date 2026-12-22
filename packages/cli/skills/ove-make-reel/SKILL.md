@@ -1,27 +1,31 @@
 ---
 name: ove-make-reel
-description: Make a short social video (reel, story, promo, product or explainer clip) with MotionRender from ready-made blocks and themes, then check, preview and render it. Use when the user wants a vertical or square social video quickly and a custom layout is not needed.
+description: Make a short social video (reel, story, promo, product or launch clip) with MotionRender as a custom film written for its subject, then check, preview and render it. Use when the user wants a vertical or square social video.
 ---
 
-# Make a short social video from blocks
+# Make a short social film
 
-For fields and rules beyond this page, read the main `ove` skill. A video made of blocks is two files: `props.json` (a theme and the list of blocks with their words) and a generated `video.tsx`.
+Every video is its own code. There are no ready-made blocks: write `video.tsx` for this subject. For the runtime read `ove-react-video`, for timing `motion-design`, for what every video is held to `mr guide floor`.
 
 ## Steps
 
 1. Pick the shape: `9:16` reel or story, `1:1` square post, `16:9` landscape, `4:5` feed. Read the user's wording for length; short videos run 15 to 30 seconds.
-2. Start it: `mr init <dir> --blocks --aspect 9:16 --theme ink` (it begins with one `title-hero` scene), then add blocks in order: `mr add big-stat <dir> --set value="48 h" --set label="from roaster to door"`, `mr add cta-end <dir> ...`. `mr blocks` lists every block and its props.
-3. Write the real words with `--set name=value`, or edit the block's `props` in `<dir>/props.json` (the starter title's too). Keep headlines to about five words. Do not invent prices, dates or claims the user did not give.
-4. Choose a look to match the mood: `mr theme <look> <dir>` (`mr explainer looks` shows them).
-5. Pictures: `phone-mockup`, `image-caption` and `split-screen` take `--set image=<relative path>`. Use only files the user has.
-6. Overlays sit over the video from a frame: `mr add lower-third <dir> --at 20 --set name="..."`; also `badge`, `handle`, `progress-bar`.
-7. Check: `mr make <dir>/video.tsx` and look at the contact sheet. Fix every error and warning, or say why one stays.
-8. Look at frames: `mr still <dir>/video.tsx --frame <n> --output still.png` at the end of each scene's entrance.
-9. Render a draft with `mr make <dir>/video.tsx --draft`, then the final with `mr render <dir>/video.tsx --output out.mp4`.
+2. Decide the film before any code, in a few lines:
+   - **One idea**, in one sentence.
+   - **A through-line:** one thing that is on screen from the first frame to the last, and what it becomes in each beat (a full stop that turns into a sun, a pupil, then the full stop again).
+   - **A picture for each beat** that shows the point with the sound off and the words covered.
+   - **An ending** that answers the opening.
+3. Start it: `mr init <dir>`, then write `<dir>/video.tsx`. With a model key, `mr agent "<brief>" <dir>` directs and writes a first version to work from.
+4. Draw it. HTML for words to be read, SVG for a few shapes, one `<canvas>` painted in `useLayoutEffect` from `useCurrentFrame()` for many elements or anything 3D. To turn one picture into the next, work out where every element is in both and move it between them.
+5. Use only files, prices, dates and claims the user gave.
+6. Check: `mr make <dir>/video.tsx`, open the contact sheet and the seams picture. Fix every error; fix every warning or say why it stays.
+7. Look at the moments between the beats too: `mr still <dir>/video.tsx --frame <n> --output still.png` in the middle of each change.
+8. Draft with `mr make <dir>/video.tsx --draft`, then `mr render <dir>/video.tsx --output out.mp4`.
 
 ## Rules that matter
 
-- One idea per scene. The blocks already move (camera push, drifting shapes, soft sound effects); do not stack extra motion on top.
-- Use one theme and one transition style per video.
-- Text over a picture needs contrast; `image-caption` already adds a shade.
-- Silent videos feel unfinished: add narration (see `ove-voiceover-captions`) or a soundtrack.
+- Show it, do not caption it. A card with the word "growth" on it is a slide.
+- Frame 0 is the thumbnail: the hero is already in view.
+- One palette, one type system and one way of moving, even when the ground changes colour.
+- Keep every drawn letter and shape inside the canvas, with a margin. The review reads HTML text, words drawn with `fillText`, and the canvas colour behind text; it cannot read letters built from shapes or dots, so look at those yourself.
+- Sound follows events: put each effect on the frame where something lands or turns. Add narration (`ove-voiceover-captions`) or a score when the video would feel empty without one.

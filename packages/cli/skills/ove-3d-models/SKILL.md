@@ -56,7 +56,7 @@ export default function Video() {
 - `spin` is degrees a second added to `yaw`: a steady turntable. `pitch` tips it, `roll` rolls it, `zoom` 1 fits the whole model from any angle, `fov` (default 35) is flat when small and dramatic when large, `light` is brightness (default 1), `animation` plays one of the model's own animations by name or number, `resolution` 2 is sharper when the model is scaled up.
 - A model does not follow a value you compute from the frame (`yaw={frame / 20}` is read once, at the start). Turn it with `spin`; to change its place or size over time use `left` / `top` / `width` / `height` from `<Sequence>`s, or cut between two `<Model>`s in different `<Sequence>`s.
 - Look first: `mr still video.tsx --frame 0` and at one more frame, then `mr make video.tsx`. A model seen edge-on (a flat plate at 90 degrees) looks like a bar; choose `pitch` so its detail faces the camera.
-- The build checks that the file exists, like footage. `mr add`, `mr dev` and `--batch` work as for any video; a model's own file is the one thing a batch row cannot change.
+- The build checks that the file exists, like footage. `mr dev` and `--batch` work as for any video; a model's own file is the one thing a batch row cannot change.
 
 ## When it is the wrong tool
 

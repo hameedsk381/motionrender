@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createProvider } from '@ove/ai';
 import { loadComposition } from '@ove/core';
 import { createFsPaths, createJobRunner, type JobEnv, type JobRequest } from '@ove/jobs';
-import { FsProjectStore, LOCAL_PRINCIPAL, addBlockInstance, blockList, blockSlots, moveBlockInstance, parseBlockPath, removeBlockInstance, setBlockInstanceProps } from '@ove/storage';
+import { FsProjectStore, LOCAL_PRINCIPAL } from '@ove/storage';
 import { composeSmart } from '../../packages/cli/src/compose-source';
 import { projectStoreOptions, saveJobProject } from '../../packages/cli/src/video-project';
 
@@ -143,58 +143,5 @@ describe('jobs on a React project', () => {
     const props = JSON.parse(await readFile(join(root, 'pasted-react', 'props.json'), 'utf8'));
     expect(props.narration.scenes.map((scene: any) => scene.id)).toEqual(['narration']);
     expect((await stat(join(root, 'pasted-react', 'video.tsx'))).isFile()).toBe(true);
-  });
-});
-
-describe('a video made of blocks (props.blocks)', () => {
-  const catalog = projectStoreOptions.catalog!();
-  it('is a document kind: made by createBlocks, summarised without a build, edited as blocks, never as scene data', async () => {
-    const id = await store.create(who, 'blocky');
-    expect(store.makesBlockProjects).toBe(true);
-    await store.createBlocks(who, id, { name: 'Blocky', width: 1080, height: 1920, fps: 30 });
-    const dir = join(root, id);
-    expect(await store.kind(who, id)).toBe('blocks'); expect(await names(id)).toEqual(['assets', 'props.json', 'video.tsx']);
-    const summary = await store.readRaw(who, id);
-    expect(summary).toMatchObject({ name: 'Blocky', width: 1080, height: 1920, fps: 30 }); expect(summary.scenes).toHaveLength(1); expect(summary.durationFrames).toBeGreaterThan(0);
-    await expect(store.writeRaw(who, id, summary)).rejects.toThrow(/list of blocks/);
-    expect(await store.kind(who, id)).toBe('blocks');
-
-    const data = await store.readBlocks(dir);
-    const stat = catalog.find(block => block.kind !== 'overlay' && block.id === 'big-stat')!;
-    const placed = addBlockInstance(data, catalog, stat.id, { set: { value: '48 h' }, frames: 90 });
-    expect(placed).toEqual({ where: 'scenes', index: 1 });
-    const overlay = catalog.find(block => block.kind === 'overlay'); if (overlay) expect(addBlockInstance(data, catalog, overlay.id, { at: 10 }).where).toBe('overlays');
-    await store.writeBlocks(dir, data, { kind: 'edit', label: 'Added a stat' });
-    expect(blockList(await store.readBlocks(dir), catalog).items.map(item => item.block)).toContain(stat.id);
-    const slots = blockSlots(await store.readBlocks(dir), catalog), slot = slots.find(item => item.path === 'scenes[1]')!;
-    expect(slot.params.find((param: any) => param.name === 'value').value).toBe('48 h');
-    expect(slot.params.every((param: any) => ['string', 'number', 'boolean', 'color'].includes(param.type))).toBe(true);
-
-    const again = await store.readBlocks(dir); setBlockInstanceProps(again, catalog, 'scenes[1]', { value: '72 h' });
-    expect(() => setBlockInstanceProps(again, catalog, 'scenes[1]', { nonsense: 1 })).toThrow(/no setting/);
-    moveBlockInstance(again, 'scenes[1]', 0); expect(again.scenes[0]!.block).toBe(stat.id);
-    removeBlockInstance(again, 'scenes[0]'); expect(again.scenes).toHaveLength(1);
-    expect(() => removeBlockInstance(again, 'scenes[0]')).toThrow(/at least one scene/);
-    expect(() => parseBlockPath('scenes[x]')).toThrow(/not a block/);
-    await store.writeBlocks(dir, again, { kind: 'edit', label: 'Rearranged' });
-
-    const list = await store.revisions(who, id);
-    expect(list.map(revision => revision.label)).toEqual(['Before AI changes', 'Added a stat', 'Rearranged']);
-    expect(list[1]!.changes).toEqual(expect.arrayContaining(['blocks 1 → 2']));
-    await store.restore(who, id, 2);
-    expect((await store.readBlocks(dir)).scenes).toHaveLength(2);
-    expect((await store.revisionRaw(who, id, 1))!.raw.blocks.scenes).toHaveLength(1);
-  });
-
-  it('duplicates with the new name, trashes by name, and is the video other jobs build', async () => {
-    const id = await store.create(who, 'blocky-two'); await store.createBlocks(who, id, { name: 'Two', width: 1080, height: 1080, fps: 30 });
-    const copy = await store.duplicate(who, id, raw => ({ ...raw, name: 'Two copy' }));
-    expect(await store.kind(who, copy)).toBe('blocks'); expect((await store.readRaw(who, copy)).name).toBe('Two copy');
-    await store.trash(who, copy); expect((await store.trashed(who)).find(item => item.id === copy)?.name).toBe('Two copy');
-    const built = await store.readBuilt(join(root, id));
-    expect(built.scenes[0].layers.some((layer: any) => layer.type === 'react')).toBe(true);
-    const hosted = new FsProjectStore(root, { catalog: projectStoreOptions.catalog });          // no builder: lists and edits, cannot draw
-    expect(hosted.makesBlockProjects).toBe(false); expect((await hosted.readRaw(who, id)).name).toBe('Two');
-    await expect(hosted.readBuilt(join(root, id))).rejects.toThrow(/needs the builder/);
   });
 });

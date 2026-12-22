@@ -1,13 +1,14 @@
 // `ove ai` commands. The engine never calls a model: these commands turn a brief into a normal composition file,
 // narration assets and pictures, then hand the result to the same validate/render path as everything else.
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { mergeNarration, ensureBaseline, listRevisions, restoreRevision, saveRevision, type RevisionMeta } from '@ove/ai';
-import { captionAudio, composeBlockProject, composeVideo, compositionRelative, createProvider, describeProvider, editVideo, fieldsFromRows, generateImage, narrate, planBatch, providerCapabilities,
+import { captionAudio, composeVideo, compositionRelative, createProvider, describeProvider, editVideo, fieldsFromRows, generateImage, narrate, planBatch, providerCapabilities,
   refineVideo, renderBatch, shortsFrom, writeCompositionProject, type BatchSettings, type ComposeOptions, type ProviderConfig } from '@ove/ai';
 import { describeError, renderMedia, type Composition } from '@ove/core';
 import { narrationText } from '@ove/schema';
 import { composeSmart } from './compose-source';
+import { blocksRemoved } from './removed';
 import { readScript } from './script';
 import { applyNarration, contentOf, keepContent, loadProject, readProps, refineVideoProject, saveComposed, tidyScratch, videoFileOf, writeProject } from './video-project';
 
@@ -24,7 +25,7 @@ const usage = `Usage:
       [--typography style] [--motion-pacing snappy|dynamic|smooth] [--audio-mood mood] [--sfx]
       [--narration] [--voice-tone tone] [--cta "headline|link"] [--review] [--strict] [--render] [--force] [--dry-run] [--asset id=path] [--fields name[:type],...]
       [--no-plan]   skip the planner: write a straight composition
-      [--no-react]  never write the video as React code (the planner may, for briefs no block layout can serve)
+      [--no-react]  make a canvas of layers (scenes as editable data) instead of custom React code
       [--strict]    refuse an answer that only works because we repaired it (invented animation properties, unusable
                     keyframes); by default those repairs are made and listed as notes
   ove ai refine <composition.json> --instruction "..." [--review] [--dry-run]
@@ -191,18 +192,7 @@ async function composeCommand(argv: string[]): Promise<number> {
   }
   const provider = providerFrom(argv);
   const canvasOptions = canvas(argv, brief);
-  // --blocks: the model chooses ready-made blocks and fills in their props (checked against the catalog); the video is a block project (props.json + a generated video.tsx), which runs
-  // only the blocks' own code, so it needs no --allow-code and is safe anywhere.
-  if (flag(argv, '--blocks')) {
-    const { blockCatalog } = await import('./blocks'), { writeBlockProject } = await import('./block-project');
-    const scriptPath = option(argv, '--content'), script = scriptPath ? readScript(await readJson(scriptPath)) : undefined;
-    const made = await composeBlockProject(provider, { brief, durationSeconds: canvasOptions.durationSeconds, fps: canvasOptions.fps, content: script, language: option(argv, '--language') ?? option(argv, '--lang'), catalog: blockCatalog(), maxAttempts: numberOption(argv, '--max-attempts', 3), onProgress: message => console.log(message) });
-    if (flag(argv, '--dry-run')) { console.log(JSON.stringify(made.project, null, 2)); return 0; }
-    await writeBlockProject(dir, made.project, { width: canvasOptions.width, height: canvasOptions.height, fps: canvasOptions.fps, force: flag(argv, '--force') });
-    await saveRevision(join(dir, 'video.tsx'), { kind: 'compose', label: brief.slice(0, 160), provider: provider.id, model: provider.model, attempts: made.attempts });
-    console.log(`\nWrote a video of ${made.project.scenes.length} block${made.project.scenes.length === 1 ? '' : 's'}${made.project.overlays?.length ? ` and ${made.project.overlays.length} overlay${made.project.overlays.length === 1 ? '' : 's'}` : ''} (theme ${made.project.theme}) to ${dir}\n  ${made.project.scenes.map(scene => scene.block).join(' → ')}\nNext: mr make ${join(dir, 'video.tsx')}   (check it and draw the contact sheet); edit props.json or use mr add / mr theme to change it.`);
-    return 0;
-  }
+  if (flag(argv, '--blocks')) throw new Error(blocksRemoved);
   const requiredCopy = argv.flatMap((arg, i) => {
     if (arg !== '--require-copy') return [];
     const phrase = argv[i + 1]?.trim();
@@ -557,7 +547,7 @@ async function capabilitiesCommand(argv: string[]): Promise<number> {
   const counts = registry.counts();
   console.log(`Capability registry v${registry.version}: ${Object.values(counts).reduce((total, n) => total + n, 0)} capabilities (${Object.entries(counts).map(([kind, n]) => `${kind} ${n}`).join(', ')})`);
   const kindOf = (kind: string) => registry.capabilities.filter(capability => capability.kind === kind);
-  for (const kind of ['block', 'component', 'effect', 'sound'] as const) {
+  for (const kind of ['component', 'effect', 'sound'] as const) {
     console.log(`\n${kind}:`);
     for (const capability of kindOf(kind)) {
       console.log(`  ${capability.id}${capability.fit ? `  (${capability.fit})` : ''}${capability.paths.length && !capability.paths.every(path => path === 'json') ? `  [${capability.paths.join(', ')}]` : ''}`);

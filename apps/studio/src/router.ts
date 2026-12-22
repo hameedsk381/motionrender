@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
 export type Route =
-  | { name: 'home' | 'showcase' | 'playground' | 'projects' | 'library' | 'settings' | 'generation' | 'explainer' }
+  | { name: 'home' | 'showcase' | 'playground' | 'projects' | 'settings' | 'generation' | 'explainer' }
   | { name: 'new'; design?: string; kind?: string; prompt?: string; from?: string }
   | { name: 'notfound'; path: string }
   | { name: 'reset' | 'verify'; token: string }
@@ -23,7 +23,7 @@ export function parse(hash: string): Route {
   if (parts[0] === 'playground') return { name: 'playground' };
   if (parts[0] === 'showcase' || parts[0] === 'discover') return { name: 'showcase' };
   if (parts[0] === 'new') return { name: 'new', design: params.get('design') ?? undefined, kind: params.get('kind') ?? undefined, prompt: params.get('prompt') ?? undefined, from: params.get('from') ?? undefined };
-  if (parts[0] === 'library') return { name: 'library' };
+  if (parts[0] === 'library') return { name: 'projects' };   // the page of blocks and themes is gone; its old address opens the projects
   if (parts[0] === 'generation') return { name: 'generation' };
   if (parts[0] === 'explainer') return { name: 'explainer' };
   if (parts[0] === 'settings') return { name: 'settings' };

@@ -10,19 +10,18 @@ import { loadComposition, renderMedia, renderStill, reviewComposition, reviewRep
 import { composeSmart } from './compose-source';
 import { buildVideoSource, isVideoSource } from './build';
 import { captionCues, sceneCuts, type ProgramManifest } from '@ove/program';
-import { listThemes, blockCatalog } from './blocks';
 import { readScript, scriptMarkdown } from './script';
 import { readProduction, summaryText } from './production';
 import { assetNoteLines, collectAssetNotes } from './asset-notes';
 import { AGENT_TOOLS, handleAgentTool, listResources, readResource } from './mcp-agent-tools';
 import { CLI_TOOLS, handleCliTool } from './mcp-cli-tools';
 import { buildReact } from './build';
-import { loadVideoRaw, projectScript, refineVideoProject, saveComposed, setProjectScript, videoFileOf } from './video-project';
+import { loadVideoRaw, projectScript, refineVideoProject, saveJobProject, setProjectScript, videoFileOf } from './video-project';
 
 const TOOLS = [
   {
     name: 'motionrender_create_video',
-    description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Create a new motion graphics video from a prompt or creative brief. Writes a folder with video.tsx (a React video) and props.json (the scenes and script as editable data), no composition.json, with typography, animations, camera moves, and themes.',
+    description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Create a new motion graphics video from a prompt or creative brief. The model directs the video and writes it as custom React code (video.tsx, with props.json for the script), so every video is its own design; the generated code runs in the renderer on this machine.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -30,7 +29,7 @@ const TOOLS = [
         outputDir: { type: 'string', description: 'Folder where video.tsx, props.json and the assets will be created' },
         kind: { type: 'string', enum: ['reel', 'promo', 'product', 'project'], description: 'Video archetype: reel (9:16 vertical), promo (16:9 widescreen), product (1:1 square), or project (16:9 story)' },
         duration: { type: 'number', description: 'Target duration in seconds (e.g. 6, 10, 15)' },
-        full: { type: 'boolean', description: 'Set true to write a full JSON composition and skip the planner' },
+        full: { type: 'boolean', description: 'Set true to make a canvas of layers (scenes as editable data in props.json) instead of custom code' },
         review: { type: 'boolean', description: 'Run the renderer design review before answering, and feed its errors back to the model (slower; the default of false leaves the composition unchecked)' },
         strict: { type: 'boolean', description: 'Refuse an answer that only became usable because it was repaired (invented animation property, unusable keyframe value) instead of quietly accepting it' },
         sources: { type: 'array', description: 'Material the script may quote: pasted notes, a dataset, a report. The prompt itself is always source "brief".', items: { type: 'object', properties: { title: { type: 'string' }, url: { type: 'string' }, text: { type: 'string' } }, required: ['text'] } },
@@ -218,14 +217,6 @@ const TOOLS = [
     }
   },
   {
-    name: 'motionrender_list_blocks',
-    description: 'List the scene blocks and colour themes built into MotionRender.',
-    inputSchema: {
-      type: 'object',
-      properties: {}
-    }
-  },
-  {
     name: 'motionrender_refine_video',
     description: 'Needs an AI model key (GROQ_API_KEY or another provider): the engine writes the video with that model. An agent that writes the video itself should use motionrender_make_video instead. Apply natural language edits to an existing video.tsx (or its folder) or composition.json (e.g. "make the title larger and change accent color to gold"); a revision is kept for a video.tsx.',
     inputSchema: {
@@ -404,10 +395,10 @@ async function handleToolCall(name: string, args: Record<string, any>) {
 
       const result = await composeSmart(provider, options, {
         full: Boolean(args.full),
-      });
+      }, true);   // this server runs on the user's own machine, so the video is written as custom code
 
-      // A video is a folder with video.tsx and props.json (no composition.json): the scenes are data in props.json, drawn by a small generated viewer.
-      const saved = await saveComposed(folderName, result.composition, { force: true });
+      // A video is a folder with video.tsx and props.json (no composition.json): the code the model wrote, or scenes as data drawn by a small generated viewer.
+      const saved = await saveJobProject(folderName, result, { force: true });
       const compPath = saved.file;
       result.warnings.push(...saved.warnings);
       await saveRevision(compPath, { kind: 'compose', label: prompt.slice(0, 160), brief: prompt.slice(0, 4000), provider: provider.id, model: provider.model, attempts: result.attempts });
@@ -613,26 +604,6 @@ Next actions you can take:
         assets: composition.assets,
         script: composition.content,
         media: measured
-      };
-
-      return {
-        content: [{
-          type: 'text',
-          text: JSON.stringify(summary, null, 2)
-        }],
-        isError: false
-      };
-    }
-
-    case 'motionrender_list_blocks': {
-      const themes = await listThemes();
-      const blocks = blockCatalog();
-
-      const summary = {
-        themes: themes.map(th => ({ id: th.id, name: th.name, variables: (th as any).variables })),
-        sceneBlocksCount: blocks.length,
-        // Each block as React source to copy (`mr add <id>`), or an entry in a block project's props.json (`{ block: id, props, frames }`); params say what it is filled in with.
-        blocks: blocks.map(block => ({ id: block.id, name: block.name, description: block.description, category: block.category, kind: block.kind, durationFrames: block.durationFrames, params: Object.fromEntries(Object.entries(block.params ?? {}).map(([name, param]: [string, any]) => [name, { type: param.type, default: param.default, ...(param.description ? { description: param.description } : {}) }])) }))
       };
 
       return {

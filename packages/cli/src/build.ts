@@ -5,7 +5,8 @@
 // every frame, and the composition holds one `react` layer pointing at it.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { blocksRemoved } from './removed';
 import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compositionJsonSchema, describeError, loadComposition } from '@ove/core';
@@ -14,6 +15,16 @@ import { selfClockedLibraries } from './own-clock.js';
 import { buildManifest, clipsToLayers, type ManifestMode, type ProgramManifest } from '@ove/program';
 
 /** Bundles a React video: the component for the browser (the render function the `react` layer calls) and, separately, its exports for Node. */
+/** Writes a file so that nobody ever reads half of it: two commands may build the same video at once, and a render that read a bundle while it was being rewritten found no component in it. */
+async function writeWhole(file: string, text: string): Promise<void> {
+  if ((await readFile(file, 'utf8').catch(() => undefined)) === text) return;
+  const part = `${file}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`;
+  await writeFile(part, text);
+  // Windows refuses to replace a file somebody has open: wait a moment and try again before writing in place.
+  for (let attempt = 0; attempt < 10; attempt++) { try { await rename(part, file); return; } catch { await new Promise(done => setTimeout(done, 50)); } }
+  await writeFile(file, text); await rm(part, { force: true });
+}
+
 /** The path of the esbuild that sits in `dir`'s own node_modules, or undefined when the project has none. */
 export function projectEsbuildPath(dir: string): string | undefined {
   try { return createRequire(resolve(dir, 'noop.js')).resolve('esbuild'); } catch { return undefined; }
@@ -72,10 +83,6 @@ export async function buildReact(source: string, output: string, options: { emit
     ? fileURLToPath(new URL('./three.js', import.meta.url))
     : fileURLToPath(new URL('../../react/src/three.tsx', import.meta.url));
 
-  // The blocks and BlockProject (a video made of a list of blocks, as data): its own file, so a video that does not import it does not carry them.
-  const blocksEntry = existsSync(fileURLToPath(new URL('./blocks.js', import.meta.url)))
-    ? fileURLToPath(new URL('./blocks.js', import.meta.url))
-    : fileURLToPath(new URL('../../blocks/src/index.ts', import.meta.url));
 
   // A video written outside any project (a generated one in a scratch folder) has no node_modules of its own: fall back to the react
   // this install resolves, so `import 'react'` works wherever the file lives. A project's own copy still wins, as it is looked up first.
@@ -105,11 +112,11 @@ export async function buildReact(source: string, output: string, options: { emit
       'motionrender/react': reactEntry,
       'motionrender/world': worldEntry,
       'motionrender/three': threeEntry,
-      'motionrender/blocks': blocksEntry,
     },
     loader: { '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl', '.otf': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.jpeg': 'dataurl', '.gif': 'dataurl', '.webp': 'dataurl', '.svg': 'dataurl' } as Record<string, 'dataurl'>,
   };
   const failed = (error: unknown) => { const errors = (error as any)?.errors as { text: string; location?: { file: string; line: number } }[] | undefined; return new Error(errors?.length ? errors.map(e => `${e.location ? `${e.location.file}:${e.location.line}: ` : ''}${e.text}`).join('\n') : (error as Error).message); };
+  if (/from\s+['"]motionrender\/blocks['"]/.test(await readFile(source, 'utf8').catch(() => ''))) throw new Error(`${source} is made of blocks. ${blocksRemoved}`);
   const abs = source.replace(/\\/g, '/');
   // Node side: the module's exports (config, layers), with everything bundled in so nothing else has to resolve.
   let exported: Record<string, any>;
@@ -239,7 +246,7 @@ export const __discover = (props, cfg) => { const s = globalThis.__oveReact, fou
   let composition;
   try { composition = loadComposition(raw); } catch (error) { throw new Error(`The video does not pass the schema:\n${describeError(error)}`); }
   await mkdir(dirname(output), { recursive: true });
-  await writeFile(resolve(dirname(output), bundleName), bundle);
+  await writeWhole(resolve(dirname(output), bundleName), bundle);
   await writeFile(resolve(dirname(output), 'manifest.json'), JSON.stringify({ found: found?.mode ?? 'none', ...manifest }, null, 2) + '\n');
   const built: BuiltReact = { raw, manifest, found: found?.mode ?? 'none', ...(found?.note ? { note: found.note } : {}) };
   if (options.emit === 'program' && process.env.MR_WRITE_COMPOSITION !== '1') return built;

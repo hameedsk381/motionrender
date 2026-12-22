@@ -49,27 +49,25 @@ describe('a request the provider calls too large', () => {
 
 describe('planning for a provider with a small request limit', () => {
   const beat = { name: 'Hook', onScreen: 'the headline springs in', seconds: 6 };
-  const big = buildRegistry({
-    blocks: Array.from({ length: 20 }, (_, i) => ({ id: `block-${i}`, name: `Block ${i}`, description: 'A scene block', category: 'scene', kind: 'scene' as const, durationFrames: 90 })),
-  });
+  const big = buildRegistry();
   const options: PlanOptions = { brief: 'a product intro', width: 1080, height: 1080, fps: 30, durationSeconds: 6, registry: big };
   const plan = { path: 'json', beats: [beat] };
   const scripted = (id = 'fake') => { const seen: ChatMessage[][] = []; const provider: AiProvider & { seen: ChatMessage[][] } = { id, model: 'm', baseUrl: 'fake://', seen, chat: async messages => { seen.push(messages); return JSON.stringify(plan); } }; return provider; };
   const systemOf = (provider: { seen: ChatMessage[][] }) => String(provider.seen[0]![0]!.content);
 
-  it('sends names and one short line each, with no blocks, sounds or parameter lists', async () => {
+  it('sends names and one short line each, with no sounds or parameter lists', async () => {
     const full = scripted(), short = scripted();
     await planBuild(full, options); await planBuild(short, { ...options, compact: true });
-    expect(systemOf(full)).toContain('block-3'); expect(systemOf(full)).toContain('Sounds:');
-    expect(systemOf(short)).not.toContain('block-3'); expect(systemOf(short)).not.toContain('values:'); expect(systemOf(short)).not.toContain('Sounds:'); expect(systemOf(full)).toContain('Sounds:');
+    expect(systemOf(full)).toContain('Sounds:');
+    expect(systemOf(short)).not.toContain('values:'); expect(systemOf(short)).not.toContain('Sounds:'); expect(systemOf(full)).toContain('Sounds:');
     expect(systemOf(short)).toContain('GlassCard');
-    expect(systemOf(short).length).toBeLessThan(systemOf(full).length * 0.75);
+    expect(systemOf(short).length).toBeLessThan(systemOf(full).length * 0.85);
   });
 
   it('does that by itself for Groq', async () => {
     const provider = scripted('groq');
     await planBuild(provider, options);
-    expect(systemOf(provider)).not.toContain('block-3');
+    expect(systemOf(provider)).not.toContain('Sounds:');
   });
 
   it('retries once with the short list, without using an attempt, when a provider says the request was too large', async () => {
@@ -81,7 +79,7 @@ describe('planning for a provider with a small request limit', () => {
     } };
     const result = await planBuild(provider, { ...options, maxAttempts: 1, onProgress: message => progress.push(message) });
     expect(result?.path).toBe('json');
-    expect(seen[0]).toContain('block-3'); expect(seen[1]).not.toContain('block-3');
+    expect(seen[0]).toContain('Sounds:'); expect(seen[1]).not.toContain('Sounds:');
     expect(progress.some(message => message.includes('shorter capability list'))).toBe(true);
   });
 

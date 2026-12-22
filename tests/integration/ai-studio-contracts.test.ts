@@ -28,10 +28,10 @@ afterAll(async () => { await studio?.close(); if (root) await rm(root, { recursi
 
 describe('studio API follows @ove/contracts', () => {
   it('sends the shapes the schemas describe', async () => {
-    const blank = await post('/api/project/blank', { name: 'Contract check', aspect: '1:1', layers: true });
+    const blank = await post('/api/project/blank', { name: 'Contract check', aspect: '1:1' });
     expect(blank.status).toBe(200); const id = blank.json.id as string;
     const library = librarySchema.parse(await get('/api/library'));
-    expect(library.blocks.length).toBeGreaterThan(10);
+    expect(library.fonts.length).toBeGreaterThan(10);
     await fillCanvas(join(root, id), { name: 'Contract check', width: 1080, height: 1080 });
     expect((await post('/api/variables', { id, values: { accent: '#ff8800' } })).status).toBe(200);
     expect(projectListSchema.parse(await get('/api/projects')).projects).toHaveLength(1);
@@ -61,8 +61,8 @@ describe('studio API follows @ove/contracts', () => {
   it('answers a request that breaks its schema with a 400 and the first problem, in the error shape', async () => {
     const id = (await get('/api/projects')).projects[0].id as string;
     for (const [path, body, message] of [
-      ['/api/project/rename', { id, name: '   ' }, /name is required/], ['/api/variables', { id }, /expected record|values|Invalid input/i], ['/api/theme', { id }, /theme is required/],
-      ['/api/text', { id, path: 'scenes[0].layers[0]', content: '' }, /text is required/], ['/api/add-block', { id }, /block is required/], ['/api/restore', { file: `${id}/composition.json`, n: 0 }, /too small|>=1|Invalid/i],
+      ['/api/project/rename', { id, name: '   ' }, /name is required/], ['/api/variables', { id }, /expected record|values|Invalid input/i],
+      ['/api/text', { id, path: 'scenes[0].layers[0]', content: '' }, /text is required/], ['/api/restore', { file: `${id}/composition.json`, n: 0 }, /too small|>=1|Invalid/i],
       ['/api/project/new', {}, /name is required|Invalid input/i],
     ] as const) {
       const reply = await post(path, body);

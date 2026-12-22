@@ -1,14 +1,10 @@
-// What the CLI offers the router in @ove/ai: the capability list built from its own block catalogue, and, on a machine that runs the video
+// What the CLI offers the router in @ove/ai: the capability list, and, on a machine that runs the video
 // itself, the React authoring route.
-import { blockCatalog } from './blocks';
 import { reactFromPlan } from './react-video';
 import { buildRegistry, composeSmart as routeComposition, type AiProvider, type ComposeOptions, type ComposeSource, type Registry, type SmartMode, type SmartResult } from '@ove/ai';
 
-/** The capability registry built from this package's own catalogue (blocks) plus the built-in effects, sounds and React kit @ove/ai adds. Read by the planner and `ove ai capabilities`. */
-export async function cliRegistry(): Promise<Registry> {
-  const blocks = blockCatalog();
-  return buildRegistry({ blocks: blocks.map(block => ({ id: block.id, name: block.name, description: block.description, category: block.category, kind: block.kind, durationFrames: block.durationFrames })) });
-}
+/** The built-in effects, moves, sounds and React kit the planner chooses from. Read by the planner and `ove ai capabilities`. */
+export const cliRegistry = async (): Promise<Registry> => buildRegistry();
 
 export const cliComposeSource: ComposeSource = { registry: cliRegistry };
 

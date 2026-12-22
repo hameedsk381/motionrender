@@ -9,7 +9,6 @@ import { Making } from './pages/Making';
 import { Editor } from './pages/Editor';
 import { Generation } from './pages/Generation';
 import { Home } from './pages/Home';
-import { Assets } from './pages/Assets';
 import { Explainer } from './pages/Explainer';
 import { Settings } from './pages/Library';
 import { ProductionPlan } from './pages/ProductionPlan';
@@ -26,7 +25,6 @@ import {
   FolderIcon,
   GlobeIcon,
   HomeIcon,
-  ImagesIcon,
   MenuIcon,
   MoonIcon,
   PlusIcon,
@@ -90,7 +88,6 @@ const nav = [
   ['playground', '#/playground', 'Playground', SlidersIcon] as const,
   ['explainer', '#/explainer', 'Explainer', SparklesIcon] as const,
   ['projects', '#/projects', 'Projects', FilmIcon] as const,
-  ['library', '#/library', 'Assets', ImagesIcon] as const,
   ['generation', '#/generation', 'Activity', ClockIcon] as const,
   ['showcase', '#/discover', 'Discover', CompassIcon] as const,
 ];
@@ -100,7 +97,6 @@ const sections: Record<Route['name'], string> = {
   showcase: 'Discover',
   playground: 'Playground',
   projects: 'Projects',
-  library: 'Assets',
   generation: 'Activity',
   explainer: 'Explainer',
   settings: 'Settings',
@@ -298,8 +294,6 @@ export function App() {
         <Editor key={route.id} id={route.id} tab={route.tab} />
       ) : route.name === 'explainer' ? (
         <Explainer />
-      ) : route.name === 'library' ? (
-        <Assets />
       ) : route.name === 'settings' ? (
         <Settings />
       ) : route.name === 'notfound' ? (
@@ -353,8 +347,8 @@ export function App() {
               </div>
             ) : null}
 
-            {/* One filled button per view: only Discover and Assets have no primary action of their own, so the global shortcut steps back everywhere else. */}
-            <a className={`btn ${['showcase', 'library'].includes(route.name) ? 'primary' : 'secondary'} sm`} href="#/new">
+            {/* One filled button per view: only Discover has no primary action of its own, so the global shortcut steps back everywhere else. */}
+            <a className={`btn ${route.name === 'showcase' ? 'primary' : 'secondary'} sm`} href="#/new">
               <PlusIcon size={14} />
               <span>New video</span>
             </a>

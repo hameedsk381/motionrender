@@ -34,6 +34,8 @@ export type CritiqueOptions = {
 
 const readyScore = 8;
 const maxProblems = 4;
+/** Evenly spaced places in a video, clear of its first and last moments. */
+const spread = (count: number) => Array.from({ length: count }, (_, index) => 0.15 + (0.75 * index) / (count - 1));
 const oneLine = (value: unknown, max: number): string => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 /**
@@ -64,14 +66,14 @@ export function readCritique(reply: unknown, labels: string[]): { critique?: Cri
   return { problems: [], critique: { score: clamped, ready, problems, seen } };
 }
 
-/** The frames worth looking at: a settled moment in each scene, or evenly spread moments when one scene holds the whole video. */
-export function critiqueFrameNumbers(composition: Pick<Composition, 'scenes' | 'durationFrames' | 'fps'>, max = 5): { frame: number; label: string }[] {
+/** The frames worth looking at: a settled moment in each scene, or moments through the video when one scene holds all of it (as custom code does): the more the longer it runs, about one every 4 s. */
+export function critiqueFrameNumbers(composition: Pick<Composition, 'scenes' | 'durationFrames' | 'fps'>, max = 8): { frame: number; label: string }[] {
   const last = Math.max(0, composition.durationFrames - 1);
   const scenes = composition.scenes.filter(scene => scene.id !== 'narration' && scene.id !== 'captions');
   const at = (frame: number) => Math.max(0, Math.min(last, Math.round(frame)));
   const picks: { frame: number; name?: string }[] = scenes.length >= 2
     ? scenes.map(scene => ({ frame: at(scene.startFrame + scene.durationFrames * 0.65), name: scene.name }))
-    : [0.15, 0.4, 0.65, 0.9].map(fraction => ({ frame: at(composition.durationFrames * fraction) }));
+    : spread(Math.max(4, Math.min(max, Math.round(composition.durationFrames / composition.fps / 4)))).map(fraction => ({ frame: at(composition.durationFrames * fraction) }));
   const chosen = picks.length <= max ? picks : Array.from({ length: max }, (_, index) => picks[Math.round(index * (picks.length - 1) / (max - 1))]!);
   return chosen.map((pick, index) => ({ frame: pick.frame, label: `${index + 1}. ${pick.name ? `${pick.name}, ` : ''}frame ${pick.frame} (${(pick.frame / composition.fps).toFixed(1)} s)` }));
 }
@@ -91,7 +93,9 @@ Judge, in this order:
 4. Composition: the whole frame is used; balance, margins and spacing are deliberate; nothing is cramped, floating or empty without reason.
 5. Type: legible, not clipped, set with intent.
 6. Consistency: the frames read as one piece.
-7. Does each frame show what its beat says?
+7. Does each frame show what its beat says? A card that only prints the words is a slide, not a film: say what should be drawn instead.
+8. Is something carried through? Look for one element that stays from the first frame to the last and changes its role. Unrelated scenes one after another are a problem.
+9. Is anything meant to be whole cut off by the edge of the frame, or on top of something it should not cover? Check words made of shapes or dots too: the automatic checks cannot read those.
 Rules: ready is true only when the score is ${readyScore} or more and no problem matters. Give at most ${maxProblems} problems, most important first. Each fix must name something to change (a size, a colour, a layout, an element, a move), never "improve it". Do not praise. A blank or unreadable frame is a problem.`;
 
 function userContent(options: CritiqueOptions): any[] {

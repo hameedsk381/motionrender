@@ -115,15 +115,13 @@ describe('one account cannot reach another', () => {
   it('keeps projects, files, history, thumbnails and uploads apart', async () => {
     await alice.post('/api/auth/signup', { email: 'alice2@example.com', password }); await bob.post('/api/auth/signup', { email: 'bob2@example.com', password });
     project = (await alice.post('/api/project/blank', { name: 'Private Plan' })).json.id;
-    const block = (await alice.get('/api/library')).json.blocks.find((b: any) => b.kind === 'scene');
-    expect((await alice.post('/api/add-block', { id: project, block: block.id })).json.error).toMatch(/made of blocks/);   // a hosted project is a canvas of layers
     expect((await alice.call('POST', `/api/upload?project=${project}&name=logo.png`, undefined, {}, png)).json.assets).toHaveLength(1);
     expect((await alice.get(`/files/${project}/assets/logo.png`)).status).toBe(200);
 
     expect((await bob.get('/api/projects')).json.projects).toEqual([]);
     for (const path of [`/api/project?id=${project}`, `/api/history?file=${project}/composition.json`, `/api/thumb?id=${project}`, `/files/${project}/composition.json`, `/files/${project}/assets/logo.png`]) expect((await bob.get(path)).status, path).toBeGreaterThanOrEqual(400);
     for (const [path, body] of [['/api/project/rename', { id: project, name: 'Mine now' }], ['/api/project/duplicate', { id: project }], ['/api/project/delete', { id: project }], ['/api/variables', { id: project, values: {} }],
-      ['/api/theme', { id: project, theme: 'midnight' }], ['/api/add-block', { id: project, block: block.id }], ['/api/restore', { file: `${project}/composition.json`, n: 1 }], ['/api/render', { file: `${project}/composition.json` }], ['/api/refine', { file: `${project}/composition.json`, instruction: 'x' }], ['/api/text', { id: project, path: 'scenes[0].layers[0]', content: 'x' }], ['/api/texts', { id: project, edits: [{ path: 'scenes[0].layers[0]', content: 'x' }] }], ['/api/layer/snap', { id: project, moves: [{ path: 'scenes[0].layers[0]', dx: 1, dy: 1 }] }], ['/api/blocks/props', { id: project, edits: [{ path: 'scenes[0].layers[0]', values: { value: 'x' } }] }], ['/api/asset/use', { id: project, name: 'logo.png', as: 'background' }], ['/api/asset/delete', { id: project, name: 'logo.png', force: true }]] as const) {
+      ['/api/scene/add', { id: project }], ['/api/restore', { file: `${project}/composition.json`, n: 1 }], ['/api/render', { file: `${project}/composition.json` }], ['/api/refine', { file: `${project}/composition.json`, instruction: 'x' }], ['/api/text', { id: project, path: 'scenes[0].layers[0]', content: 'x' }], ['/api/texts', { id: project, edits: [{ path: 'scenes[0].layers[0]', content: 'x' }] }], ['/api/layer/snap', { id: project, moves: [{ path: 'scenes[0].layers[0]', dx: 1, dy: 1 }] }], ['/api/blocks/props', { id: project, edits: [{ path: 'scenes[0].layers[0]', values: { value: 'x' } }] }], ['/api/asset/use', { id: project, name: 'logo.png', as: 'background' }], ['/api/asset/delete', { id: project, name: 'logo.png', force: true }]] as const) {
       const reply = await bob.post(path, body); expect(reply.status, path).toBe(400); expect(reply.json.error, path).toMatch(/no project|must be inside|not valid/i);
     }
     expect((await bob.call('POST', `/api/upload?project=${project}&name=evil.png`, undefined, {}, png)).status).toBe(400);

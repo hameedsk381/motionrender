@@ -45,7 +45,7 @@ describe('what the skill changes', () => {
   it('puts the motion rules in the planner prompt', async () => {
     const seen: ChatMessage[][] = [];
     const provider: AiProvider = { id: 'fake', model: 'm', baseUrl: 'fake://', chat: async messages => { seen.push(messages); return JSON.stringify({ path: 'json', beats: [{ name: 'Hook', onScreen: 'the headline', seconds: 6 }] }); } };
-    await planBuild(provider, { brief: 'a launch', width: 1080, height: 1080, fps: 30, durationSeconds: 6, registry: buildRegistry({}) });
+    await planBuild(provider, { brief: 'a launch', width: 1080, height: 1080, fps: 30, durationSeconds: 6, registry: buildRegistry() });
     const text = String(seen[0]![0]!.content);
     expect(text).toContain('Motion craft');
     expect(text).toContain('never linear easing');

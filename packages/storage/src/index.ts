@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, join, relative as relativePath, resolve, sep } from 'node:path';
 import { ensureBaseline, listRevisions, readRevisionRaw, restoreRevision, saveRevision, type Revision, type RevisionMeta } from './history';
-import { blocksSource, blocksSummary, documentKind, narrationBlock, newBlocksData, overlayNarration, readPropsFile, stripNarration, viewerFor, type BlockMeta, type BlocksData, type DocKind } from './project-doc';
+import { documentKind, narrationBlock, overlayNarration, readPropsFile, stripNarration, viewerFor, type DocKind } from './project-doc';
 
 export * from './history';
 export * from './project-doc';
@@ -57,7 +57,7 @@ export interface ProjectStore {
   putAsset(who: Principal, id: string, name: string, bytes: Buffer, credit?: StockCredit): Promise<StoredAsset[]>;
   /** Removes one uploaded media file and returns what is left. */
   deleteAsset(who: Principal, id: string, name: string): Promise<StoredAsset[]>;
-  /** A file the product itself ships that a project's layers draw from (a block's React bundle). Never reachable from an upload: only a named bundle, written by the server. */
+  /** A file the product itself ships that a project's layers draw from. Never reachable from an upload: only a named bundle, written by the server. */
   /** The saved thumbnail, only while it is newer than the composition. */
   thumb(who: Principal, id: string): Promise<Buffer | undefined>;
   putThumb(who: Principal, id: string, png: Buffer): Promise<void>;
@@ -88,10 +88,7 @@ export type StoreOptions = {
   build?: (videoFile: string) => Promise<any>;
   /** Problems with drawing this composition as a React video; none means a project may be kept as video.tsx + props.json. Without it, the store writes composition.json. */
   problems?: (composition: any) => string[];
-  /** The blocks a video made of blocks can use (id, params, default length): read without loading any React. Without it the store does not make block projects. */
-  catalog?: () => BlockMeta[];
 };
-const blocksError = () => new Error('This video is a list of blocks: change its blocks (add, remove, move, set their settings), not its scene data');
 const codeError = () => new Error('This video is code (video.tsx), so it is edited as code, not as scene data');
 
 export class FsProjectStore implements ProjectStore {
@@ -147,7 +144,7 @@ export class FsProjectStore implements ProjectStore {
     if (meta) await saveRevision(file, meta);
   }
   /** The file that holds the project's video: video.tsx for a React video, composition.json otherwise. */
-  async docFile(dir: string) { const kind = await documentKind(dir); return join(dir, kind === 'data' || kind === 'blocks' || kind === 'code' ? 'video.tsx' : 'composition.json'); }
+  async docFile(dir: string) { const kind = await documentKind(dir); return join(dir, kind === 'data' || kind === 'code' ? 'video.tsx' : 'composition.json'); }
   /** When the video (any of the files that make it) last changed. */
   private async docModified(dir: string) {
     const times = await Promise.all(['composition.json', 'video.tsx', 'props.json'].map(name => stat(join(dir, name)).then(info => info.mtimeMs, () => 0)));
@@ -157,22 +154,19 @@ export class FsProjectStore implements ProjectStore {
   async readDoc(dir: string): Promise<any> {
     const kind = await documentKind(dir);
     if (kind === 'data') { const props = await readPropsFile(dir); return overlayNarration(props.composition!, props.narration); }
-    if (kind === 'blocks') { const props = await readPropsFile(dir); return blocksSummary(props.blocks as BlocksData, this.options.catalog?.() ?? []); }   // a summary (size, length, scenes) for lists; readBuilt draws it
     if (kind === 'code') { if (!this.options.build) throw codeError(); return this.options.build(join(dir, 'video.tsx')); }
     return this.readJson(join(dir, 'composition.json'));
   }
   /** The composition to render: a React video is built (its bundle and sound found), anything else is read as it is. */
   async readBuilt(dir: string): Promise<any> {
     const kind = await documentKind(dir);
-    if ((kind === 'data' || kind === 'code' || kind === 'blocks') && this.options.build) return this.options.build(join(dir, 'video.tsx'));
-    if (kind === 'blocks') throw new Error('Drawing a video made of blocks needs the builder, which this server does not have');
+    if ((kind === 'data' || kind === 'code') && this.options.build) return this.options.build(join(dir, 'video.tsx'));
     return this.readDoc(dir);
   }
   /** Saves an edited composition: into props.json for a data project (falling back to composition.json when the viewer cannot draw it), composition.json otherwise. A code video is never rewritten as data. */
   async writeDoc(dir: string, raw: any, meta?: RevisionMeta) {
     const kind = await documentKind(dir), json = () => this.writeJson(join(dir, 'composition.json'), raw, meta);
     if (kind === 'code') throw codeError();
-    if (kind === 'blocks') throw blocksError();
     if (kind === 'json') return json();
     const drawable = !!this.options.problems && !this.options.problems(raw).length;
     if (kind === 'none') {
@@ -207,26 +201,6 @@ export class FsProjectStore implements ProjectStore {
     await writeFile(join(dir, 'props.json'), JSON.stringify({ ...props, narration: narrationBlock(narrated, props.narration) }, null, 2) + '\n');
     if (meta) await saveRevision(video, meta);
   }
-  /** The blocks of a video made of blocks (props.blocks). */
-  async readBlocks(dir: string): Promise<BlocksData> {
-    if ((await documentKind(dir)) !== 'blocks') throw new Error('This video is not a list of blocks');
-    return JSON.parse(JSON.stringify((await readPropsFile(dir)).blocks));
-  }
-  /** Saves edited blocks as one change (kept as a numbered revision of video.tsx + props.json). */
-  async writeBlocks(dir: string, blocks: BlocksData, meta?: RevisionMeta) {
-    if ((await documentKind(dir)) !== 'blocks') throw new Error('This video is not a list of blocks');
-    const video = join(dir, 'video.tsx'), props = await readPropsFile(dir);
-    if (meta) await ensureBaseline(video);
-    await writeFile(join(dir, 'props.json'), JSON.stringify({ ...props, blocks }, null, 2) + '\n');
-    if (meta) await saveRevision(video, meta);
-  }
-  /** Starts an empty video made of blocks in a project folder. Only where the store knows the blocks and can build them to draw (a catalog and a builder were given): a server that cannot draw them keeps making scene data. */
-  get makesBlockProjects() { return !!this.options.catalog && !!this.options.build; }
-  async createBlocks(who: Principal, id: string, canvas: { name: string; width: number; height: number; fps: number }) {
-    const dir = this.projectDir(who, id); await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, 'video.tsx'), blocksSource);
-    await writeFile(join(dir, 'props.json'), JSON.stringify({ blocks: newBlocksData(canvas.name, canvas.width, canvas.height, canvas.fps) }, null, 2) + '\n');
-  }
   async readRaw(who: Principal, id: string) { return this.readDoc(this.projectDir(who, id)); }
   async writeRaw(who: Principal, id: string, raw: unknown, meta?: RevisionMeta) { await this.writeDoc(this.projectDir(who, id), raw, meta); }
   async readProduction(who: Principal, id: string) {
@@ -253,12 +227,11 @@ export class FsProjectStore implements ProjectStore {
   }
 
   async duplicate(who: Principal, id: string, rename: (raw: any) => any) {
-    const kind = await this.kind(who, id), raw = kind === 'code' || kind === 'blocks' ? undefined : await this.readRaw(who, id), copy = await this.create(who, `${id.replace(/-\d+$/, '')}-copy`);
+    const kind = await this.kind(who, id), raw = kind === 'code' ? undefined : await this.readRaw(who, id), copy = await this.create(who, `${id.replace(/-\d+$/, '')}-copy`);
     // History, the saved thumbnail and the build folder belong to the original.
     await cp(this.projectDir(who, id), this.projectDir(who, copy), { recursive: true, filter: source => !/[\\/](history|\.studio|\.motionrender)([\\/]|$)/.test(source) });
     const target = this.projectDir(who, copy);
     if (kind === 'data') { const props = await readPropsFile(target); const renamed = rename(props.composition); await writeFile(join(target, 'props.json'), JSON.stringify({ ...props, composition: renamed }, null, 2) + '\n'); await writeFile(join(target, 'video.tsx'), viewerFor(renamed)); }
-    else if (kind === 'blocks') { const props = await readPropsFile(target), blocks = props.blocks as BlocksData; blocks.config = { ...(blocks.config ?? {}), name: rename({ name: blocks.config?.name ?? id }).name }; await writeFile(join(target, 'props.json'), JSON.stringify({ ...props, blocks }, null, 2) + '\n'); }
     else if (kind === 'json') await writeFile(join(target, 'composition.json'), JSON.stringify(rename(raw), null, 2) + '\n');
     return copy;
   }
@@ -344,7 +317,6 @@ export class FsProjectStore implements ProjectStore {
     if (!found || typeof found.raw?.['video.tsx'] !== 'string') return found;
     // A React video's revision holds video.tsx and props.json; what the studio compares is the scenes.
     let props: any; try { props = JSON.parse(found.raw['props.json'] ?? 'null'); } catch { props = undefined; }
-    if (props?.blocks) return { raw: { ...blocksSummary(props.blocks, this.options.catalog?.() ?? []), blocks: props.blocks }, revision: found.revision };
     return props?.composition ? { raw: overlayNarration(props.composition, props.narration), revision: found.revision } : found;
   }
   restore(who: Principal, id: string, n: number, file: ProjectFile = 'composition.json') { this.check(who, id, file); return this.history(who, id, file).then(history => restoreRevision(history, n)); }

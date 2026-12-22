@@ -1,11 +1,11 @@
-import { adaptAspectRequest, arrangeBlocksRequest, addBlockRequest, idRequest, layerPatchRequest, newProjectRequest, parseRequest, renameRequest, assetDeleteRequest, assetUseRequest, blockPropsRequest, restoreRequest, snapRequest, textRequest, textsRequest, themeRequest, variablesRequest } from '@ove/contracts';
-import { canvasFor, optionalNumber, textOf } from '@ove/jobs';
+import { adaptAspectRequest, addSceneRequest, idRequest, layerPatchRequest, newProjectRequest, parseRequest, renameRequest, assetDeleteRequest, assetUseRequest, blockPropsRequest, restoreRequest, snapRequest, textRequest, textsRequest, variablesRequest } from '@ove/contracts';
+import { canvasFor, textOf } from '@ove/jobs';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { adaptCompositionAspect, measureMedia, loadComposition } from '@ove/core';
-import { explainerLooks, fontIds, resolveVariables, variablesSchema } from '@ove/schema';
+import { fontIds, resolveVariables, variablesSchema } from '@ove/schema';
 import { assertSourcesConfined, distillBrandPack, scrapeWebsiteBrand } from '@ove/ai';
-import { addBlockInstance, blockList, blockSlots as instanceSlots, blocksSummary, moveBlockInstance, removeBlockInstance, setBlockInstanceProps, type BlockMeta, type BlocksData, type ProjectFile, type RevisionMeta } from '@ove/storage';
+import type { ProjectFile, RevisionMeta } from '@ove/storage';
 import { listProjects, projectMode, projectVariables, setVariableValues, textLayers } from '../projects';
 import { readBytes } from '../http';
 import { assertPublicHttpUrl } from '../url-guard';
@@ -30,7 +30,7 @@ const setText = (layer: any, content: string) => {
 };
 
 /**
- * The blocks placed in a video ({ use, with }) and the settings each can be given, read from the file as written. A setting that is
+ * The components placed in a video ({ use, with }) and the settings each can be given, read from the file as written. A setting that is
  * wired to a template variable ({{name}}) is left out: it is edited as that variable.
  */
 const blockSlots = (raw: any) => {
@@ -68,25 +68,6 @@ export function projectRoutes(): Route[] {
     return name;
   };
 
-  // A video made of blocks (props.json) is edited as a list of block instances; its scenes are not data a request can walk by path.
-  const catalogOf = async (c: Ctx): Promise<BlockMeta[]> => (await c.deps.library.listBlocks()) as BlockMeta[];
-  const blocksDetail = async (c: Ctx, id: string) => {
-    const { store } = c.deps, { dir } = await store.workdir(c.who, id), data = await store.readBlocks(dir), catalog = await catalogOf(c), list = blockList(data, catalog), summary = blocksSummary(data, catalog);
-    // Drawing it needs the builder (the local studio has it); without one the editor still lists and edits the blocks, and the preview says so.
-    const built = store.options.build ? await freshBundles(await store.readBuilt(dir), dir) : summary;
-    return {
-      id, name: String(summary.name), width: summary.width, height: summary.height, fps: summary.fps, durationFrames: summary.durationFrames, mode: 'finished' as const,
-      scenes: summary.scenes.map((scene: any) => ({ id: scene.id, name: scene.name, startFrame: scene.startFrame, durationFrames: scene.durationFrames })),
-      variables: [], theme: {}, texts: [], assets: (await store.assets(c.who, id)).map(asset => ({ ...asset, uses: 0 })), revisions: (await store.revisions(c.who, id)).length,
-      blocks: instanceSlots(data, catalog), project: 'blocks' as const, blockList: list.items, blockTheme: typeof data.theme === 'string' ? data.theme : undefined,
-      source: { raw: built, media: store.options.build ? await measureMedia(built, dir) : {}, base: `/files/${id}/` },
-    };
-  };
-  // Edits a video made of blocks: reads its blocks, lets the edit change them, saves them as one revision.
-  const editBlocks = async (c: Ctx, id: string, meta: RevisionMeta, change: (data: BlocksData, catalog: BlockMeta[]) => unknown) => {
-    const { store } = c.deps, { dir } = await store.workdir(c.who, id), data = await store.readBlocks(dir), result = await change(data, await catalogOf(c));
-    await store.writeBlocks(dir, data, meta); return result;
-  };
   // A built video's bundle has the same name after every edit (the data is baked into it), so the Player would keep the old one: its address carries the file's time.
   const freshBundles = async (raw: any, dir: string) => {
     const walk = async (layers: any[]) => { for (const layer of layers ?? []) {
@@ -96,18 +77,16 @@ export function projectRoutes(): Route[] {
     for (const scene of raw?.scenes ?? []) await walk(scene.layers);
     return raw;
   };
-  const kindOf = (c: Ctx, id: string) => c.deps.store.kind(c.who, id);
 
   const detail = async (c: Ctx, id: string) => {
-    if (await kindOf(c, id) === 'blocks') return blocksDetail(c, id);
-    const { store, library } = c.deps, { dir } = await store.workdir(c.who, id), raw = await store.readRaw(c.who, id), composition = loadComposition(raw), mode = projectMode(raw);
+    const { store, library } = c.deps, { dir } = await store.workdir(c.who, id), code = await store.kind(c.who, id) === 'code', raw = await store.readRaw(c.who, id), composition = loadComposition(raw), mode = projectMode(raw);
     const declared = variablesSchema.parse(raw.variables ?? {}), values = resolveVariables(declared, {});
     return {
       id, name: composition.name, width: composition.width, height: composition.height, fps: composition.fps, durationFrames: composition.durationFrames, mode,
       scenes: composition.scenes.map(scene => ({ id: scene.id, name: scene.name, startFrame: scene.startFrame, durationFrames: scene.durationFrames, ...(scene.beat ? { beat: scene.beat } : {}) })),
       variables: mode === 'template' ? projectVariables(raw) : [], theme: Object.fromEntries(library.themeTokens.filter(token => token in declared).map(token => [token, values[token]])),
       texts: mode === 'finished' ? textLayers(composition) : [], assets: (await store.assets(c.who, id)).map(asset => ({ ...asset, uses: assetUses(raw, asset.name) })), revisions: (await store.revisions(c.who, id)).length, blocks: blockSlots(raw),
-      source: { raw, media: await measureMedia(raw, dir), base: `/files/${id}/` },
+      source: { media: await measureMedia(raw, dir), raw: code ? await freshBundles(raw, dir) : raw, base: `/files/${id}/` },
     };
   };
 
@@ -142,8 +121,7 @@ export function projectRoutes(): Route[] {
       c.json(200, rev);
     } },
     { method: 'GET', path: '/api/library', handle: async c => {
-      const { library } = c.deps;
-      c.json(200, { blocks: (await library.listBlocks()).map(({ layers, ...block }) => block), themes: await library.listThemes(), fonts: fontIds, looks: [...explainerLooks] });
+      c.json(200, { fonts: fontIds });
     } },
     { method: 'POST', path: '/api/upload', handle: async c => {
       const id = await existsUpload(c, c.url.searchParams.get('project')), name = textOf(c.url.searchParams.get('name'), 'name');
@@ -206,12 +184,10 @@ export function projectRoutes(): Route[] {
       c.json(200, { id: await c.deps.store.create(c.who, name) });
     } },
     { method: 'POST', path: '/api/project/blank', handle: async c => {
-      const body = await c.body(), { name, layers } = parseRequest(newProjectRequest, body), canvas = canvasFor(body), { store, library } = c.deps;
+      const body = await c.body(), { name } = parseRequest(newProjectRequest, body), canvas = canvasFor(body), { store, library } = c.deps;
       await c.deps.quotas?.beforeProject(c.who, (await store.ids(c.who)).length);
       const id = await store.create(c.who, name);
-      // Where the store knows the blocks, a new video is a list of blocks (props.json), unless an empty canvas of layers was asked for (media and text are placed on those); otherwise it is scene data.
-      if (store.makesBlockProjects && !layers) await store.createBlocks(c.who, id, { name, width: canvas.width, height: canvas.height, fps: canvas.fps });
-      else await store.writeRaw(c.who, id, library.emptyComposition(name, canvas.width, canvas.height, canvas.fps));
+      await store.writeRaw(c.who, id, library.emptyComposition(name, canvas.width, canvas.height, canvas.fps));
       c.json(200, { id });
     } },
     { method: 'POST', path: '/api/project/rename', handle: async c => {
@@ -234,15 +210,6 @@ export function projectRoutes(): Route[] {
       const request = parseRequest(variablesRequest, await c.body()), id = await exists(c, request.id);
       await writeRaw(c, id, setVariableValues(await c.deps.store.readRaw(c.who, id), request.values), { kind: 'edit', label: 'Edited the text' }); c.json(200, { ok: true });
     } },
-    { method: 'POST', path: '/api/theme', handle: async c => {
-      const request = parseRequest(themeRequest, await c.body()), id = await exists(c, request.id);
-      if (await kindOf(c, id) === 'blocks') {
-        if (!(explainerLooks as readonly string[]).includes(request.theme)) throw new Error(`"${request.theme}" is not a look. Looks: ${explainerLooks.join(', ')}`);
-        await editBlocks(c, id, { kind: 'edit', label: `Look: ${request.theme}` }, data => { data.theme = request.theme; });
-        return c.json(200, { ok: true });
-      }
-      throw new Error('A look is set on a video made of blocks. This video is a canvas of layers: set colours on its layers.');
-    } },
     { method: 'POST', path: '/api/text', handle: async c => {
       // The file as written, not the loaded composition: a template keeps its variables and components, and only this layer changes.
       const request = parseRequest(textRequest, await c.body()), id = await exists(c, request.id), composition = await c.deps.store.readRaw(c.who, id), content = request.content;
@@ -257,23 +224,19 @@ export function projectRoutes(): Route[] {
       c.json(200, { ok: true, edited: request.edits.length });
     } },
     { method: 'POST', path: '/api/blocks/props', handle: async c => {
-      // Sets the settings of placed blocks in the file as written, all in one saved change. The save checks the values against each block's declaration.
+      // Sets the settings of placed components in the file as written, all in one saved change. The save checks the values against each one's declaration.
       const request = parseRequest(blockPropsRequest, await c.body()), id = await exists(c, request.id);
-      if (await kindOf(c, id) === 'blocks') {
-        await editBlocks(c, id, { kind: 'edit', label: request.edits.length > 1 ? `Edited ${request.edits.length} blocks` : 'Edited a block' }, (data, catalog) => { for (const edit of request.edits) setBlockInstanceProps(data, catalog, edit.path, edit.values); });
-        return c.json(200, { ok: true, edited: request.edits.length });
-      }
       const composition = await c.deps.store.readRaw(c.who, id);
       for (const edit of request.edits) setAtPath(composition, edit.path, layer => {
         const def = typeof layer.use === 'string' ? composition.components?.[layer.use] : undefined;
-        if (!def?.params) throw new Error('That layer is not a block with settings');
+        if (!def?.params) throw new Error('That layer has no settings');
         layer.with = { ...(layer.with ?? {}) };
         for (const [name, value] of Object.entries(edit.values)) {
           if (!def.params[name]) throw new Error(`"${layer.use}" has no setting "${name}"`);
           layer.with[name] = def.params[name].type === 'number' ? Number(value) : value;
         }
       });
-      await writeRaw(c, id, composition, { kind: 'edit', label: request.edits.length > 1 ? `Edited ${request.edits.length} blocks` : 'Edited a block' });
+      await writeRaw(c, id, composition, { kind: 'edit', label: request.edits.length > 1 ? `Edited ${request.edits.length} parts` : 'Edited a part' });
       c.json(200, { ok: true, edited: request.edits.length });
     } },
     { method: 'POST', path: '/api/layer/snap', handle: async c => {
@@ -317,21 +280,14 @@ export function projectRoutes(): Route[] {
       await writeRaw(c, id, adapted, { kind: 'edit', label: `Adapted aspect ratio to ${request.aspect}` });
       c.json(200, { ok: true, aspect: request.aspect });
     } },
-    { method: 'POST', path: '/api/blocks/arrange', handle: async c => {
-      // Removes a block of a video made of blocks, or moves a scene to another place in the order, as one saved change.
-      const request = parseRequest(arrangeBlocksRequest, await c.body()), id = await exists(c, request.id);
-      if (await kindOf(c, id) !== 'blocks') throw new Error('This video is not made of blocks');
-      if (request.action === 'move' && request.to === undefined) throw new Error('to is required to move a scene');
-      await editBlocks(c, id, { kind: 'edit', label: request.action === 'remove' ? `Removed ${request.path}` : `Moved ${request.path} to place ${(request.to ?? 0) + 1}` }, data => (request.action === 'remove' ? removeBlockInstance(data, request.path) : moveBlockInstance(data, request.path, request.to!)));
-      c.json(200, { ok: true });
-    } },
-    { method: 'POST', path: '/api/add-block', handle: async c => {
-      const request = parseRequest(addBlockRequest, await c.body()), id = await exists(c, request.id);
-      if (await kindOf(c, id) === 'blocks') {
-        const placed = await editBlocks(c, id, { kind: 'edit', label: `Added ${request.block}` }, (data, catalog) => addBlockInstance(data, catalog, request.block, { at: optionalNumber(request.at, 'at', 0, 1e7), frames: optionalNumber(request.frames, 'frames', 1, 1e7), set: request.set ?? {} })) as { where: string; index: number };
-        return c.json(200, { placed: request.block, where: `${placed.where}[${placed.index}]` });
-      }
-      throw new Error('Blocks go in a video made of blocks. This video is a canvas of layers: make a new video (New) to build one from blocks.');
+    { method: 'POST', path: '/api/scene/add', handle: async c => {
+      // An empty scene after the last one, for media and text to be placed in.
+      const request = parseRequest(addSceneRequest, await c.body()), id = await exists(c, request.id), raw = await c.deps.store.readRaw(c.who, id);
+      const scenes: any[] = (raw.scenes ??= []), taken = new Set(scenes.map(scene => scene?.id)); let n = scenes.length + 1; while (taken.has(`scene-${n}`)) n++;
+      scenes.push({ id: `scene-${n}`, name: `Scene ${n}`, durationFrames: Math.max(1, Math.round((raw.fps ?? 30) * (request.seconds ?? 5))), layers: [] });
+      // A fixed length would hide the new scene past its end, so the length follows the scenes.
+      if (typeof raw.durationFrames === 'number') raw.durationFrames = 'auto';
+      await writeRaw(c, id, raw, { kind: 'edit', label: `Added scene ${n}` }); c.json(200, { scene: `scene-${n}` });
     } },
     { method: 'POST', path: '/api/restore', handle: async c => {
       const request = parseRequest(restoreRequest, await c.body()), id = await exists(c, request.file.split('/')[0]);

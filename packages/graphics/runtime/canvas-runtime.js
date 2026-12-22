@@ -216,17 +216,31 @@ function liveContrast(el,box,colour){const foreground=reviewRgb(colour);if(!fore
   let solid,solidBackground;for(let p=el;p;p=p.parentElement){const css=getComputedStyle(p);if(css.filter!=='none'||css.mixBlendMode!=='normal')return;const background=reviewRgb(css.backgroundColor);if(background&&(background[3]===undefined||background[3]>=.99)){solid=p;solidBackground=background;break}if(p===box)break}   // the nearest solid ancestor; a shape drawn after it and before the text takes over, below
   // Nothing solid around the text itself, but it may sit on a shape drawn before it: a button, a badge or a card made of a rectangle or circle. The last opaque, solid-filled shape before the text
   // in the page whose box holds the text's centre is what is behind it (later shapes draw over earlier ones). A shape that is faded, filtered or blended is unknowable, so none is guessed.
-  {const tr=el.getBoundingClientRect(),cx=(tr.left+tr.right)/2,cy=(tr.top+tr.bottom)/2;let behind;
+  {const tr=el.getBoundingClientRect(),cx=(tr.left+tr.right)/2,cy=(tr.top+tr.bottom)/2;let behind,behindNode;
    for(const node of box.querySelectorAll('rect,circle,ellipse,path,div')){if(node===el||node.contains(el)||el.contains(node)||!(node.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING))continue;if(solid&&!solid.contains(node)&&!(solid.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING))continue;
      const css=getComputedStyle(node),svg=node instanceof SVGElement,paint=svg?css.fill:css.backgroundColor;if(!paint||paint==='none'||paint.startsWith('url('))continue;
      const color=reviewRgb(paint);if(!color||(color[3]!==undefined&&color[3]<.99))continue;
      let faded=false;for(let q=node;q&&q!==box.parentElement;q=q.parentElement){const qs=getComputedStyle(q);if(Number(qs.opacity)<.99||qs.filter!=='none'||qs.mixBlendMode!=='normal'){faded=true;break}if(q===box)break}
-     if(faded)continue;const nr=node.getBoundingClientRect();if(nr.width>0&&nr.height>0&&cx>=nr.left&&cx<=nr.right&&cy>=nr.top&&cy<=nr.bottom)behind=color}
+     if(faded)continue;const nr=node.getBoundingClientRect();if(nr.width>0&&nr.height>0&&cx>=nr.left&&cx<=nr.right&&cy>=nr.top&&cy<=nr.bottom){behind=color;behindNode=node}}
+   // A canvas drawn after that ground and before the text is what the text sits on: read its pixels.
+   for(const canvas of [...box.querySelectorAll('canvas')].reverse()){if(!(canvas.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING))continue;const nr=canvas.getBoundingClientRect();if(!(cx>=nr.left&&cx<=nr.right&&cy>=nr.top&&cy<=nr.bottom))continue;
+     const under=behindNode??solid;if(under&&!under.contains(canvas)&&!(under.compareDocumentPosition(canvas)&Node.DOCUMENT_POSITION_FOLLOWING))continue;
+     let shown=true,plain=true;for(let q=canvas;q&&q!==box.parentElement;q=q.parentElement){const qs=getComputedStyle(q);if(qs.display==='none'||qs.visibility==='hidden'||Number(qs.opacity)<.01)shown=false;if(Number(qs.opacity)<.99||qs.filter!=='none'||qs.mixBlendMode!=='normal')plain=false;if(q===box)break}
+     if(!shown)continue;if(!plain)return;const read=canvasContrast(canvas,tr,ratio);if(read==='clear')continue;return read===undefined?undefined:finish(read)}
    if(behind)return finish(ratio(behind))}if(solidBackground)return finish(ratio(solidBackground));
   // No solid colour inside the component: the video's own ground (config.background), when it is one colour.
   const ground=globalThis.__oveGround;if(typeof ground!=='string')return;let rgb=reviewRgb(ground);
   if(!rgb){const hex=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(ground.trim());if(!hex)return;const h=hex[1].length===3?hex[1].split('').map(x=>x+x).join(''):hex[1];rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))}
   return finish(ratio(rgb))}
+// What a text over a <canvas> really sits on: the canvas's own pixels under it (the text is HTML, so it is not in them). A grid of points is read and the ratio a quarter of them fall below counts,
+// so a few dots passing under a word do not matter and a busy or pale patch does. 'clear' when the canvas is see-through there, undefined when it cannot be read (WebGL that keeps no picture, a tainted canvas).
+function canvasContrast(canvas,tr,ratio){const cr=canvas.getBoundingClientRect();if(!canvas.width||!canvas.height||!cr.width||!cr.height)return 'clear';
+  const left=Math.max(tr.left,cr.left),top=Math.max(tr.top,cr.top),right=Math.min(tr.right,cr.right),bottom=Math.min(tr.bottom,cr.bottom);if(right<=left||bottom<=top)return 'clear';
+  const w=24,h=8,probe=document.createElement('canvas');probe.width=w;probe.height=h;const p=probe.getContext('2d',{willReadFrequently:true}),sx=canvas.width/cr.width,sy=canvas.height/cr.height;p.imageSmoothingEnabled=false;let data;
+  try{p.drawImage(canvas,(left-cr.left)*sx,(top-cr.top)*sy,(right-left)*sx,(bottom-top)*sy,0,0,w,h);data=p.getImageData(0,0,w,h).data}catch{return}
+  const ratios=[];for(let i=0;i<data.length;i+=4)if(data[i+3]>=250)ratios.push(ratio([data[i],data[i+1],data[i+2]]));
+  if(ratios.length<w*h/2){let flat=null;try{flat=canvas.getContext('2d')}catch{}return flat?'clear':undefined}
+  ratios.sort((a,b)=>a-b);return ratios[Math.floor(ratios.length/4)]}
 // Only mark fully covering opaque positioned siblings with an explicit higher z-index.
 // Complex stacking contexts and partial occlusion remain unknown rather than guessed.
 function liveOccluded(el,box,rect){for(let branch=el;branch&&branch!==box;branch=branch.parentElement){const parent=branch.parentElement;if(!parent)break;const z=Number.parseInt(getComputedStyle(branch).zIndex)||0;for(const sibling of parent.children){if(sibling===branch)continue;const s=getComputedStyle(sibling),colour=reviewRgb(s.backgroundColor);if(s.display==='none'||s.visibility==='hidden'||s.position==='static'||Number(s.opacity)<.99||!(Number.parseInt(s.zIndex)>z)||!colour||(colour[3]!==undefined&&colour[3]<.99))continue;const r=sibling.getBoundingClientRect();if(r.left<=rect.left&&r.top<=rect.top&&r.right>=rect.right&&r.bottom>=rect.bottom)return true}}return false}
@@ -266,15 +280,31 @@ function inlineUrls(text,base){let job=liveInlined.get(base+'|'+text);if(!job){j
 async function liveCss(){const out=[];for(const sheet of document.styleSheets){if(liveBaseline&&liveBaseline.has(sheet))continue;let text='';
     try{text=[...sheet.cssRules].map(r=>r.cssText).join('')}catch(e){if(sheet.href){try{text=await fetch(sheet.href).then(r=>r.ok?r.text():'')}catch(e2){}}}
     out.push(text.indexOf('url(')>=0?await inlineUrls(text,sheet.href||document.baseURI):text)}return out.join('')}
+// Words a component draws inside its own <canvas> are not in the page's text, so the review could not tell that one runs off the frame. While a frame is audited, fillText and strokeText on the component's
+// canvases note where each piece of text lands (through the canvas's own transform). Single characters are left out: a word drawn letter by letter is a drawing, not lines of text.
+let canvasTexts=null;
+{const proto=CanvasRenderingContext2D.prototype;for(const name of ['fillText','strokeText']){const original=proto[name];proto[name]=function(text,x,y,maxWidth){
+  if(canvasTexts&&this.canvas&&String(text).trim().length>1)try{const m=this.measureText(text),wide=maxWidth!==undefined&&m.width>maxWidth?maxWidth/m.width:1,t=this.getTransform(),x0=x-m.actualBoundingBoxLeft*wide,x1=x+m.actualBoundingBoxRight*wide,y0=y-m.actualBoundingBoxAscent,y1=y+m.actualBoundingBoxDescent;
+    const points=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(([a,b])=>[t.a*a+t.c*b+t.e,t.b*a+t.d*b+t.f]),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),size=(/([\d.]+)px/.exec(this.font)||[])[1],style=this[name==='fillText'?'fillStyle':'strokeStyle'],rgb=typeof style==='string'?reviewRgb(style):undefined;
+    canvasTexts.push({canvas:this.canvas,text:String(text).replace(/\s+/g,' ').trim(),x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys),size:Number(size||0)*Math.hypot(t.b,t.d)||0,scale:Math.hypot(t.a,t.b),alpha:this.globalAlpha*(rgb&&rgb[3]!==undefined?rgb[3]:1),color:typeof style==='string'?style:''})}catch{}
+  return maxWidth===undefined?original.call(this,text,x,y):original.call(this,text,x,y,maxWidth)}}}
+function inspectCanvasText(box,drawn){const root=box.getBoundingClientRect(),canvases=[...box.querySelectorAll('canvas')],items=[],copies=new Map(),placed=new Set();
+  for(const t of drawn){const index=canvases.indexOf(t.canvas);if(index<0)continue;let alpha=t.alpha;for(let p=t.canvas;p&&p!==box.parentElement;p=p.parentElement){const s=getComputedStyle(p);alpha*=Number(s.opacity);if(s.display==='none'||s.visibility==='hidden')alpha=0}if(alpha<.01)continue;
+    const r=t.canvas.getBoundingClientRect(),sx=r.width/t.canvas.width,sy=r.height/t.canvas.height,x=r.left-root.left+t.x0*sx,y=r.top-root.top+t.y0*sy,at=index+'|'+t.text+'|'+Math.round(x/6)+'|'+Math.round(y/6);
+    if(placed.has(at))continue;placed.add(at);   // an outline or a shadow under the same words is one text
+    const copy=copies.get(index+t.text)||0;copies.set(index+t.text,copy+1);
+    items.push({key:'canvas'+index+'-'+t.text.slice(0,32).replace(/\s+/g,'_')+'#'+copy,group:'canvas'+index,text:t.text,words:t.text.split(' ').length,x,y,w:(t.x1-t.x0)*sx,h:(t.y1-t.y0)*sy,size:t.size*sy,alpha,color:t.color,clipped:false})}
+  return items}
 async function liveSnapshot(entry,op){const l=op.layer,v=op.vars||{};let host=liveHosts.get(l.id);
   if(!host){host=document.createElement('div');host.style.cssText='position:fixed;left:-30000px;top:0;overflow:hidden;pointer-events:none';const box=document.createElement('div');box.style.cssText='position:relative;width:100%;height:100%';host.appendChild(box);document.body.appendChild(host);liveHosts.set(l.id,host)}
   host.style.width=l.width+'px';host.style.height=l.height+'px';const box=host.firstChild;
-  await entry.mount({container:box,frame:Number(v['--frame'])||0,fps:Number(v['--fps'])||30,width:l.width,height:l.height,durationInFrames:l.durationInFrames,props:l.props||{}});
+  canvasTexts=op.audit?[]:null;let drawn=[];
+  try{await entry.mount({container:box,frame:Number(v['--frame'])||0,fps:Number(v['--fps'])||30,width:l.width,height:l.height,durationInFrames:l.durationInFrames,props:l.props||{}})}finally{drawn=canvasTexts||[];canvasTexts=null}
   const clone=box.cloneNode(true),from=box.querySelectorAll('canvas'),to=clone.querySelectorAll('canvas');
   from.forEach((canvas,i)=>{const rect=canvas.getBoundingClientRect(),img=document.createElement('img');img.setAttribute('src',canvas.toDataURL('image/png'));
     const style=canvas.getAttribute('style')||'';img.setAttribute('style',style+(/(^|;)\s*width\s*:/.test(style)?'':';width:'+rect.width+'px')+(/(^|;)\s*height\s*:/.test(style)?'':';height:'+rect.height+'px'));
     if(canvas.className)img.className=canvas.className;to[i].replaceWith(img)});
-  return{html:clone.innerHTML,css:await liveCss(),texts:op.audit?inspectLiveText(box):undefined,images:op.audit?await inspectLiveImages(box):undefined,svg:op.audit?inspectLiveSvg(box):undefined}}
+  return{html:clone.innerHTML,css:await liveCss(),texts:op.audit?[...inspectLiveText(box),...inspectCanvasText(box,drawn)]:undefined,images:op.audit?await inspectLiveImages(box):undefined,svg:op.audit?inspectLiveSvg(box):undefined}}
 async function prepareReact(ops){for(const op of ops){if(op.kind==='group'){await prepareReact(op.children||[]);continue}if(op.kind!=='react')continue;const l=op.layer;
     try{let entry=reactEntries.get(l.src);if(!entry){const given=codeSources[l.src];if(!given)throw new Error('the bundle '+l.src+' was not loaded');
         const text=typeof given.text==='string'?given.text:await fetch(given.url).then(r=>{if(!r.ok)throw new Error('could not load '+given.url);return r.text()});
