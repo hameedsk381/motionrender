@@ -2,6 +2,10 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
+## 0.14.1 (2026-12-22)
+
+- **Studio:** the Projects page has a **Blank canvas** button (9:16, 16:9 or 1:1): an empty canvas of layers with one scene, for placing uploaded pictures, clips, 3D models and text. The studio's other way in is **New video**, the AI composer. A video made of blocks is started from the command line (`mr init --blocks`, `mr ai compose --blocks`) or the API (`/api/project/blank`); the studio then edits it (block list, settings, look). A hosted studio makes canvases of layers: it has no builder to draw a block project.
+
 ## 0.14.0 (2026-12-22)
 
 
@@ -9,7 +13,6 @@ All notable changes to MotionRender (formerly Open Video Engine). The published 
 
 - **A video made of blocks** is `props.json` (a theme, the scenes as `{ block, props, frames }`, overlays over them) and a generated `video.tsx`: `mr init <dir> --blocks`, `mr add <block> <dir> --set k=v`, `mr theme <look> <dir>`, `mr ai compose <dir> --blocks --brief "..."`, and in the local studio New, the block list, block settings, reorder, remove and look.
 - **Removed:** the 63 JSON blocks, `mr add <block> <file>.json`, `mr theme <id> <file>.json`, and adding a block or changing the look of a project that is a canvas of layers (the studio says so). A block project takes a designed look by name; the hand-made `midnight`, `espresso` and `signal` themes cannot be chosen for one.
-- **Studio:** New in the local studio makes a video of blocks. A canvas of layers (for placing uploads, models and text) is still available through the API (`layers: true`) but has no button yet. A hosted studio still makes layer canvases: it has no builder to draw a block project.
 
 - **Pace in the design review.** The review now reads how much the picture changes over the video (from the frames it already draws, nothing extra is rendered) and notes passages that move at a fraction of the video's usual pace (`pace-quiet`, with times) and a video that never varies (`pace-flat`), both as information, since a breath may be meant. `ReviewResult.pace` carries the profile. Idea after the tempo review in Leonxlnx/cinetic (MIT); the code is our own.
 

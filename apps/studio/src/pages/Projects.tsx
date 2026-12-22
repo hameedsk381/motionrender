@@ -30,6 +30,16 @@ export function Projects() {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('recent');
   const [trashed, setTrashed] = useState<Trashed[]>([]);
+  // A blank canvas of layers: one empty scene to put pictures, clips, 3D models and text in (New video is the AI composer, and a video of blocks is made from the command line).
+  const [shapeOfCanvas, setShapeOfCanvas] = useState<'9:16' | '16:9' | '1:1'>('9:16');
+  const [making, setMaking] = useState(false);
+  const blankCanvas = () => {
+    setMaking(true);
+    api<{ id: string }>('/api/project/blank', { name: 'Blank canvas', aspect: shapeOfCanvas, layers: true }).then(
+      made => go(editorPath(made.id)),
+      cause => { setMaking(false); toast((cause as Error).message, 'error'); }
+    );
+  };
 
   const load = () => {
     api<{ projects: Trashed[] }>('/api/trash').then(result => setTrashed(result.projects), () => {});
@@ -66,7 +76,15 @@ export function Projects() {
       subtitle={projects?.length
         ? `${projects.length} ${projects.length === 1 ? 'video' : 'videos'} · ${dur(total)} of finished video`
         : 'Every video in this studio, ready to edit, review or export.'}
-      actions={<Button variant={projects?.length ? 'primary' : 'secondary'} icon={<PlusIcon size={14} />} onClick={() => go('#/new')}>New video</Button>}
+      actions={(
+        <>
+          <div className="segmented" role="group" aria-label="Shape of the blank canvas">
+            {(['9:16', '16:9', '1:1'] as const).map(shapeId => <button key={shapeId} className={shapeOfCanvas === shapeId ? 'on' : ''} onClick={() => setShapeOfCanvas(shapeId)}>{shapeId}</button>)}
+          </div>
+          <Button variant="secondary" loading={making} icon={<LayersIcon size={14} />} onClick={blankCanvas} title="An empty canvas to place pictures, clips, 3D models and text on">Blank canvas</Button>
+          <Button variant={projects?.length ? 'primary' : 'secondary'} icon={<PlusIcon size={14} />} onClick={() => go('#/new')}>New video</Button>
+        </>
+      )}
     >
       {error ? <Notice tone="error" title="Could not load projects">{error}</Notice> : null}
 
