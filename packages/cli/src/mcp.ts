@@ -65,7 +65,7 @@ const TOOLS = [
   },
   {
     name: 'motionrender_production_compile',
-    description: 'Compile a production.json shot list into a renderable composition.json: shots become scenes, approved takes become footage, shots still in planning become text cards. Reports what it had to fall back on.',
+    description: 'Compile a production.json shot list into a renderable composition.json: shots become scenes, approved takes become footage, shots without a picture keep their time and stay empty, and are listed.',
     inputSchema: {
       type: 'object',
       properties: {

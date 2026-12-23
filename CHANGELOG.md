@@ -17,6 +17,7 @@ All notable changes to MotionRender (formerly Open Video Engine). The published 
 - **The review reads the colour a canvas really paints behind text.** Text over a `<canvas>` was compared with the video's base colour, which gave false contrast warnings and could miss real ones. Words drawn inside a canvas with `fillText` are now checked too: off the frame, too small, on screen too briefly. Letters built from shapes or dots still cannot be read automatically; the agent's own look at its frames now asks about them.
 - **The agent looks at more of its own film:** up to 8 frames for a longer video instead of 4, judged for a through-line, for pictures over captions, and for anything cut off by the frame.
 - **Studio:** the Playground, the Explainer page, the semantic plan editor, the ready-made designs on Home and Create, and the five colour themes are gone. Create opens on the brief. Exact brand colours, the brand kit and reading colours from a website stay.
+- **`mr production compile` no longer draws text cards.** A shot without a picture keeps its place and length, stays empty, and is listed in the notes. On-screen copy is still drawn over real footage.
 - **Fixed:** `mr track` no longer tells you to run `add fx-tracked-label`, which does not exist any more; it says how to use the file in `video.tsx`.
 - **Studio:** **Add scene** adds an empty scene to a canvas of layers (`POST /api/scene/add`). The preview of a code video no longer keeps an old bundle after an edit.
 

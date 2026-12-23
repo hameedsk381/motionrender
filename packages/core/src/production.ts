@@ -1,10 +1,10 @@
 import { colorPattern, parseComposition, productionSchema, transitionStyles, type Composition, type Production } from '@ove/schema';
 
 // Compiles a production manifest into the rendering timeline. This is an editing step, not an art-direction step: it
-// places each shot at its start frame, hands footage or a planned text card to the renderer, and carries the script,
+// places each shot at its start frame, hands its footage to the renderer, and carries the script,
 // palette and soundtrack across. Design stays with the authoring paths (React, JSON, the model); this only has to be
-// truthful about what exists. Shots without approved footage compile to a card from their onScreen copy, so a plan can
-// be watched before a single clip is generated.
+// truthful about what exists. A shot without a picture keeps its place and length and stays empty: nothing
+// is made up to fill it.
 
 export type ProductionSummary = {
   shots: number;
@@ -210,13 +210,7 @@ export function compileProduction(production: Production): CompiledProduction {
       layers.push({ id: `${shot.id}-copy`, type: 'text', content: shot.onScreen, x: width * 0.08, y: height * 0.62, width: width * 0.64, maxWidth: width * 0.64, textAlign: 'left',
         fontSize, lineHeight: 1.1, fontFamily: font, fontWeight: 600, color: ink, startFrame: 0, endFrame: durationFrames });
     }
-    if (!video && !image) {
-      const copy = shot.onScreen ?? shot.action;
-      const fontSize = Math.round(Math.min(width, height) * (shot.onScreen ? 0.055 : 0.04));
-      layers.push({ id: `${shot.id}-card`, type: 'text', content: copy, x: width / 2, y: height / 2 - fontSize * 0.6, width: width * 0.8, maxWidth: width * 0.8, textAlign: 'center',
-        fontSize, lineHeight: 1.15, fontFamily: font, fontWeight: shot.onScreen ? 600 : 400, color: ink, startFrame: 0, endFrame: durationFrames });
-      notes.push(`Shot "${shot.id}" has no footage yet: its ${shot.onScreen ? 'onScreen copy' : 'action'} is compiled as a text card.`);
-    }
+    if (!video && !image) notes.push(`Shot "${shot.id}" has no picture yet: it is left empty for its ${shot.durationSeconds} s. Add an image, a video or an approved take.`);
     if (shot.audio) layers.push({ id: `${shot.id}-audio`, type: 'audio', src: shot.audio.src, volume: shot.audio.volume, startFrame: 0, endFrame: durationFrames });
 
     const transition = shot.transition ?? (scenes.length ? style?.transition : undefined);

@@ -7,7 +7,7 @@ assets behind them. `composition.json` is what the renderer reads, compiled from
 # check references, beats and asset ids
 mr production validate production.json
 
-# shots -> scenes, approved takes -> footage, planned shots -> text cards
+# shots -> scenes, approved takes -> footage, shots without a picture -> empty
 mr production compile production.json
 
 # inspect the compiled timeline and render it
@@ -18,4 +18,4 @@ mr render composition.json --output lumen-one.mp4 --crf 24
 
 The stills and ambient bed under `assets/` were synthesized locally (ffmpeg `geq` and `aevalsrc`), so the example
 renders with no network access and no generated media. Replace `media` on a shot with a generated take, set
-`generation.status` to `approved` and recompile; the card or still for that shot is replaced by the footage.
+`generation.status` to `approved` and recompile; the still or empty space for that shot is replaced by the footage.

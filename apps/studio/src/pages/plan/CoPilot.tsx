@@ -27,7 +27,7 @@ export function copilotSteps(plan: Production, review: PlanReview, issues: Produ
     steps.push({ key: 'review', title: `${plural(review.unreviewed, 'take')} to approve`, detail: 'Approving picks the take the timeline uses.', section: 'storyboard', tone: 'neutral' });
   }
   if (review.pending) {
-    steps.push({ key: 'pending', title: `${plural(review.pending, 'shot')} will build as text cards`, detail: 'Add media or approve a take to show footage.', section: 'storyboard', tone: 'neutral' });
+    steps.push({ key: 'pending', title: `${plural(review.pending, 'shot')} will be empty`, detail: 'Add media or approve a take to show footage.', section: 'storyboard', tone: 'neutral' });
   }
   // Assets the plan says it needs: counted from approvals, so an uploaded file nobody approved for its job still shows here.
   if (coverage?.missing) {

@@ -84,7 +84,7 @@ export const shotMediaSchema = z.object({
   audio: z.boolean().default(true).describe('Play the clip\'s own sound; false when narration covers it'),
 }).superRefine((media, ctx) => {
   if ((media.image === undefined) === (media.video === undefined)) ctx.addIssue({ code: 'custom', path: ['media'], message: 'A shot media block needs exactly one of "image" or "video"' });
-}).describe('Footage or a still for this shot. Leave it out while the shot is still a plan; compile renders a text card from onScreen instead.');
+}).describe('Footage or a still for this shot. Leave it out while the shot is still a plan; compile keeps its time and leaves it empty.');
 
 export const shotGenerationSchema = z.object({
   provider: z.string().optional(),

@@ -81,7 +81,7 @@ export function Compile({ plan, summary, report, dirty, busy, check, compile, sa
 
       {plan.shots?.length && summary && summary.pendingShots ? (
         <Notice tone="neutral" title={`${summary.pendingShots} shot${summary.pendingShots === 1 ? ' has' : 's have'} no media yet`}>
-          <p style={{ margin: 0 }}>{summary.pendingShots === 1 ? 'It builds as a text card from its on-screen copy. Add an image, video or approved take to show footage instead.' : 'They build as text cards from their on-screen copy. Add an image, video or approved take to show footage instead.'}</p>
+          <p style={{ margin: 0 }}>{summary.pendingShots === 1 ? 'It keeps its place in the timeline but shows nothing. Add an image, video or approved take.' : 'They keep their place in the timeline but show nothing. Add an image, video or approved take.'}</p>
         </Notice>
       ) : null}
 

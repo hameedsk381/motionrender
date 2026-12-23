@@ -150,7 +150,7 @@ export type PlanReview = {
   /** Shots that compile to footage: attached media or an approved take. */
   ready: number;
   approved: number;
-  /** Shots that compile as a text card. */
+  /** Shots with no picture yet, which compile empty. */
   pending: number;
   /** Shots that have a take to approve. */
   unreviewed: number;

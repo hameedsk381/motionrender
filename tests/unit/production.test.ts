@@ -49,14 +49,14 @@ describe('productionSchema', () => {
 });
 
 describe('compileProduction', () => {
-  it('lays shots end to end and compiles a card while footage is still a plan', () => {
+  it('lays shots end to end and leaves a shot empty while it has no picture', () => {
     const { composition, notes } = compileProduction(manifest());
     expect(composition.fps).toBe(30);
     expect(composition.durationFrames).toBe(180);
     expect(composition.scenes.map(scene => [scene.id, scene.startFrame, scene.durationFrames])).toEqual([['s1', 0, 60], ['s2', 60, 120]]);
-    expect(composition.scenes[0]?.layers[0]).toMatchObject({ type: 'text', content: 'Hands open the box', textAlign: 'center' });
+    expect(composition.scenes[0]?.layers).toEqual([]);   // nothing is made up to fill it
     expect(composition.scenes[0]?.metadata).toMatchObject({ sceneId: 'open', action: 'Hands open the box' });
-    expect(notes.join(' ')).toContain('no footage yet');
+    expect(notes.join(' ')).toContain('Shot "s1" has no picture yet');
   });
 
   it('uses approved generated footage, and ignores a take that is not approved', () => {
@@ -69,7 +69,7 @@ describe('compileProduction', () => {
     expect(approved.scenes[0]?.assetIds).toEqual(['take-3']);
     expect(approved.assets.map(asset => asset.id)).toEqual(['take-3']);
     const planned = compileProduction(withAsset('planned')).composition;
-    expect(planned.scenes[0]?.layers[0]?.type).toBe('text');
+    expect(planned.scenes[0]?.layers).toEqual([]);
   });
 
   it('keeps a still, the script and the soundtrack', () => {
@@ -95,7 +95,7 @@ describe('compileProduction', () => {
     const { composition } = compileProduction(manifest({
       style: { palette: { bg: '#0b0b0c' }, fonts: { display: 'Fraunces' }, transition: 'fade', texture: 'paper' },
       shots: [
-        { id: 's1', sceneId: 'a', action: 'a', durationSeconds: 2 },
+        { id: 's1', sceneId: 'a', action: 'a', durationSeconds: 2, onScreen: 'Hello', media: { image: './assets/a.png' } },
         { id: 's2', sceneId: 'a', action: 'b', durationSeconds: 2, transition: 'wipe' },
       ],
     }));
@@ -103,7 +103,7 @@ describe('compileProduction', () => {
     expect(composition.texture).toMatchObject({ type: 'paper', color: '#f4f1ea' });
     expect(composition.scenes[0]?.transitionIn).toBeUndefined();
     expect(composition.scenes[1]?.transitionIn).toMatchObject({ type: 'wipe', durationFrames: 12 });
-    expect(composition.scenes[0]?.layers[0]).toMatchObject({ fontFamily: 'Fraunces', color: '#f4f1ea' });
+    expect(composition.scenes[0]?.layers[1]).toMatchObject({ content: 'Hello', fontFamily: 'Fraunces', color: '#f4f1ea' });
   });
 
   it('reports a shot list that disagrees with the brief and beats nothing renders', () => {

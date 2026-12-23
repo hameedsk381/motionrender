@@ -30,11 +30,11 @@ and adding a coverage check, not introducing a parallel set of contracts. Sectio
 | Shots and usage | same | `productionShotSchema`: `characterIds`, `environmentId`, `propIds`, `beatId`, camera, `media`, `audio`. |
 | Generation provenance | same | `shotGenerationSchema`: provider, model, prompt, negativePrompt, status (`planned` to `approved`), `jobId`, `assetId`, `referenceAssets`, cost, error. An `approved` take must name its `assetId`. |
 | Approvals | same | `approvals[]` by stage: script, characters, storyboard, preview, final. |
-| Compile | `packages/core/src/production.ts` | Shots with approved footage compile to footage; the rest compile to a text card from `onScreen`, so a plan can be watched before anything is generated. `productionSummary` already counts ready, approved and pending shots and unused beats. |
+| Compile | `packages/core/src/production.ts` | Shots with approved footage compile to footage; the rest keep their time and stay empty, with a note for each. `productionSummary` already counts ready, approved and pending shots and unused beats. |
 | Assets in a composition | `packages/schema/src/assets.ts` | `assetSchema`: `id`, `type` (image, video, audio, font, svg, captions, lottie), `src`, font fields, free-form `metadata`. |
 | Safety of asset paths | `packages/ai/src/assets.ts`, `packages/assets/src` | A model cannot point a layer at a file nobody supplied; hosted compositions are confined to their own project. |
 | Storage | `packages/storage/src` | `ProjectStore` with a filesystem implementation and an S3 one; tenants; `production.json` is a project file. |
-| Studio | `apps/studio/src/pages/ProductionPlan.tsx` | A plan view with a "next steps" list: missing brief, beats no shot renders, takes to approve, shots that will compile as text cards. |
+| Studio | `apps/studio/src/pages/ProductionPlan.tsx` | A plan view with a "next steps" list: missing brief, beats no shot renders, takes to approve, shots that still need a picture. |
 
 What does **not** exist: any provider that generates video (the `AiProvider` interface has chat, image, speech and transcription), a producer
 of `shot.generation` records, rights or provenance on an asset, role-tagged references, asset requirements, a coverage view, continuity
