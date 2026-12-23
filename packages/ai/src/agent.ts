@@ -160,6 +160,8 @@ Write one complete, standalone, production-ready React video component file (\`v
 5. Make a film, not a set of cards:
    - Show it, do not caption it. When the script says "a sea", the picture is a sea; a card with the words on it is a slide. Aim for a drawn picture in every beat, with type supporting it.
    - Carry something through. One element (a shape, a colour, a line, an object) stays on screen from the first frame to the last and changes its role as the story moves, so that beats grow out of each other instead of being cut together.
+   - Change scenes by turning one object into the next: a lid opens until it is the floor, a cup fills until it is the night. Do not fade, wipe or slide between unrelated pictures. While it changes, everything it touches changes with it: shadows and text take the colours of the new ground as it reaches them.
+   - Build on the direction's story fact when it has one: show the number as something that can be counted or used up on screen, not only as a printed figure. Never make up a price, an offer, a promise or a figure about the product, the company or its customers.
    - Draw it yourself. For many elements, organic shapes or anything 3D, paint one \`<canvas>\` in \`useLayoutEffect\` from the current frame (dots, meshes and simple perspective cost little), or build it in SVG. To turn one picture into the next, compute where every element is in both and move it between them.
    - Let the end answer the beginning: return to the opening image, changed by what happened.
    - Frame 0 is the thumbnail: the hero is already in view on it.
@@ -188,6 +190,9 @@ export function extractCode(text: string): string {
   const modules = stretches.filter(part => /\bexport\b|\bimport\b/.test(part));
   return (modules.length ? modules : stretches).reduce((longest, part) => (part.length > longest.length ? part : longest));
 }
+
+/** True when an answer opens a code fence and never closes it: the model ran out of room before the end of the file. */
+export const endsEarly = (text: string): boolean => (text.match(/^[ \t]*```/gm)?.length ?? 0) % 2 === 1;
 
 /**
  * Autonomous Video Agent that plans, codes, builds, and self-corrects React videos.
@@ -258,7 +263,7 @@ export async function runVideoAgent(
   let direction: CreativeDirection | undefined = typeof options.direction === 'object' ? options.direction : undefined;
   if (options.direction !== false && !direction) {
     const written = await writeDirection(provider, {
-      brief: activeBrief, width, height, fps, durationSeconds,
+      brief: activeBrief, known: options.content ? JSON.stringify(options.content) : undefined, width, height, fps, durationSeconds,
       brand: activeBrand, plan: options.plan, avoidShapes: options.avoidShapes, signal: options.signal, onProgress: options.onProgress,
     });
     direction = written.direction;
@@ -319,6 +324,7 @@ export async function runVideoAgent(
     });
 
     videoCode = extractCode(reply);
+    const cutOff = endsEarly(reply);
     await writeFile(videoPath, videoCode, 'utf8');
 
     if (!buildHelper) {
@@ -393,6 +399,13 @@ export async function runVideoAgent(
       // Self-correction loop: prompt the model to fix the exact build issue. Only the latest code and error go back: the earlier
       // attempts are what failed, and carrying them made each retry bigger until a provider with a small request limit refused it.
       messages.splice(2);
+      // An answer that stopped before its end ran out of room. Sending the half back leaves even less, so ask for a shorter film instead.
+      if (cutOff) {
+        const lines = videoCode.split('\n').length;
+        options.onProgress?.(`✂️ The answer was cut off after ${lines} lines; asking for a shorter one.`);
+        messages.push({ role: 'user', content: `Your last answer was cut off after ${lines} lines, before the file ended, so none of it can be used. Write the complete video.tsx again in at most ${Math.max(120, Math.round(lines * 0.55))} lines: one component per idea, loops instead of repeated markup, short style objects, no comments. Keep the direction; simplify the drawing.` });
+        continue;
+      }
       messages.push(
         { role: 'assistant', content: `\`\`\`tsx\n${videoCode}\n\`\`\`` },
         {

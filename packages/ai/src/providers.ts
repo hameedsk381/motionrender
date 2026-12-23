@@ -673,33 +673,63 @@ const waitFromError = (message: string) => {
   return Math.min(24 * 3600_000, ms || 3600_000);
 };
 
+/** True when a model's own allowance is smaller than the request: waiting does not help, only a smaller request or another model does. */
+export const isTooLarge = (error: unknown) => /request too large|reduce your message size/i.test(error instanceof Error ? error.message : String(error));
+
+/** A per-minute limit clears by itself; past this many ms it is not worth holding a video up for. */
+const longestWait = 90_000;
+const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+  if (signal?.aborted) return reject(signal.reason);
+  const stop = () => { clearTimeout(timer); reject(signal!.reason); };
+  const timer = setTimeout(() => { signal?.removeEventListener('abort', stop); resolve(); }, ms);
+  signal?.addEventListener('abort', stop, { once: true });
+});
+
 /**
  * Tries `models` in order for a chat call that did not name its own model. A model that hits a rate limit is passed over and, when
- * the limit is a daily one, left alone until it resets, so the next call does not pay for the same failure. Any other error is the caller's.
+ * the limit is a daily one, left alone until it resets, so the next call does not pay for the same failure. A model whose plan cannot
+ * take a request of this size is passed over for requests that big. When all that is left is per-minute limits, it waits for the
+ * first to clear, twice at most (`waits: 0` turns that off, for a caller with another provider to turn to). Any other error is the caller's.
  */
-export function withModelRotation(primary: AiProvider, models: string[]): AiProvider {
+export function withModelRotation(primary: AiProvider, models: string[], { waits = 2, sleep = pause }: { waits?: number; sleep?: (ms: number, signal?: AbortSignal) => Promise<void> } = {}): AiProvider {
   const resting = new Map<string, number>();
+  const refused = new Map<string, number>();   // the smallest request, in characters, each model said was too large
   return new Proxy(primary, {
     get(target, key, receiver) {
       if (key !== 'chat' || models.length < 2) return Reflect.get(target, key, receiver);
       return async (messages: ChatMessage[], options?: ChatOptions) => {
         if (options?.model) return target.chat(messages, options);
-        const now = Date.now(), awake = models.filter(model => (resting.get(model) ?? 0) <= now), order = awake.length ? awake : models;
-        let last: unknown;
-        for (const [index, model] of order.entries()) {
-          try { return await target.chat(messages, { ...options, model, ...(index < order.length - 1 ? { maxRetries: 0 } : {}) }); }
-          catch (error) {
-            const text = error instanceof Error ? error.message : String(error);
-            // A model this key cannot use is passed over like a spent one, and not asked again for a day.
-            const unusable = /does not exist or you do not have access|model_not_found|decommissioned|no longer supported/i.test(text);
-            if (!isRateLimit(error) && !unusable) throw error;
-            last = error;
-            if (unusable) resting.set(model, Date.now() + 24 * 3600_000);
-            else if (/per day|TPD/i.test(text)) resting.set(model, Date.now() + waitFromError(text));
-            if (index < order.length - 1) console.warn(`${model} is rate limited; trying ${order[index + 1]}.`);
+        const size = messages.reduce((sum, message) => sum + (typeof message.content === 'string' ? message.content : JSON.stringify(message.content)).length, 0);
+        for (let round = 0; ; round++) {
+          const now = Date.now(), awake = models.filter(model => (resting.get(model) ?? 0) <= now), fits = awake.filter(model => size < (refused.get(model) ?? Infinity));
+          const order = fits.length ? fits : awake.length ? awake : models;
+          let last: unknown, soonest = Infinity;
+          for (const [index, model] of order.entries()) {
+            const next = index < order.length - 1 ? `trying ${order[index + 1]}` : 'no other model is left to try';
+            try { return await target.chat(messages, { ...options, model, ...(index < order.length - 1 ? { maxRetries: 0 } : {}) }); }
+            catch (error) {
+              const text = error instanceof Error ? error.message : String(error);
+              // A model this key cannot use is passed over like a spent one, and not asked again for a day.
+              const unusable = /does not exist or you do not have access|model_not_found|decommissioned|no longer supported/i.test(text);
+              if (isTooLarge(error)) {
+                refused.set(model, Math.min(size, refused.get(model) ?? Infinity));
+                last ??= error;
+                console.warn(`${model} cannot take a request this large on this plan; ${next}.`);
+                continue;
+              }
+              if (!isRateLimit(error) && !unusable) throw error;
+              last = error;
+              if (unusable) resting.set(model, Date.now() + 24 * 3600_000);
+              else if (/per day|TPD/i.test(text)) resting.set(model, Date.now() + waitFromError(text));
+              else soonest = Math.min(soonest, /try again in/i.test(text) ? waitFromError(text) : 60_000);
+              if (index < order.length - 1) console.warn(`${model} is ${unusable ? 'not available to this key' : 'rate limited'}; ${next}.`);
+            }
           }
+          if (isTooLarge(last)) throw new Error(`This request is too large for every model this key can use on its plan. Use a plan with a higher limit, or another provider (--provider). The last answer was: ${(last as Error).message}`);
+          if (round >= waits || soonest > longestWait) throw last;
+          console.warn(`Every model is at its limit for this minute; waiting ${Math.ceil(soonest / 1000) + 1} s and trying again.`);
+          await sleep(soonest + 1000, options?.signal);
         }
-        throw last;
       };
     },
   });
@@ -732,7 +762,7 @@ export function createProvider(config: ProviderConfig = {}): AiProvider {
   // Groq with no model chosen by the caller: spread the load over its models rather than one model's daily allowance.
   const rotation = (process.env.OVE_AI_GROQ_MODELS ?? '').trim();
   if (primary.id === 'groq' && !config.model && !config.apiKey && !config.baseUrl && !process.env.OVE_AI_MODEL && rotation.toLowerCase() !== 'off') {
-    primary = withModelRotation(primary, rotation ? rotation.split(',').map(model => model.trim()).filter(Boolean) : GROQ_ROTATION);
+    primary = withModelRotation(primary, rotation ? rotation.split(',').map(model => model.trim()).filter(Boolean) : GROQ_ROTATION, process.env.OVE_AI_FALLBACK_PROVIDER?.trim() ? { waits: 0 } : {});
   }
   const fallbackId = (process.env.OVE_AI_FALLBACK_PROVIDER || '').trim().toLowerCase();
   if (!fallbackId || primary.id === 'mock' || primary.id === fallbackId || config.apiKey || config.baseUrl) return primary;

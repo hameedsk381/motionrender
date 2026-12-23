@@ -13,11 +13,13 @@ Every video is its own code. There are no ready-made blocks: write `video.tsx` f
 2. Decide the film before any code, in a few lines:
    - **One idea**, in one sentence.
    - **A through-line:** one thing that is on screen from the first frame to the last, and what it becomes in each beat (a full stop that turns into a sun, a pupil, then the full stop again).
+   - **A story fact:** one true number or fact that creates the problem or the turn (a 250 g bag at 14 g a cup is 18 mornings, so the film is about day 19). From the user, simple arithmetic, or common knowledge about the subject; never a made-up figure about the product. If nothing true fits, leave it out.
+   - **How each picture becomes the next:** one object turns into another (the flaps of a box open until they are the table), not a fade or a wipe between unrelated pictures.
    - **A picture for each beat** that shows the point with the sound off and the words covered.
    - **An ending** that answers the opening.
 3. Start it: `mr init <dir>`, then write `<dir>/video.tsx`. With a model key, `mr agent "<brief>" <dir>` directs and writes a first version to work from.
 4. Draw it. HTML for words to be read, SVG for a few shapes, one `<canvas>` painted in `useLayoutEffect` from `useCurrentFrame()` for many elements or anything 3D. To turn one picture into the next, work out where every element is in both and move it between them.
-5. Use only files, prices, dates and claims the user gave.
+5. Use only files, prices, dates and product claims the user gave.
 6. Check: `mr make <dir>/video.tsx`, open the contact sheet and the seams picture. Fix every error; fix every warning or say why it stays.
 7. Look at the moments between the beats too: `mr still <dir>/video.tsx --frame <n> --output still.png` in the middle of each change.
 8. Draft with `mr make <dir>/video.tsx --draft`, then `mr render <dir>/video.tsx --output out.mp4`.
