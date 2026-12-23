@@ -76,11 +76,13 @@ export async function launchBrowser(): Promise<Browser> { const explicit=process
 export async function describeBrowser(): Promise<string> { const browser=await launchBrowser(); try { return `${browser.browserType().name()} ${browser.version()}${process.env.OVE_CHROMIUM_EXECUTABLE ? ` (OVE_CHROMIUM_EXECUTABLE=${process.env.OVE_CHROMIUM_EXECUTABLE})` : existsSync(chromium.executablePath()) ? ' (Playwright Chromium)' : ' (installed Chrome/Edge)'}`; } finally { await browser.close(); } }
 // Past ~4 pages Chromium competes with FFmpeg's encoder for CPU and renders get slower, so the default stays small.
 export const defaultConcurrency = () => Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
+// Whether two moments of the composition draw the same picture. A layer that draws itself from the clock (a React component, a code layer, a shader)
+// looks the same from outside at every moment, so its own time is compared: without this, motion blur never reached a React video.
 function operationsEqual(a: DrawOperation[], b: DrawOperation[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
     const opA = a[i]!, opB = b[i]!;
-    if (opA.kind !== opB.kind || opA.mediaTime !== opB.mediaTime || opA.frameKey !== opB.frameKey) return false;
+    if (opA.kind !== opB.kind || opA.mediaTime !== opB.mediaTime || opA.frameKey !== opB.frameKey || opA.vars?.['--frame'] !== opB.vars?.['--frame']) return false;
     const lA = opA.layer, lB = opB.layer;
     if (lA.id !== lB.id || lA.x !== lB.x || lA.y !== lB.y || lA.opacity !== lB.opacity ||
         lA.rotation !== lB.rotation || lA.scale !== lB.scale || lA.width !== lB.width ||
