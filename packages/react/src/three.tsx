@@ -14,6 +14,7 @@ export function useThreeTime(): ThreeTime { return useContext(TimeContext); }
 
 function Stepper({ time, onDrawn }: { time: ThreeTime; onDrawn: () => void }) {
   const advance = useThree((state: any) => state.advance) as (seconds: number) => void;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: draws exactly once per frame number, whatever else changes
   useEffect(() => {
     advance(time.seconds);   // with frameloop="never" this sets the clock to this time and draws once
     requestAnimationFrame(() => requestAnimationFrame(onDrawn));

@@ -41,6 +41,7 @@ export function Sky({ color = '#8fcbff', haze = '#dff1ff', near = 70, far = 320,
   return <>
     <color attach="background" args={[color]} />
     <fog attach="fog" args={[haze, near, far]} />
+    {/* biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never reorders */}
     {puffs.map((c, i) => <group key={i} position={[c.x, c.y, c.z]} scale={c.s}><Ball radius={1} detail={1} color="#ffffff" /><Ball radius={0.7} detail={1} position={[1.1, -0.15, 0.2]} color="#f6fbff" /><Ball radius={0.6} detail={1} position={[-1, -0.2, -0.1]} color="#f6fbff" /></group>)}
   </>;
 }
@@ -101,6 +102,7 @@ export function Rope({ from, to, sag = 0, radius = 0.07, color = '#c9a46a', segm
     const points = Array.from({ length: segments + 1 }, (_, i) => { const t = i / segments; return new THREE.Vector3(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t), from[2] + (to[2] - from[2]) * t); });
     return points.slice(1).map((end, i) => { const start = points[i]!, mid = start.clone().add(end).multiplyScalar(0.5), length = start.distanceTo(end), quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(start).normalize()); return { mid, length, quaternion }; });
   }, [from[0], from[1], from[2], to[0], to[1], to[2], sag, segments]);
+  // biome-ignore lint/suspicious/noArrayIndexKey: a part is its place along the rope; its position changes every frame
   return <>{parts.map((p, i) => <mesh key={i} position={p.mid} quaternion={p.quaternion}><cylinderGeometry args={[radius, radius, p.length, 5]} />{flat(color)}</mesh>)}</>;
 }
 

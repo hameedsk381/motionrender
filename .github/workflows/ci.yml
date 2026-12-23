@@ -63,9 +63,9 @@ jobs:
           pnpm build:package
           mkdir -p "$RUNNER_TEMP/consumer" && cd packages/ove && npm pack --pack-destination "$RUNNER_TEMP/consumer"
           cd "$RUNNER_TEMP/consumer" && npm init -y >/dev/null && npm pkg set type=module
-          npm install ./*.tgz --no-audit --no-fund
+          npm install ./*.tgz esbuild react react-dom --no-audit --no-fund
           npx ove init demo --no-skill
-          npx ove render demo/composition.json --output demo/out.mp4 --frames 0-29
+          npx ove render demo/video.tsx --output demo/out.mp4 --frames 0-29
           node -e "import('motionrender').then(m => { if (typeof m.renderMedia !== 'function') process.exit(1); console.log('API ok'); })"
 
   # The images are what actually ships, so build them on every change: a failure that only shows up in the container build
@@ -96,6 +96,5 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+          package-manager-cache: false   # nothing is installed here, so there is no store to cache
       - run: pnpm audit --prod --audit-level=high
