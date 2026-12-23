@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildVideoSource } from '../../packages/cli/src/build';
 
-// Ready-made blocks were removed: every way in says so, and what to do instead, rather than "unknown command".
+// Ready-made blocks, explainer scripts and video plans were removed: every way in says so, and what to do instead, rather than "unknown command".
 let dir = '';
 beforeAll(async () => { dir = await mkdtemp(join(tmpdir(), 'ove-no-blocks-')); });
 afterAll(() => rm(dir, { recursive: true, force: true }));
@@ -15,6 +15,11 @@ describe('blocks are gone', () => {
   it.each([[['blocks']], [['add', 'big-stat', 'reel']], [['theme', 'ink', 'reel']], [['init', 'reel', '--blocks']]])('mr %s', args => {
     const { status, text } = mr(...args);
     expect(status).not.toBe(0); expect(text).toContain('were removed in 0.15'); expect(text).toContain('motionrender@0.14.1');
+  }, 60_000);
+
+  it.each([[['explainer', 'kinds']], [['plan', 'catalog']], [['schema', '--explainer']]])('mr %s', args => {
+    const { status, text } = mr(...args);
+    expect(status).not.toBe(0); expect(text).toContain('were removed in 0.15'); expect(text).toContain('mr agent');
   }, 60_000);
 
   it('a video already made of blocks says which version still renders it', async () => {

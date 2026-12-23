@@ -169,7 +169,7 @@
       <div>
         <p class="label">Frame-exact video engine</p>
         <h1 style="margin-top:16px">Videos you can <em>write</em>, review and reproduce.</h1>
-        <p class="lede">MotionRender turns a script into a voiced, captioned MP4. The same script gives the same frames every time, and a design review stops text that is cut off, too small or hidden under the captions before anything renders. Nothing needs an AI key.</p>
+        <p class="lede">MotionRender turns a React component into a finished MP4, with voice and captions if you want them. The same code gives the same frames every time, and a design review stops text that is cut off, too small or hidden under the captions before anything renders. With a coding agent, nothing needs an AI key.</p>
         <div class="cta">
           <div class="install"><code><span class="prompt">$</span> npx motionrender init my-video</code><button class="copy" id="copy" type="button">Copy</button></div>
           <a class="btn" href="https://github.com/hameedsk381/motionrender" target="_blank" rel="noopener">View on GitHub</a>
@@ -190,7 +190,7 @@
   <section id="made">
     <div class="head">
       <h2>Every frame here came out of the engine.</h2>
-      <p>Eleven stills from four explainers, each written as a script of scenes and spoken lines, and one source card from a test script, labelled as fictional. The layouts were chosen to fit what each idea needed.</p>
+      <p>Eleven stills from four videos made with earlier versions (0.14 and before, which had a script format that is now gone), and one source card from a test, labelled as fictional.</p>
     </div>
     <div class="sheet">
       <figure class="frame"><img src="media/sky-title.jpg" alt="Title card: Why is the sky blue, and not violet?" loading="lazy"><figcaption><span class="mono">sky-paper · 00:04 · title</span>An editorial layout chosen for the opening card.</figcaption></figure>
@@ -213,36 +213,37 @@
 
   <section id="how">
     <div class="head">
-      <h2>A script in. A checked video out.</h2>
-      <p>You describe scenes and what is said over them, never coordinates or frame numbers. The engine places everything, records the voice and shows you one sheet of the whole video before it renders.</p>
+      <h2>Code in. A checked video out.</h2>
+      <p>Every video is its own React component, written for its subject by you or your agent. There are no templates. The engine draws every frame, checks the design and shows you one sheet of the whole video before it renders.</p>
     </div>
     <div class="steps">
       <div class="step">
         <p class="label">1 · Write</p>
-        <h3>Scenes and spoken lines</h3>
-<pre><span class="k">{</span> <span class="k">"kind":</span> <span class="v">"stat"</span>,
-  <span class="k">"value":</span> <span class="v">"415 TWh"</span>,
-  <span class="k">"label":</span> <span class="v">"used by data centres in 2024"</span>,
-  <span class="k">"note":</span> <span class="v">"IEA, Energy and AI, 2025"</span>,
-  <span class="k">"say":</span> <span class="v">"In 2024, data centres used about
-          four hundred and fifteen terawatt-hours."</span> <span class="k">}</span></pre>
-        <p>Fifteen scene kinds, thirteen looks, and a freeform board for anything else.</p>
+        <h3>One React component</h3>
+<pre><span class="k">export default function</span> Film() {
+  <span class="k">const</span> frame = useCurrentFrame();
+  <span class="k">const</span> width = interpolate(
+    frame, [0, 30], [0, 830]);
+  <span class="k">return</span> &lt;Bar width={width}
+    label=<span class="v">"415 TWh"</span> /&gt;;
+}</pre>
+        <p>What is on screen is a function of the frame number. HTML, SVG, canvas and 3D all work.</p>
       </div>
       <div class="step">
         <p class="label">2 · Make</p>
         <h3>One command</h3>
-<pre><span class="k">$</span> mr make explainer.json --final
+<pre><span class="k">$</span> mr make video.tsx --final
 
-<span class="ok">Built:</span> composition.json (6 scenes, 1080x1920, 6 spoken lines)
+<span class="ok">Built:</span> video.tsx (15 s, 1920x1080)
 <span class="ok">Review:</span> 0 errors, 4 warnings, 0 notes.
-<span class="ok">Video:</span> sky-paper.mp4 (53.0 s)</pre>
-        <p>It validates, builds, records the voice, reviews the design and renders. An error stops the render.</p>
+<span class="ok">Video:</span> out.mp4 (15.0 s)</pre>
+        <p>It builds, reviews the design and renders. An error stops the render.</p>
       </div>
       <div class="step">
         <p class="label">3 · Check</p>
         <h3>The whole video on one sheet</h3>
         <img class="sheetimg" src="media/review-sheet.jpg" alt="A contact sheet of every part of a video, as produced by the design review" loading="lazy">
-        <p>The review sheet an agent reads before it renders. This one is from a hash table explainer.</p>
+        <p>The review sheet an agent reads before it renders. This one is from a video about hash tables.</p>
       </div>
     </div>
   </section>
@@ -267,7 +268,7 @@
       </div>
       <div class="point">
         <h3>No AI key needed</h3>
-        <p>The agent that writes the script is the model. The engine draws, voices, checks and renders.</p>
+        <p>Your coding agent writes the video, so it is the model. The engine draws, voices, checks and renders.</p>
       </div>
       <div class="point">
         <h3>Captions that follow the voice</h3>
@@ -285,15 +286,15 @@
   <section id="compare">
     <div class="head">
       <h2>Where it sits next to the others.</h2>
-      <p>Taken from each project's own README, November 2026. Both are far larger and more established, with bigger catalogs and hosted rendering. MotionRender's bet is the explainer route that needs no AI key, a design review that stops bad output, and sourced facts.</p>
+      <p>Taken from each project's own README, November 2026. Both are far larger and more established, with bigger catalogs and hosted rendering. MotionRender's bet is videos written as code for their subject, a design review that stops bad output, and sourced facts.</p>
     </div>
     <div class="tablewrap">
       <table>
         <thead><tr><th></th><th class="us">MotionRender</th><th><a href="https://github.com/remotion-dev/remotion" target="_blank" rel="noopener">Remotion</a></th><th><a href="https://github.com/heygen-com/hyperframes" target="_blank" rel="noopener">HyperFrames</a></th></tr></thead>
         <tbody>
-          <tr><td>You write</td><td class="us">JSON, React components or an explainer script</td><td>React components</td><td>HTML with timing attributes and GSAP timelines</td></tr>
+          <tr><td>You write</td><td class="us">React components</td><td>React components</td><td>HTML with timing attributes and GSAP timelines</td></tr>
           <tr><td>Licence</td><td class="us">MIT</td><td>A special licence; a company licence is needed in some cases</td><td>Apache-2.0</td></tr>
-          <tr><td>Ready-made pieces</td><td class="us">63 blocks, 5 themes</td><td>Templates, elements, effects, transitions, captions</td><td>About 450 blocks</td></tr>
+          <tr><td>Ready-made pieces</td><td class="us">None: every video is its own code</td><td>Templates, elements, effects, transitions, captions</td><td>About 450 blocks</td></tr>
           <tr><td>Cloud rendering</td><td class="us">A Docker stack with a queue and workers; no serverless option yet</td><td>Lambda and Vercel Sandbox</td><td>An AWS Lambda package and hosted sharing</td></tr>
           <tr><td>Agents</td><td class="us">MCP server, skills, <code>mr setup</code></td><td>Agent Skills</td><td>A Claude plugin and skills</td></tr>
         </tbody>
@@ -321,7 +322,7 @@ claude mcp add motionrender -- npx -y motionrender mcp
 npx -y motionrender setup .
 
 <span class="k"># then ask for the video you want</span>
-mr make explainer.json --final</pre>
+mr make video.tsx --final</pre>
     </div>
   </section>
 

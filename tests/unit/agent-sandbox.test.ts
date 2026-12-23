@@ -61,14 +61,14 @@ describe('scripts/agent-smoke.mjs', () => {
     const run = script('--docker', 'motionrender-agent', '--dry-run');
     expect(run.status).toBe(0);
     const lines = run.stdout.split('\n').filter(Boolean);
-    expect(lines.length).toBeGreaterThanOrEqual(8);
+    expect(lines.length).toBeGreaterThanOrEqual(7);
     for (const line of lines) {
       expect(line, line).toMatch(/^docker run (-i )?--rm /);
       expect(line, line).toContain('-w /work motionrender-agent mr ');
       expect(line, line).toMatch(/:\/work /);
     }
     const joined = run.stdout;
-    for (const part of ['mr doctor', 'mr setup . --local', 'mr explainer compile explainer.json --no-voice', 'mr still composition.json --frame 120', 'mr render composition.json --frames 0-29', 'docker run -i --rm']) expect(joined, part).toContain(part);
+    for (const part of ['mr doctor', 'mr setup . --local', 'mr init film --no-skill', 'mr still film/video.tsx --frame 45', 'mr render film/video.tsx --frames 0-29', 'docker run -i --rm']) expect(joined, part).toContain(part);
   });
 
   it('refuses to run without a mode, and leaves nothing behind in a dry run', () => {

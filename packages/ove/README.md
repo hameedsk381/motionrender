@@ -1,6 +1,6 @@
 # motionrender
 
-A frame-deterministic motion graphics video engine. A video is a React component (`video.tsx`), a JSON composition, or a narrated explainer script; MotionRender renders it in headless Chromium and encodes it with FFmpeg to MP4 (H.264/H.265), WebM (VP9, with transparency), MOV (ProRes), GIF or a folder of PNG frames, and checks the design (type sizes, contrast, safe zones, missing pictures, empty frames) and the finished file before you hand it over. It is made to be driven by an AI agent: `mr init` writes the instructions and skills, and there is an MCP server.
+A frame-deterministic motion graphics video engine. A video is a React component (`video.tsx`), written for its subject; MotionRender renders it in headless Chromium and encodes it with FFmpeg to MP4 (H.264/H.265), WebM (VP9, with transparency), MOV (ProRes), GIF or a folder of PNG frames, and checks the design (type sizes, contrast, safe zones, missing pictures, empty frames) and the finished file before you hand it over. It is made to be driven by an AI agent: `mr init` writes the instructions and skills, and there is an MCP server.
 
 ## Requirements
 

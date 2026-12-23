@@ -25,7 +25,7 @@ Start axes at zero for magnitude comparisons unless the non-zero baseline is sta
 
 ## Build
 
-For a fully custom chart, use `ove-react-video` and pass parsed, local data into the component. For a structured treatment, use a composition or `ove-explainer` with sourced `stat`, `chart`, and `timeline` scenes. Keep every frame a pure function of the data and frame number; do not fetch changing data during render.
+For a fully custom chart, use `ove-react-video` and pass parsed, local data into the component. Keep every frame a pure function of the data and frame number; do not fetch changing data during render.
 
 Write a `data-notes.md` beside the project containing the input file, transformations, source, date, and claims used in narration.
 

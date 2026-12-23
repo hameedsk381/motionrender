@@ -260,7 +260,7 @@ export function gradeFilter(grade: Record<string, any>): { css: string; def: Rea
 }
 
 /**
- * An engine layer as an <EngineLayer> inside a Sequence that holds the frames it is on: `offset` is the video frame its scene starts at (0 inside a block, which is already in its own Sequence),
+ * An engine layer as an <EngineLayer> inside a Sequence that holds the frames it is on: `offset` is the video frame its scene starts at (0 inside a component that is already in its own Sequence),
  * `sceneFrames` how long the scene lasts, `front` whether it draws over the markup (it was drawn after every markup layer) or under it.
  */
 export function engineLayerElement(layer: Layer, key: string | number, offset: number, sceneFrames: number, front: boolean): ReactElement | null {
@@ -270,7 +270,7 @@ export function engineLayerElement(layer: Layer, key: string | number, offset: n
   return createElement(Sequence, { key, from, durationInFrames: Math.max(1, to - from), layout: 'none' }, createElement(EngineLayer, { type, left: x, top: y, layer: front ? 'front' : 'back', name: id, ...fields } as any));
 }
 
-/** One layer, drawn at a frame counted from the start of its scene (or block). */
+/** One layer, drawn at a frame counted from the start of its scene. */
 export function drawLayer(layer: Layer, frame: number, key: string | number, assets: Map<string, string>): ReactElement | null {
   if (layer.visible === false || layer.type === 'audio') return null;
   const start = num(layer.startFrame, 0);
@@ -291,7 +291,7 @@ export function drawLayer(layer: Layer, frame: number, key: string | number, ass
     const fill = svgPaint(valueOf(layer, 'fill', local) ?? 'none'), stroke = strokeProps(layer, local);
     content = createElement('svg', { width: 1, height: 1, style: { overflow: 'visible', display: 'block' } }, createElement('defs', null, ...fill.defs, ...stroke.defs), createElement('path', { d: layer.d, fill: fill.paint, fillRule: layer.fillRule ?? 'nonzero', ...stroke.props, ...trimProps(layer, local) }));
   } else if (layer.type === 'captions') {
-    // Inline cues, as the explainer writes them: the line being said (or just said, for up to 0.3 s), each word coloured by whether it is still to come, being said or said.
+    // Inline cues: the line being said (or just said, for up to 0.3 s), each word coloured by whether it is still to come, being said or said.
     const cues = (layer.cues ?? []) as { start: number; end: number; text: string; words?: { text: string; start: number; end: number }[] }[];
     const t = local / drawingFps - num(layer.offset, 0);
     let cue = cues.find(c => t >= c.start && t < c.end), finished = false;

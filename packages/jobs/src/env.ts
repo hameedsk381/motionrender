@@ -32,7 +32,7 @@ export interface JobPaths {
 /** Work the job code does not own: choosing how a video is made and drawing a thumbnail depend on what ships with the command line. */
 export type JobCapabilities = {
   /**
-   * Saves what a compose, explainer or import job made as a project in its folder: a React video (video.tsx + props.json, with the voice as props' narration) where the
+   * Saves what a compose or import job made as a project in its folder: a React video (video.tsx + props.json, with the voice as props' narration) where the
    * view can draw it, composition.json where it cannot yet. Without it the job writes composition.json. Returns the file to name (video.tsx or composition.json).
    */
   saveProject?(dir: string, made: { composition: Composition; /** The composition with the voice in it, when there is one. */ narrated?: Composition; source?: unknown; route?: string }, options: { force?: boolean; json?: boolean }): Promise<{ file: string; react: boolean; warnings: string[] }>;

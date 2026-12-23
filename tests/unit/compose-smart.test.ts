@@ -3,7 +3,6 @@ import { composeSmart } from '../../packages/cli/src/compose-source';
 import { buildRegistry, composeSmart as composeWithSource, createProvider, type AiProvider, type ChatMessage, type Registry } from '@ove/ai';
 import { loadComposition } from '@ove/schema';
 import { runAi } from '../../packages/cli/src/ai';
-import { runPlan } from '../../packages/cli/src/plan';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -233,9 +232,4 @@ it('still writes composition.json when asked for JSON layers (the older shape)',
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-});
-
-it.each(['', '--react', '--constrained'])('reports the missing text model before directing a plan %s', async flag => {
-  await expect(runPlan(['plan', 'direct', 'A short promo', '--provider', 'mock', ...(flag ? [flag] : [])]))
-    .rejects.toThrow('mr plan direct requires a configured text model.');
 });

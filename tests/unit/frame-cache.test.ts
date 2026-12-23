@@ -2,12 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { cachedSceneFrames, compileVideoPlan } from '@ove/core';
+import { cachedSceneFrames, loadComposition } from '@ove/core';
 
 it('reuses unchanged primitive scene frames and invalidates edits', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'mr-frame-cache-'));
   try {
-    const composition = compileVideoPlan({ id: 'cache', name: 'Cache', brief: { prompt: 'Cache test' }, beats: [{ id: 'a', intent: 'Hook', onScreen: 'Hello', durationSeconds: 2 }] }).composition;
+    const composition = loadComposition({ version: '1.0', id: 'cache', name: 'Cache', width: 320, height: 180, fps: 30, durationFrames: 60, scenes: [{ id: 'a', name: 'A', startFrame: 0, durationFrames: 60, metadata: {}, layers: [{ id: 't', type: 'text', content: 'Hello' }] }] }) as any;
     let calls = 0;
     const renderer = { concurrency: 1, async renderFrame() { calls++; return Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, calls]); } };
     const first = cachedSceneFrames(renderer, composition, directory, 'test-renderer');

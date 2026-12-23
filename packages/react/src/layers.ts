@@ -1,5 +1,5 @@
 // Layers as data, drawn by React: rect, circle, path, text, image and group layers (position, fill, stroke, shadow, blur, blend, animation keyframes, group layout, text
-// fitting) from a list of plain objects, at the current frame. This is what the blocks are written in: each block builds its list from the video's size, the theme and its own
+// fitting) from a list of plain objects, at the current frame. A component builds its list from the video's size, the theme and its own
 // props, with real expressions instead of a template language. Sounds and footage in the list become <Audio> and <Video>, so they are found like any other.
 import { Children, createElement, Fragment, type ReactElement, type ReactNode } from 'react';
 import { cameraState } from '@ove/timeline';
@@ -15,7 +15,7 @@ const none = new Map<string, string>();
 
 type TransitionIn = { type: string; durationFrames: number; direction?: string; easing?: string; color?: string };
 /** A list of layers drawn at the current frame. Later layers draw over earlier ones (zIndex first). `camera` moves and zooms everything but the layers marked `fixed`;
- * `grade` colour-grades the same layers; `transition` is how the block comes in (fade, slide, push, wipe, zoom, dip, blur, whip) over its first frames. */
+ * `grade` colour-grades the same layers; `transition` is how the layers come in (fade, slide, push, wipe, zoom, dip, blur, whip) over its first frames. */
 export function Layers({ items, camera, grade, transition }: { items: LayerData[]; camera?: Camera; grade?: Record<string, any>; transition?: TransitionIn }): ReactElement {
   const frame = useCurrentFrame(), { width, height, fps } = useVideoConfig();
   setDrawingFps(fps);
@@ -28,7 +28,7 @@ export function Layers({ items, camera, grade, transition }: { items: LayerData[
   };
   const lastMarkup = ordered.reduce((at, layer, i) => (isEngineLayer(layer) || layer.type === 'audio' || layer.type === 'video' ? at : i), -1);
   const draw = (list: LayerData[]) => list.map((layer, i) => (layer.type === 'audio' || layer.type === 'video' ? media(layer, `${layer.id ?? i}`) : isEngineLayer(layer) ? engineLayerElement(layer, `${layer.id ?? i}`, 0, Infinity, ordered.indexOf(layer) > lastMarkup) : drawLayer(layer, frame, `${layer.id ?? i}`, none)));
-  // A rectangle that is one opaque colour over the whole frame is the block's ground. It is drawn as a layer like any other, and also set as the container's own background, which
+  // A rectangle that is one opaque colour over the whole frame is the ground. It is drawn as a layer like any other, and also set as the container's own background, which
   // is what review reads to know what colour the text sits on (it cannot see into a drawn rectangle).
   const ground = ordered.find(layer => layer.type === 'rect' && typeof layer.fill === 'string' && num(layer.opacity, 1) >= 1 && num(layer.x, 0) <= 0 && num(layer.y, 0) <= 0 && num(layer.width, 0) >= width && num(layer.height, 0) >= height && !layer.animations?.length && !layer.blendMode && !layer.matte);
   const body: ReactNode[] = [];

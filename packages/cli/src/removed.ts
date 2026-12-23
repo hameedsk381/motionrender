@@ -6,3 +6,7 @@ export const launchReelUsage = `mr launch-reel <url|image.png> [--name "Name"] [
     [--tagline "Verified description"] [--cta "Your call to action"] [--shot screenshot.png] [--output-dir project]
     [--voice voice-name|--no-voice] [--provider name] [--model id] [--draft|--final|--render] [--out video.mp4]`;
 export const stylesRemoved = 'The launch-reel styles (keynote, terminal, editorial, blueprint, neon, bento) and --engine were removed in 0.15: the film is now written for the product. Leave --style and --engine out; say how it should feel in --tagline or by editing video.tsx.';
+
+const fixedScenes = (what: string) => `${what} removed in 0.15: every video is now its own code, and nothing is assembled from fixed scenes. Have one written with mr agent "<brief>" (needs a model key), or start one yourself with mr init <dir> and edit video.tsx. An older file still builds with motionrender@0.14.1: npx motionrender@0.14.1 make <file>`;
+export const explainerRemoved = fixedScenes('Explainer scripts (explainer.json, mr explainer) were');
+export const planRemoved = fixedScenes('Semantic video plans (video.plan.json, video.md, mr plan) were');

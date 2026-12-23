@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { compositionSchema, loadComposition, sketchSchema } from '@ove/schema';
-import { compileExplainer } from '@ove/core';
-import { explainerSchema } from '@ove/schema';
 
 // The sketch settings are checked like any other layer setting, and a whole-video sketch is handed to the shapes when the video loads.
 const base = { version: '1.0', id: 'v', name: 'V', width: 320, height: 180, fps: 30, durationFrames: 30 };
@@ -33,14 +31,5 @@ describe('sketch settings', () => {
   it('leave a video alone that does not use them', () => {
     const loaded = loadComposition({ ...base, scenes: [scene([{ id: 'a', type: 'rect', width: 10, height: 10 }])] }) as any;
     expect(loaded.scenes[0].layers[0].sketch).toBeUndefined();
-  });
-
-  it('can be switched on for a whole explainer', () => {
-    const spec = explainerSchema.parse({ topic: 'T', sketch: true, scenes: [{ kind: 'closing', title: 'x' }] });
-    const { composition } = compileExplainer(spec) as { composition: any };
-    expect(composition.sketch).toMatchObject({ roughness: 1.3, boil: 6 });
-    const loaded = loadComposition(composition) as any;
-    expect(loaded.scenes.flatMap((s: any) => s.layers).some((layer: any) => layer.type === 'rect' && layer.sketch)).toBe(true);
-    expect((compileExplainer(explainerSchema.parse({ topic: 'T', scenes: [{ kind: 'closing', title: 'x' }] })).composition as any).sketch).toBeUndefined();
   });
 });

@@ -9,7 +9,7 @@
 - **Cut to the content.** Scene length follows the beat of the story (or the spoken line), not a fixed number of seconds.
 - **No flashing.** Avoid letter-by-letter typing and per-word flicker on text people have to read.
 - **Pure in the frame.** Every value is a function of `useCurrentFrame()`: no `useState`, timers or `Math.random()` (use `random('seed')`).
-- **Declare what must be true of the motion.** Put a `video.motion.json` beside the video (`explainer.motion.json`, `composition.motion.json`); `mr make` and `mr review` check it on the real frames and fail each broken line:
+- **Declare what must be true of the motion.** Put a `video.motion.json` beside the video (named after it); `mr make` and `mr review` check it on the real frames and fail each broken line:
 
 ```json
 { "assertions": [

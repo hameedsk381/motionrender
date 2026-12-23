@@ -21,8 +21,8 @@ Save the brief as `reference-direction.md` beside the new project. Do not recons
 ## Choose the route
 
 - For a supplied talking-head or raw clip, start with `mr ai edit input.mp4 --out reel-dir` or `mr ai shorts long.mp4 --out shorts-dir`; these create an editable project from speech timings.
-- For a new motion-graphics treatment, create `video.tsx` or a composition based on the direction brief. Use `ove-react-video` for bespoke layouts and `ove-make-reel` for a block-based social treatment.
-- For a video that teaches one idea, use `ove-explainer`; apply the reference's pacing and visual hierarchy, not its copy.
+- For a new motion-graphics treatment, create `video.tsx` or a composition based on the direction brief. Use `ove-react-video` for bespoke layouts and `ove-make-reel` for a short social film.
+- For a video that teaches one idea, write it as `video.tsx` too; apply the reference's pacing and visual hierarchy, not its copy.
 
 ## Verification
 

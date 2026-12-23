@@ -18,8 +18,6 @@ packages/ove/dist/
 packages/ove/starter/
 packages/ove/starter-react/
 .motionrender/
-packages/ove/blocks/
-packages/ove/blocks-react/
 packages/ove/themes/
 packages/ove/studio/
 packages/ove/site/

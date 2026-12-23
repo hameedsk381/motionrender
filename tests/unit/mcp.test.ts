@@ -10,7 +10,7 @@ describe('mcp server (Model Context Protocol)', () => {
       { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
       { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'motionrender_validate', arguments: { file } } },
       { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'motionrender_inspect', arguments: { file } } },
-      { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'motionrender_explainer_kinds', arguments: {} } },
+      { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'motionrender_schema', arguments: { list: true } } },
     ];
 
     const responses: any[] = await new Promise((resolvePromise, reject) => {
@@ -87,6 +87,6 @@ describe('mcp server (Model Context Protocol)', () => {
 
     // 5. a tool that needs no file
     expect(byId.get(5)?.result?.isError).toBeFalsy();
-    expect(byId.get(5)?.result?.content[0]?.text).toContain('stat');
+    expect(byId.get(5)?.result?.content[0]?.text).toContain('text');
   }, 90000);
 });

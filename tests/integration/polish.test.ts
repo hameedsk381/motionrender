@@ -35,7 +35,7 @@ afterAll(() => rm(dir, { recursive: true, force: true }));
 
 describe('mr polish on a real video', () => {
   it('finds the problem, fixes it, checks the fix, then looks at real frames and approves', async () => {
-    expect((await makeVideo({ file, allowCode: true, log: () => {} })).ok).toBe(false);   // the title runs off the right edge
+    expect((await makeVideo({ file, log: () => {} })).ok).toBe(false);   // the title runs off the right edge
     const progress: string[] = [];
     const result = await polishVideo(standIn(video(40)), file, { rounds: 3, critiqueProvider: standIn(video(40)), onProgress: message => progress.push(message) });
     expect(result.rounds[0]).toMatchObject({ kind: 'review', kept: true });

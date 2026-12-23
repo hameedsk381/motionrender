@@ -2,13 +2,13 @@
 
 [![npm](https://img.shields.io/npm/v/motionrender)](https://www.npmjs.com/package/motionrender) [![licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-An independent, JSON-first, frame-deterministic motion graphics video engine. A video is one canonical JSON composition: MotionRender validates it, evaluates each frame with Chromium Canvas 2D, and streams the frames into FFmpeg for MP4 (H.264/H.265), WebM (VP9, with transparency), MOV (ProRes), GIF or PNG frames.
+An independent, frame-deterministic motion graphics video engine. A video is a React component (`video.tsx`): MotionRender builds it, draws each frame in Chromium, and streams the frames into FFmpeg for MP4 (H.264/H.265), WebM (VP9, with transparency), MOV (ProRes), GIF or PNG frames.
 
 ## Why MotionRender
 
 - **Frame-exact.** Every frame is a pure function of time, so a render is reproducible. AI runs before rendering, never inside it.
-- **No AI key needed to make a video.** The agent that writes the script is the model: an explainer script (scenes and spoken lines) goes in, a voiced, captioned MP4 comes out. See [Explainer videos](#explainer-videos-no-ai-key-needed).
-- **Three ways to write a video:** a JSON composition, React components (`motionrender/react`), or an explainer script.
+- **Every video is its own code.** There are no ready-made scenes, blocks or templates: `video.tsx` is written for the subject, by you or by your agent.
+- **No AI key needed with a coding agent.** The agent writes the video, so it is the model. `mr agent "<brief>"` writes one without a coding agent, and needs a model key.
 - **A design review that blocks bad output.** Text cut off, too small to read on a phone, or under the captions and the platform's controls is reported before anything renders.
 - **Sourced facts.** `mr facts` looks up figures from Wikipedia, the World Bank and exchange rates (no key), and a script can carry its sources.
 - **Built for agents.** An MCP server, agent skills and a one-command folder setup, below.
@@ -126,30 +126,7 @@ Compositions can also take lists and build layers from them: `{{ }}` holds expre
 
 ## Making a video with a coding agent
 
-Run `pnpm mr init my-video`, open `my-video` in your agent, and describe the video you want. The agent writes `video.tsx` so the layout, colours and type are made for that content (not taken from a fixed set of scenes), runs `mr make video.tsx` to build it, check the design and draw one contact sheet, fixes what it lists, and only then runs `mr render`. For a quick narrated lesson it can write an `explainer.json` instead (next section); for the older JSON route it edits `composition.json` and uses `mr validate`, `mr still` and `mr review`. The skill source lives in [packages/cli/skills/ove/SKILL.md](packages/cli/skills/ove/SKILL.md).
-
-## Explainer videos (no AI key needed)
-
-The explainer is the quick route: a narrated lesson built from a fixed library of scene kinds, so every explainer shares one scene library and one frame. Use it for drafts and short lessons; for a video that must look made for its subject, write a `video.tsx` (see above). An explainer is a short vertical video that teaches one idea. You, or your agent, write a script of scenes and spoken lines, not coordinates; MotionRender draws it, records the voice, checks the design and renders it. The model that writes the script is the one you are already talking to.
-
-```sh
-pnpm mr explainer kinds               # every scene kind, each with a valid example
-pnpm mr explainer looks               # the 15 whole designs: colours, type, motion, texture, corners, weight
-pnpm mr make explainer.json --no-voice   # validate, build, run the design review, draw one contact sheet of the whole video
-pnpm mr make explainer.json --draft      # a quick half-size MP4 to check the motion
-pnpm mr make explainer.json --final      # the finished, voiced MP4
-pnpm mr make explainer.json --no-react   # keep the stock JSON scenes (scenes are drawn with React components by default)
-```
-
-- **17 scene kinds:** title, flow, grid, steps, compare, stat, chart, timeline, pile, media, phone, hex, `quote`, `code`, `world`, `freeform` and closing. `quote` is a source card (who said it, their exact words, an optional stamp): write only words a source really said. `code` is an editor card with a file name, up to 14 lines and lines picked out one after another as they are explained. `world` is a cinematic 3D scene (a prototype): the camera flies, orbits or dollies through a procedural city, a stretch of terrain or a data-centre aisle at night, dusk, dawn or noon, drawn with three.js from a seed, with no downloaded assets; it needs the React build and is slow to render, because the browser draws 3D in software: on an 8-core Windows machine a 23 s half-size draft took about 3.5 minutes (the 3D canvas is drawn at the render scale) and a full-size frame costs roughly 0.8 s. A GPU helps: set `OVE_CHROMIUM_ARGS=--use-angle=d3d11` (Windows; the equivalent on other systems is `metal` or `gl`) and frames were about twice as fast in my test. Software and GPU pictures may differ in the last bits, so use one or the other for a whole video. `freeform` is a board you lay out yourself, with text, boxes and circles placed on the 1080×1920 column and timed to appear, for ideas the other kinds cannot draw.
-- **Drawn with React, in several ways.** `mr make` draws every scene kind with React components built on the `@ove/react` kit (spring physics, `NumberTicker`, `KineticText`, `BentoGrid`, `ProgressBar`, `Typewriter`, `CodeEditor` and the rest), so one kind is not one template: compare is split, stacked or versus; chart is columns, rows or a line; steps are a list, a ladder, cards or a bento; a stat is a hero number, a ring or stacked; a quote is a card, a pull quote or typed out; and so on for the other kinds. A scene's `variant` picks one; left out, the scene's own content does (a long point wants stacked, a percentage wants a ring, many bars want rows). The explainer writer is also sent back a script that is mostly one scene kind. Wide, square and 4:5 videos work too: the vertical column is fitted into the frame. `--no-react` keeps the older fixed scenes, and a script that needs something the React view cannot draw falls back to them on its own. The React build bundles with esbuild, so it needs `esbuild`, `react` and `react-dom` installed next to the package (optional peer dependencies; the Docker `agent` and `studio` images include them). Without them `mr make` says so in a note and uses the fixed scenes.
-- **Real footage by name.** A `media` scene can give `stock: "ocean waves at dusk"` instead of a file: when the video is built it finds a photo or video (`stockKind`) on Pixabay (a free sign-up; set `PIXABAY_API_KEY`) or Pexels (`PEXELS_API_KEY`; Pexels is not giving out new keys at present), in the shape the video needs (portrait for a vertical one), downloads it into `assets/` and credits it in the corner. The choice is kept beside the footage, so the next build makes no request and picks the same file, and `assets/credits.json` lists every credit with its page. `mr explainer write --stock` lets the writer ask for it.
-- **The design follows the content.** `look` picks a whole design; each scene can set its own `layout` (`card`, `editorial`, or `auto`, which goes editorial when the scene carries a lot of text) and `place`. Scenes are centred between the header and the area reel apps cover, and steps, compare and timeline spacing adapt to how many items they have.
-- **Voice, captions, chapters and music.** Each scene lasts as long as its spoken line (a free Edge voice, which needs an internet connection). The words are drawn as captions timed to the real speech, the word being said highlighted. A segmented progress bar and a "03 / 09" count show where the viewer is. A quiet music bed sits under the voice and drops while it speaks (`music`: `calm`, `pulse` or `none`), and the mix is mastered to −14 LUFS. `captions: false` and `chapters: false` turn the first two off; a silent build has no captions or music.
-- **A treatment before the scenes.** `mr explainer write "…"` (needs an AI provider) asks the model to weigh three genuinely different shapes for the video and choose one, so videos on different topics do not share one skeleton. `--avoid a/explainer.json,b/explainer.json` steers a new video away from the scene sequences already made.
-- **A design review before rendering.** `mr make` reports text cut off or off the frame, text too small to read on a phone, content under the captions or the platform's controls, long holds with little motion, too many type sizes, and captions that go by too fast. A build with errors is not rendered; warnings are listed. A scene that holds longer than 9 s gets a note suggesting a split.
-
-Limits: there are no photos unless you supply them (a `media` scene takes your own files, or an image model's picture), and the voice and the writer need a network connection. See [docs/ai.md](docs/ai.md) for voices and the writer, [docs/agent-sandbox.md](docs/agent-sandbox.md) for running it in a container, and the agent skill [ove-explainer](packages/cli/skills/ove-explainer/SKILL.md).
+Run `pnpm mr init my-video`, open `my-video` in your agent, and describe the video you want. The agent writes `video.tsx` so the layout, colours and type are made for that content, runs `mr make video.tsx` to build it, check the design and draw one contact sheet, fixes what it lists, and only then runs `mr render`. The skill source lives in [packages/cli/skills/ove/SKILL.md](packages/cli/skills/ove/SKILL.md).
 
 ## AI-assisted authoring
 
@@ -249,7 +226,6 @@ Each folder in [examples/](examples) is a runnable project; render one with `pnp
 - `typography`: kinetic type over a music bed. `code-video`: a video written as code. `react-video`: a React component video.
 - `three-video`: a Three.js 3D layer. `expressive`: html, Lottie, shader layers and group layout.
 - `effects-demo`: ten `fx-*` effects over footage (see [Effects over footage](#effects-over-footage)).
-- `url-shortener` and `uber-heatmap`: explainer scripts; build one with `pnpm mr make examples/url-shortener/spec.json --no-voice`.
 
 ## How it compares
 
@@ -260,13 +236,13 @@ From each project's own GitHub README and repository page, read on 21 November 2
 | GitHub stars | A new project | 74,600 | 87,500 | 4,200 |
 | You write | A React component (`video.tsx`), a script of scenes, a Markdown storyboard or JSON | React components | HTML, CSS, media and seekable animations | TypeScript scenes |
 | Licence | MIT | A special licence; a company licence is needed in some cases | Apache-2.0 | MIT |
-| Agents | MCP server, 26 skills, `mr setup`; works with no AI key | Agent Skills, "make videos agentically" | A Claude Code plugin and 9 skills; a free studio app and a Pro plan that adds HeyGen's models | A scene is plain TypeScript, so an agent can write one |
+| Agents | MCP server, 25 skills, `mr setup`; works with no AI key | Agent Skills, "make videos agentically" | A Claude Code plugin and 9 skills; a free studio app and a Pro plan that adds HeyGen's models | A scene is plain TypeScript, so an agent can write one |
 | Cloud rendering | A Docker stack with a queue and workers (a shared disk; no serverless option yet; not yet run end to end) | Lambda and client-side rendering | Also the rendering core behind hosted products | A headless render API, parallel workers and a Cloud Run example |
 | Voice and captions | A free Edge voice (needs a connection) and word-timed captions | Captions docs | A captions skill; voice and music models in the Pro plan | Media and audio components |
 | Check before rendering | `mr make`: a design review and a contact sheet, and nothing renders over errors | Not stated | Skills mention lint, preview and render | A React player for preview |
 | Ready-made pieces | None: every video is its own code | Templates, elements, effects, transitions, captions | A block registry (size not rechecked) | Not stated |
 
-The other three are larger and more established: Remotion and HyperFrames have tens of thousands of stars, Revideo thousands, and MotionRender is new. They also have hosted or serverless rendering (Lambda, Cloud Run, a studio app with a Pro plan) that MotionRender does not. MotionRender's bet is different: a route from words to video that needs no AI key, a design review that stops bad output before it renders, and sourced facts, not a bigger catalog or hosting.
+The other three are larger and more established: Remotion and HyperFrames have tens of thousands of stars, Revideo thousands, and MotionRender is new. They also have hosted or serverless rendering (Lambda, Cloud Run, a studio app with a Pro plan) that MotionRender does not. MotionRender's bet is different: videos written as code for their subject, a design review that stops bad output before it renders, and sourced facts, not a bigger catalog or hosting.
 
 ## Commands
 
@@ -282,8 +258,7 @@ The other three are larger and more established: Remotion and HyperFrames have t
 | `mr validate <composition.json>` | Check a composition and report errors |
 | `mr inspect <composition.json>` | Print duration, scenes, variables and assets |
 | `mr still <composition.json> [--frame n] [--output file.png]` | Render one frame to PNG |
-| `mr make <explainer.json or composition.json> [--draft|--final] [--no-voice] [--no-react]` | The whole loop in one call: validate, build, design review and one contact sheet of the whole video; add `--draft` for a quick half-size MP4 or `--final` for the finished one. The quickest way for a coding agent to make a video (MCP: `motionrender_make_video`) |
-| `mr explainer kinds\|looks\|example\|validate\|compile\|write` | Explainer scripts: list the scene kinds and the 15 looks, print a whole example, check a script, build it to `composition.json`, or have a model write one (`write` needs an AI provider; `--avoid` steers it away from earlier videos) |
+| `mr make <video.tsx> [--draft\|--final]` | The whole loop in one call: build, design review and one contact sheet of the whole video; add `--draft` for a quick half-size MP4 or `--final` for the finished one. The quickest way for a coding agent to make a video (MCP: `motionrender_make_video`) |
 | `mr review <composition.json> [--output review.png] [--target social\|web] [--json]` | Contact sheet and checks for clipping, type size, overlap, readability, contrast, motion, caption pace, and audio. The default `social` target uses phone type sizing and checks feed UI safe zones. Use `--target web` for web type sizing and no feed UI bands. Exits with an error when it finds errors. |
 | `mr render <composition.json> [--output file.mp4] [--loudness -14] [--no-motion-blur] [--format f] [--codec h264\|h265] [--transparent] [--frames a-b] [--crf n | --bitrate 8M] [--scale 0.5] [--concurrency n] [--preset name]` | Render the video. `--crf`/`--bitrate` (and `--audio-bitrate`) set quality (default crf 20 for H.264); `--scale 0.5` makes a quick half-size draft. The format follows the output extension (`.mp4`, `.webm`, `.mov`, `.gif`, or no extension for a folder of PNG frames) unless `--format` says otherwise. `--transparent` keeps the background see-through (webm, mov, png). `--frames 30-89` renders part of it. Frames are drawn on `n` browser pages at once (default: half the CPU cores, at most 4); `--preset` is the x264/x265 speed/size trade-off (default `veryfast`) |
 | `mr render <composition.json> --batch rows.json --output "dir/{{var}}.mp4"` | Render one video per row of variable values |

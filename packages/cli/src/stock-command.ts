@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { StockOptions } from '@ove/api';
-import { creditLine, fetchStockAsset, orientationFor } from './explainer-stock';
+import { creditLine, fetchStockAsset, orientationFor } from './stock';
 
 const option = (argv: string[], name: string) => { const index = argv.indexOf(name); return index < 0 ? undefined : argv[index + 1]; };
 

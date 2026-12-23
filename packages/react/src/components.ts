@@ -804,7 +804,7 @@ export function CodeEditor({
 }
 
 
-/* ---- small text effects the blocks use: a number counting up, a clock, a marked word, a struck-through rewrite. Sizes are pixels; `unit` is the video's shorter side. ---- */
+/* ---- small text effects: a number counting up, a clock, a marked word, a struck-through rewrite. Sizes are pixels; `unit` is the video's shorter side. ---- */
 const land = () => Easing.bezier(0.16, 1, 0.3, 1);   // made when drawn, not at load: this file and index.ts import each other
 const numeric = (value: unknown, fallback: number) => (value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : fallback);
 

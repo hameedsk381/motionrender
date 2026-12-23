@@ -59,7 +59,7 @@ try {
       const [npm, npmArgs] = process.platform === 'win32' ? ['cmd', ['/c', 'npm', 'init', '-y']] : ['npm', ['init', '-y']];
       spawnSync(process.execPath, ['-e', `require('fs').mkdirSync(${JSON.stringify(app)},{recursive:true});require('fs').mkdirSync(${JSON.stringify(work)},{recursive:true})`]);
       spawnSync(npm, npmArgs, { cwd: app, encoding: 'utf8' });
-      const install = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', resolve(tarball), '--no-audit', '--no-fund'], { cwd: app, encoding: 'utf8', shell: process.platform === 'win32', timeout: 600_000 });
+      const install = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', resolve(tarball), 'esbuild', 'react', 'react-dom', '--no-audit', '--no-fund'], { cwd: app, encoding: 'utf8', shell: process.platform === 'win32', timeout: 600_000 });
       need(install.status === 0, `npm install failed\n${(install.stderr || install.stdout).slice(-600)}`);
     });
   } else if (!dry) {
@@ -68,40 +68,35 @@ try {
 
   step('help lists the agent commands', () => {
     const done = run(['--help']); ok(done, 'mr --help');
-    for (const needle of ['mr setup', 'mr explainer kinds', 'mr facts', 'mr mcp']) need(done.stdout.includes(needle), `the help does not mention "${needle}"`);
+    for (const needle of ['mr setup', 'mr make', 'mr facts', 'mr mcp']) need(done.stdout.includes(needle), `the help does not mention "${needle}"`);
   });
   step('doctor: Node, FFmpeg, browser', () => { const done = run(['doctor']); ok(done, 'mr doctor'); });
   step('setup: instructions, skills, MCP', () => {
     ok(run(['setup', '.', '--local']), 'mr setup');
-    for (const name of ['AGENTS.md', 'CLAUDE.md', '.mcp.json', '.cursor/mcp.json', '.codex/config.toml', '.claude/skills/ove-explainer/SKILL.md', '.agent/skills/ove/SKILL.md']) need(existsSync(file(name)), `setup did not write ${name}`);
+    for (const name of ['AGENTS.md', 'CLAUDE.md', '.mcp.json', '.cursor/mcp.json', '.codex/config.toml', '.claude/skills/ove-react-video/SKILL.md', '.agent/skills/ove/SKILL.md']) need(existsSync(file(name)), `setup did not write ${name}`);
     need(JSON.parse(readFileSync(file('.mcp.json'), 'utf8')).mcpServers.motionrender.command === 'mr', '.mcp.json does not start the installed mr');
   });
-  step('explainer example and validate', () => {
-    ok(run(['explainer', 'example', '--output', 'explainer.json']), 'explainer example');
-    const done = run(['explainer', 'validate', 'explainer.json', '--json']); ok(done, 'explainer validate');
-    need(JSON.parse(done.stdout.trim().split('\n').at(-1)).valid === true, 'the example script is not valid');
-  });
-  step('compile (silent)', () => { ok(run(['explainer', 'compile', 'explainer.json', '--no-voice']), 'explainer compile'); need(existsSync(file('composition.json')), 'no composition.json'); });
+  step('init: a first video', () => { ok(run(['init', 'film', '--no-skill']), 'mr init'); need(existsSync(file('film/video.tsx')), 'no film/video.tsx'); });
   step('still: one frame as a picture', () => {
-    ok(run(['still', 'composition.json', '--frame', '120', '--output', 'still.png']), 'mr still');
+    ok(run(['still', 'film/video.tsx', '--frame', '45', '--output', 'still.png']), 'mr still');
     const bytes = readFileSync(file('still.png'));
     need(bytes.length > 10_000 && bytes.subarray(1, 4).toString() === 'PNG', `still.png is not a picture (${bytes.length} bytes)`);
   });
   step('render: 30 frames to MP4', () => {
-    ok(run(['render', 'composition.json', '--frames', '0-29', '--scale', '0.25', '--output', 'clip.mp4']), 'mr render');
+    ok(run(['render', 'film/video.tsx', '--frames', '0-29', '--scale', '0.25', '--output', 'clip.mp4']), 'mr render');
     const bytes = readFileSync(file('clip.mp4'));
     need(bytes.length > 10_000 && bytes.subarray(4, 8).toString() === 'ftyp', `clip.mp4 is not a video (${bytes.length} bytes)`);
   });
   step('MCP: tools, resources, a call', () => {
-    const lines = [{ method: 'initialize', params: {} }, { method: 'tools/list' }, { method: 'resources/list' }, { method: 'tools/call', params: { name: 'motionrender_explainer_validate', arguments: { file: 'explainer.json' } } }]
+    const lines = [{ method: 'initialize', params: {} }, { method: 'tools/list' }, { method: 'resources/list' }, { method: 'tools/call', params: { name: 'motionrender_validate', arguments: { file: 'film/video.tsx' } } }]
       .map((call, i) => JSON.stringify({ jsonrpc: '2.0', id: i + 1, ...call })).join('\n') + '\n';
     const done = run(['mcp'], { stdin: lines, timeout: 120_000 });
     const replies = new Map(done.stdout.split('\n').filter(Boolean).map(line => JSON.parse(line)).map(message => [message.id, message]));
     need(replies.get(1)?.result?.serverInfo?.name === 'motionrender', 'the MCP server did not answer initialize');
     const names = (replies.get(2)?.result?.tools ?? []).map(tool => tool.name);
-    for (const name of ['motionrender_schema', 'motionrender_explainer_kinds', 'motionrender_explainer_compile', 'motionrender_facts', 'motionrender_render_still']) need(names.includes(name), `the MCP server has no ${name}`);
-    need((replies.get(3)?.result?.resources ?? []).some(item => item.uri === 'motionrender://skill/ove-explainer'), 'the ove-explainer skill is not served as a resource');
-    need(/Valid explainer/.test(replies.get(4)?.result?.content?.[0]?.text ?? ''), 'explainer_validate did not accept the example');
+    for (const name of ['motionrender_schema', 'motionrender_make_video', 'motionrender_facts', 'motionrender_render_still']) need(names.includes(name), `the MCP server has no ${name}`);
+    need((replies.get(3)?.result?.resources ?? []).some(item => item.uri === 'motionrender://skill/ove-react-video'), 'the ove-react-video skill is not served as a resource');
+    need(replies.get(4)?.result && !replies.get(4).result.isError, 'motionrender_validate did not accept the starter');
   });
 } finally {
   if (!flag('--keep')) rmSync(root, { recursive: true, force: true });

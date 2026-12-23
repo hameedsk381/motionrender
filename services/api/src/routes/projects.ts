@@ -64,7 +64,7 @@ export function projectRoutes(): Route[] {
   const projectFile = (file: string): ProjectFile => {
     // The project's video is named composition.json, or video.tsx / props.json when it is a React video.
     const name = file.split('/').slice(1).join('/').replace(/^(video\.tsx|props\.json)$/, 'composition.json');
-    if (name !== 'composition.json' && name !== 'production.json' && name !== 'video.plan.json') throw new Error(`"${file}" is not a project file with a history`);
+    if (name !== 'composition.json' && name !== 'production.json') throw new Error(`"${file}" is not a project file with a history`);
     return name;
   };
 
@@ -139,7 +139,7 @@ export function projectRoutes(): Route[] {
       c.json(200, { assets: await c.deps.store.deleteAsset(c.who, id, request.name) });
     } },
     { method: 'POST', path: '/api/asset/use', handle: async c => {
-      // Adds a layer for an uploaded file to one scene of the file as written, so templates and blocks stay as they were.
+      // Adds a layer for an uploaded file to one scene of the file as written, so its variables and components stay as they were.
       const request = parseRequest(assetUseRequest, await c.body()), id = await exists(c, request.id);
       const asset = (await c.deps.store.assets(c.who, id)).find(item => item.name === request.name);
       if (!asset) throw new Error(`There is no media file "${request.name}" in this project`);
@@ -156,8 +156,8 @@ export function projectRoutes(): Route[] {
       const unique = (prefix: string) => { let n = 1, name = `${prefix}-${base}`; while (taken.has(name)) name = `${prefix}-${base}-${++n}`; return name; };
       const media = asset.kind === 'video' ? { type: 'video', src: asset.path, muted: true, loop: true } : asset.kind === 'model' ? { type: 'model', src: asset.path, spin: 30 } : { type: 'image', src: asset.path };
       let layer: any, at = scene.layers.length;
-      // A scene block draws its own full-screen backdrop (a layer named bg), which would hide a background placed behind it. This scene's
-      // blocks switch to a copy without it, named <block>_over_media; the original stays for every other scene that uses it.
+      // A component can draw its own full-screen backdrop (a layer named bg), which would hide a background placed behind it. This scene's
+      // components switch to a copy without it, named <component>_over_media; the original stays for every other scene that uses it.
       if (request.as === 'background') {
         const defs = composition.components && typeof composition.components === 'object' ? composition.components : {};
         for (const placed of scene.layers) {

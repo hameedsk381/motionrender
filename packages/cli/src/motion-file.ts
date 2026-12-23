@@ -1,4 +1,4 @@
-// The motion assertions beside a video: video.tsx -> video.motion.json, explainer.json -> explainer.motion.json, composition.json -> composition.motion.json.
+// The motion assertions beside a video: video.tsx -> video.motion.json, composition.json -> composition.motion.json.
 // `mr make` and `mr review` read it when it is there and check it on the real frames.
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';

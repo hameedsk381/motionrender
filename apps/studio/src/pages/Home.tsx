@@ -2,19 +2,15 @@ import { useEffect, useState } from 'react';
 import { modKeyLabel } from '../platform';
 import { ago, api, cleanUserStatus, dur, useJobs, type Job, type Project } from '../api';
 import { discoverPath, editorPath, go } from '../router';
-import { designById, type Design } from '../designs';
 import {
   Badge,
   Button,
   CompassIcon,
   FilmIcon,
-  ImagesIcon,
-  LayersIcon,
   PlusIcon,
   SlidersIcon,
   SparklesIcon,
   Skeleton,
-  TypeIcon,
   useUi,
 } from '../ui';
 
@@ -23,17 +19,6 @@ const examples = [
   'Vertical reel announcing our design conference in Berlin, kinetic type',
   '30-second product story for a ceramic mug brand, warm and tactile',
 ];
-
-const presetOrder = ['social-reel', 'new-product', 'stats-story', 'logo-sting', 'how-to', 'quote-card'];
-const presetIcons: Record<string, typeof FilmIcon> = {
-  'social-reel': FilmIcon,
-  'new-product': ImagesIcon,
-  'stats-story': LayersIcon,
-  'logo-sting': SparklesIcon,
-  'how-to': LayersIcon,
-  'quote-card': TypeIcon,
-};
-const presetMeta = (design: Design) => `${design.aspect} · ${design.length}`;
 
 const jobLabels: Record<string, string> = {
   compose: 'Writing the video',
@@ -69,7 +54,6 @@ export function Home({ email }: { email?: string }) {
   const active = ordered.filter(job => job.status === 'running' || job.status === 'queued');
   const recent = [...active, ...ordered.filter(job => job.status === 'done' || job.status === 'error')].slice(0, 5);
   const name = email?.split('@')[0];
-  const presets = presetOrder.map(id => designById(id)).filter((design): design is Design => !!design);
 
   const start = () => {
     const brief = prompt.trim();
@@ -112,31 +96,6 @@ export function Home({ email }: { email?: string }) {
           ))}
         </div>
 
-        {presets.length ? (
-          <div className="home-presets">
-            <span className="home-presets-label">Or start from a preset</span>
-            <div className="home-preset-grid">
-              {presets.map(design => {
-                const Icon = presetIcons[design.id] ?? FilmIcon;
-                return (
-                  <button
-                    key={design.id}
-                    type="button"
-                    className="home-preset"
-                    title={design.summary}
-                    onClick={() => go(`#/new?design=${encodeURIComponent(design.id)}`)}
-                  >
-                    <span className="home-preset-icon"><Icon size={14} /></span>
-                    <span className="home-preset-copy">
-                      <b>{design.title}</b>
-                      <small>{presetMeta(design)}</small>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
       </section>
 
       <div className="home-columns">

@@ -118,7 +118,7 @@ export async function polishVideo(provider: AiProvider, file: string, options: P
   const quiet = () => {};
   const reviewer = options.look === false ? undefined : (options.critiqueProvider ?? visionProvider(provider));
   const check = async (): Promise<PolishState> => {
-    const made = await makeVideo({ file: path, allowCode: true, every: options.every, log: quiet });
+    const made = await makeVideo({ file: path, every: options.every, log: quiet });
     const errors = made.ok ? [] : [...made.problems, ...(made.review?.errors ?? []).map(issue => `${issue.code}: ${issue.message}`)];
     return { built: !!made.composition && made.problems.length === 0, errors, warnings: made.review?.warnings.length ?? 0, ...(made.review?.sheet ? { sheet: made.review.sheet } : {}), name: made.summary ? basename(dir) : basename(path), width: made.summary?.width ?? 0, height: made.summary?.height ?? 0 };
   };

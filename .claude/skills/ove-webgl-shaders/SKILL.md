@@ -9,7 +9,7 @@ Use 3D or shaders only when depth, material, spatial motion, or generative image
 
 ## Author deterministically
 
-Use `ove-react-video` and the `motionrender/world` or `@ove/react` surface for trusted code scenes. Derive camera, uniforms, simulation time, and seeded variation solely from the requested frame and composition FPS. Do not depend on wall-clock time, uncontrolled requestAnimationFrame progression, browser physics state, or unseeded randomness.
+Use `ove-react-video` and the `motionrender/three` kit or `@ove/react` surface for trusted code scenes. Derive camera, uniforms, simulation time, and seeded variation solely from the requested frame and composition FPS. Do not depend on wall-clock time, uncontrolled requestAnimationFrame progression, browser physics state, or unseeded randomness.
 
 Keep asset files local and declared. Fix device pixel ratio and resolution where visual output depends on them. Provide a Canvas or static-image fallback for environments where WebGL, a GPU, or a required extension is unavailable.
 

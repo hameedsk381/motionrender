@@ -9,13 +9,10 @@ import { Making } from './pages/Making';
 import { Editor } from './pages/Editor';
 import { Generation } from './pages/Generation';
 import { Home } from './pages/Home';
-import { Explainer } from './pages/Explainer';
 import { Settings } from './pages/Library';
 import { ProductionPlan } from './pages/ProductionPlan';
-import { SemanticPlan } from './pages/SemanticPlan';
 import { Projects } from './pages/Projects';
 import { Showcase } from './pages/Showcase';
-import { Playground } from './pages/Playground';
 import { AuthPage, TokenPage, type Me } from './pages/Auth';
 import { useRoute, type Route } from './router';
 import {
@@ -85,8 +82,6 @@ function ThemeToggle() {
 const nav = [
   ['home', '#/', 'Home', HomeIcon] as const,
   ['new', '#/new', 'Create', PlusIcon] as const,
-  ['playground', '#/playground', 'Playground', SlidersIcon] as const,
-  ['explainer', '#/explainer', 'Explainer', SparklesIcon] as const,
   ['projects', '#/projects', 'Projects', FilmIcon] as const,
   ['generation', '#/generation', 'Activity', ClockIcon] as const,
   ['showcase', '#/discover', 'Discover', CompassIcon] as const,
@@ -95,17 +90,14 @@ const nav = [
 const sections: Record<Route['name'], string> = {
   home: 'Home',
   showcase: 'Discover',
-  playground: 'Playground',
   projects: 'Projects',
   generation: 'Activity',
-  explainer: 'Explainer',
   settings: 'Settings',
   new: 'Create',
   reset: 'Account',
   verify: 'Account',
   making: 'Making your video',
   production: 'Storyboard',
-  'semantic-plan': 'Semantic plan',
   editor: 'Edit video',
   notfound: 'Not found',
 };
@@ -278,22 +270,16 @@ export function App() {
         <Home email={session.state === 'in' ? session.user.email : undefined} />
       ) : route.name === 'showcase' ? (
         <Showcase />
-      ) : route.name === 'playground' ? (
-        <Playground />
       ) : route.name === 'new' ? (
-        <Create initialDesign={route.design} initialKind={route.kind} initialPrompt={route.prompt} initialFrom={route.from} />
+        <Create initialKind={route.kind} initialPrompt={route.prompt} initialFrom={route.from} />
       ) : route.name === 'making' ? (
         <Making id={route.id} job={route.job} />
       ) : route.name === 'production' ? (
         <ProductionPlan key={route.id} id={route.id} section={route.section} />
-      ) : route.name === 'semantic-plan' ? (
-        <SemanticPlan key={route.id} id={route.id} />
       ) : route.name === 'generation' ? (
         <Generation />
       ) : route.name === 'editor' ? (
         <Editor key={route.id} id={route.id} tab={route.tab} />
-      ) : route.name === 'explainer' ? (
-        <Explainer />
       ) : route.name === 'settings' ? (
         <Settings />
       ) : route.name === 'notfound' ? (

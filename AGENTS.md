@@ -1,6 +1,6 @@
 # MotionRender for AI Agents: Claude, Codex, Cursor & MCP
 
-MotionRender (`motionrender`, `mr`) is designed from the ground up for AI agents and coding assistants. **The agent is the model: nothing needs an AI key.** You write a React file (`video.tsx`: components, frame-driven animation, `<Audio>`, `<Video>`, `<Captions>`), or an `explainer.json` for a video that teaches one idea, and the engine builds, draws, checks and renders it, frame by frame and deterministically. The video's sound, footage, captions and named scenes are found from the component itself, so there is no second file describing it. Videos made by `mr ai`, `create_video` and `refine_video` are a folder with `video.tsx`, `props.json` (the scenes as data you can edit, the narration, the script) and `assets/`. A `composition.json` is the older JSON format and is no longer rendered: every command refuses it and says `mr convert composition.json`, which writes `video.tsx` + `props.json` beside it.
+MotionRender (`motionrender`, `mr`) is designed from the ground up for AI agents and coding assistants. **The agent is the model: nothing needs an AI key.** You write a React file (`video.tsx`: components, frame-driven animation, `<Audio>`, `<Video>`, `<Captions>`), and the engine builds, draws, checks and renders it, frame by frame and deterministically. The video's sound, footage, captions and named scenes are found from the component itself, so there is no second file describing it. Videos made by `mr ai`, `create_video` and `refine_video` are a folder with `video.tsx`, `props.json` (the scenes as data you can edit, the narration, the script) and `assets/`. A `composition.json` is the older JSON format and is no longer rendered: every command refuses it and says `mr convert composition.json`, which writes `video.tsx` + `props.json` beside it.
 
 ---
 
@@ -87,11 +87,8 @@ Add to `.cursor/mcp.json`:
 | `motionrender_adapt_aspect` | `file`, `aspect`, `output?` | Adapts a composition to another aspect ratio (`9:16`, `16:9`, `1:1`, `4:5`, `3:4` or `WIDTHxHEIGHT`). Overwrites the input unless `output` is given. |
 | `motionrender_batch_render` | `file`, `data`, `outputPattern`, `limit?`, `scale?` | Renders one personalised video per row of a JSON array (or a `rows.json` path) from a template composition; `outputPattern` can use `{{variables}}`, e.g. `out/{{name}}.mp4`. |
 | `motionrender_transcribe_audio` | `audio`, `output?`, `language?` | Transcribes an audio file into word-level timestamps and subtitle cues for kinetic captions. |
-| `motionrender_schema` | `kind?`, `scene?`, `layer?`, `list?` | The JSON Schema of a `composition` or an `explainer` script, or one scene kind or layer type of it (the whole composition schema is about 450 KB). |
-| `motionrender_explainer_kinds` | *(none)* | Every explainer scene kind with what it shows, when to use it and a valid example. |
-| `motionrender_explainer_validate` | `file` or `script` | Checks an explainer script and lists every problem with its path. |
-| `motionrender_make_video` | `file` or `script`+`outputDir`, `render?` (`draft`/`final`), `voice?`, `output?`, `allowCode?` | **The quick path.** Validates, builds, runs the design review and returns every problem at once plus one contact-sheet image of the whole video; optionally renders a quick half-size draft or the final MP4. Nothing is rendered over review errors. Use this instead of separate validate, compile, still, review and render calls. |
-| `motionrender_explainer_compile` | `file` or `script`, `outputDir?`, `voice?`, `voiceName?` | Builds an explainer script into `composition.json`; each scene lasts as long as its spoken line. Silent unless `voice: true`. |
+| `motionrender_schema` | `layer?`, `list?` | The JSON Schema of a canvas of layers (the studio's data), or one layer type of it (the whole schema is about 450 KB). |
+| `motionrender_make_video` | `file`, `render?` (`draft`/`final`), `output?` | **The quick path.** Builds a `video.tsx`, runs the design review and returns every problem at once plus one contact-sheet image of the whole video; optionally renders a quick half-size draft or the final MP4. Nothing is rendered over review errors. Use this instead of separate validate, still, review and render calls. |
 | `motionrender_facts` | `lookups` | Real, sourced facts for a script from Wikipedia, the World Bank and exchange rates, with no key. |
 | `motionrender_environment` | *(none)* | Checks Node, FFmpeg and the browser, and says what is missing. Run it first if a render fails. |
 | `motionrender_init` | `dir`, `force?` | Starts a project folder with a starter composition and the agent instructions and skills. |
@@ -106,9 +103,8 @@ Add to `.cursor/mcp.json`:
 
 ## 3. Claude Skills (`.claude/skills`)
 
-For Claude Code or Anthropic agent environments, MotionRender includes 26 skills (`motionrender` and `ove` are the same entry point under two names). One project agent also lives in `.claude/agents/`: `solution-architect`, which maps the monorepo and writes architecture notes.
+For Claude Code or Anthropic agent environments, MotionRender includes 25 skills (`motionrender` and `ove` are the same entry point under two names). One project agent also lives in `.claude/agents/`: `solution-architect`, which maps the monorepo and writes architecture notes.
 - `motionrender` / `ove`: Main entry point and composition grammar.
-- `ove-explainer`: Vertical explainer videos from scenes and spoken lines (how-it-works, system design, money basics): the fastest route to a finished video, no AI key needed.
 - `ove-agent`: Autonomous video director: brief to a finished React or JSON video, with a visual self-check loop.
 - `ove-ai-compose`: Generate or change a video from a brief with `ove ai`, keeping every AI change reversible.
 - `ove-make-reel`: Short vertical or square social films, each written for its subject.
@@ -164,26 +160,6 @@ Look at review.png and `mr still video.tsx --frame 0 --output still-0.png`; fix 
 ```
 
 
-
-### The explainer loop (no AI key needed)
-
-For a video that teaches one idea, write the script instead of the layers:
-```
-`mr explainer kinds`  (or the motionrender_explainer_kinds tool)   what each scene shows, with examples
-       ↓
-`mr explainer looks`   pick the look for THIS subject (15 whole designs; do not default to navy)
-       ↓
-Real numbers: `mr facts country India internet_users` (or `wikipedia`, `exchange`), or the motionrender_facts tool
-       ↓
-Write explainer.json   (`mr schema --explainer --kind stat` gives one scene kind's fields; `--list` names the kinds)
-       ↓
-`mr make explainer.json --no-voice`   (ONE call: validates, builds, reviews and draws one contact sheet of the whole video; every problem at once)
-       ↓
-Open review.png, fix what it lists, run make again
-       ↓
-`mr make explainer.json --draft` (quick half-size MP4 to check the motion) → `mr make explainer.json --final` (out.mp4)
-(scenes are drawn with React components by default, each kind in several drawings: set a scene's `variant` to pick one, or leave it and the content picks. `--no-react` keeps the stock scenes.)
-```
 
 ## 6. In a sandbox, with nothing installed
 

@@ -1,6 +1,6 @@
-// `ove track matte.mp4`: follows the speaker through a matte video. For every frame it finds where the matte is white and writes the box
-// around it as fractions of the frame (0 to 1), so labels and other layers can follow the speaker. `ove add fx-tracked-label --track
-// track.json` turns that into the label's path. The matte is read through FFmpeg at a small size, so this takes seconds.
+// `mr track matte.mp4`: follows the speaker through a matte video. For every frame it finds where the matte is white and writes the box
+// around it as fractions of the frame (0 to 1), so a label or an effect in your component can follow the
+// speaker by reading the point for the current frame. The matte is read through FFmpeg at a small size, so this takes seconds.
 import { execFile } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -43,12 +43,12 @@ export function labelKeyframes(points: TrackPoint[], canvas: { width: number; he
 export async function runTrack(argv: string[]): Promise<void> {
   const option = (name: string) => { const at = argv.indexOf(name); return at < 0 ? undefined : argv[at + 1]; };
   const file = argv[1];
-  if (!file || file.startsWith('--')) throw new Error('Usage: ove track <matte video or picture> [--fps 30] [--output track.json]');
+  if (!file || file.startsWith('--')) throw new Error('Usage: mr track <matte video or picture> [--fps 30] [--output track.json]');
   const fps = option('--fps') === undefined ? 30 : Number(option('--fps'));
   if (!(fps > 0 && fps <= 240)) throw new Error('--fps must be a number from 1 to 240');
   const points = await trackMatte(file, { fps });
   const output = resolve(option('--output') ?? 'track.json');
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, JSON.stringify(points) + '\n');
-  console.log(`Tracked ${points.length} frames of ${file} into ${output}\n  Use it: ove add fx-tracked-label <composition.json> --scene <scene id> --track ${output}`);
+  console.log(`Tracked ${points.length} frames of ${file} into ${output}\n  Use it: import the file in video.tsx and place your label from the point for the current frame. Each point has left, right and top as fractions of the frame (0 to 1).`);
 }

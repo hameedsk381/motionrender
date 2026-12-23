@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { explainerPrompt, findCountry, gatherFacts, lookupSchema, planLookups, writeExplainer, type AiProvider, type Fact } from '@ove/ai';
+import { findCountry, gatherFacts, lookupSchema, planLookups, type AiProvider } from '@ove/ai';
 
 // Real facts for explainer scripts come from three fixed public APIs. These tests run against stand-ins shaped like their real answers (captured
 // from the live services), so they pin what is asked, what is kept, and how a lookup that fails is reported, without the network.
@@ -158,23 +158,5 @@ describe('planning the lookups', () => {
     expect(lookupSchema.safeParse({ type: 'exchange', base: 'USD', quotes: ['EURO'] }).success).toBe(false);
     expect(lookupSchema.safeParse({ type: 'country', countries: ['India'], indicator: 'gdp' }).success).toBe(true);
     expect(lookupSchema.safeParse({ type: 'country', countries: [], indicator: 'gdp' }).success).toBe(false);
-  });
-});
-
-describe('the script writer with facts', () => {
-  const facts: Fact[] = [{ text: 'India, population: 1.46 billion (2025)', source: 'World Bank, World Development Indicators', url: 'https://data.worldbank.org/indicator/SP.POP.TOTL', date: '2025' }];
-
-  it('is told to state nothing as fact that is not in the list, and to name the source', () => {
-    const system = explainerPrompt('Topic', { facts }).map(message => message.content).join('\n');
-    expect(system).toContain('[1] India, population: 1.46 billion (2025) (World Bank, World Development Indicators, 2025)');
-    expect(system).toMatch(/State no number, date or claim as fact unless it is here/);
-    expect(explainerPrompt('Topic', {}).map(message => message.content).join('\n')).not.toContain('Facts you may use');
-  });
-
-  it('keeps the facts with the script it wrote, so the numbers can be checked', async () => {
-    const provider = { id: 'fake', model: 'fake', chat: async () => JSON.stringify({ topic: 'T', scenes: [{ kind: 'stat', value: '1.46 B', label: 'people in India', note: 'World Bank, 2025' }] }) } as unknown as AiProvider;
-    const { explainer } = await writeExplainer(provider, 'Population', { facts });
-    expect(explainer.sources).toEqual(facts);
-    expect((await writeExplainer(provider, 'Population')).explainer.sources).toEqual([]);
   });
 });

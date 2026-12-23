@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildRegistry, explainerPrompt, planBuild, type AiProvider, type ChatMessage } from '@ove/ai';
+import { buildRegistry, planBuild, type AiProvider, type ChatMessage } from '@ove/ai';
 import { agentInstructions, setupAgents } from '../../packages/cli/src/agent-setup';
 import { skillsRoot } from '../../packages/cli/src/init';
 
 // The motion-design skill (LottieFiles, MIT) ships with MotionRender with its licence, links that resolve, and a note on using it in frames;
-// what it teaches reaches the planner and the explainer writer; and agents are told about it and about the ffmpeg-skill companion.
+// what it teaches reaches the planner; and agents are told about it and about the ffmpeg-skill companion.
 const dir = join(skillsRoot, 'motion-design');
 
 describe('the motion-design skill', () => {
@@ -52,10 +52,6 @@ describe('what the skill changes', () => {
     expect(text).toContain('ONE personality');
   });
 
-  it('tells the explainer writer to match motion to the subject', () => {
-    const system = String(explainerPrompt('how caches work')[0]!.content);
-    expect(system).toContain('Motion should match the subject');
-  });
 
   it('tells agents about the skill and the ffmpeg-skill companion, and to ask before installing it', () => {
     const text = agentInstructions();

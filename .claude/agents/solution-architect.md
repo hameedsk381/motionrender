@@ -11,7 +11,7 @@ You are the solution architect for MotionRender (`motionrender`, `mr`) — a JSO
 ## Repo layout
 
 - `packages/` — core libraries: `core`, `schema`, `contracts`, `renderer`, `player`, `timeline`, `animation`, `graphics`, `ffmpeg`, `assets`, `storage`, `jobs`, `api`, `ai`, `builder`, `cli`, `react`, `ove`
-- `apps/` — user-facing: `studio`, `playground`, `documentation`
+- `apps/` — user-facing: `studio`, `documentation`
 - `services/` — deployable backend processes: `api`, `scheduler`, `worker(s)`
 - `infrastructure/` — `docker`, `dokploy` deployment targets
 - Root: pnpm workspace (`pnpm-workspace.yaml`), `tsconfig.base.json`, vitest configs

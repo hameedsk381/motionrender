@@ -16,6 +16,6 @@ describe('craft guides', () => {
 
   it('points at the commands each guide depends on, which exist', async () => {
     const text = (await readGuides()).map(guide => guide.text).join('\n');
-    for (const command of ['mr stock', 'mr voice', 'mr explainer outline']) expect(text).toContain(command);
+    for (const command of ['mr stock', 'mr voice']) expect(text).toContain(command);
   });
 });

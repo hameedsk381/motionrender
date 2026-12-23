@@ -1,4 +1,4 @@
-// The art-direction vocabulary shared by themes, blocks, the planner and the prompts. Keeping these lists in one place means
+// The art-direction vocabulary shared by themes, the planner and the prompts. Keeping these lists in one place means
 // the model can only choose looks the renderer actually supports, and a theme can be described in the same words.
 
 /** Families bundled with the renderer, so a chosen font renders the same on every machine. */
@@ -79,7 +79,7 @@ export type TextureType = (typeof textureTypes)[number];
 export const motionPresets = ['rise', 'blur', 'slide', 'pop', 'fade'] as const;
 /** Scene transition vocabulary. */
 export const transitionStyles = ['push', 'fade', 'slide', 'wipe', 'zoom', 'dip'] as const;
-/** How content is arranged; the model picks one per video and the blocks follow it where they can. */
+/** How content is arranged; the model picks one per video and the layout follows it where it can. */
 export const layoutStyles = ['left', 'center', 'split', 'editorial'] as const;
 
 export const themeTokenNames = ['bg', 'surface', 'text', 'muted', 'accent', 'accent2', 'radius', 'headWeight', 'fontDisplay', 'fontBody', 'texture', 'textureColor', 'textureOpacity', 'motion', 'transition', 'layout', 'density'] as const;

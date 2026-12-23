@@ -4,10 +4,9 @@ import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { explainerExample } from '@ove/schema';
 import { agentInstructions, mcpConfig, mcpClients, setupAgents } from '../../packages/cli/src/agent-setup';
 
-// What an agent actually does over the MCP wire, with no AI provider: read the schema and the scene kinds, validate a script, build it, look up
+// What an agent actually does over the MCP wire, with no AI provider: read the schema, make a video, look up
 // nothing it should not, and find the skills as resources. And what `setup` leaves in a folder that already has files of its own.
 let dir = '';
 beforeAll(async () => { dir = await mkdtemp(join(tmpdir(), 'ove-agent-')); });
@@ -29,70 +28,40 @@ const tool = (name: string, args: unknown): Call => ({ method: 'tools/call', par
 const text = (reply: any): string => reply.result.content[0].text;
 
 describe('the MCP server for agents that write the video themselves', () => {
-  it('offers the schema, the scene kinds, validation, building and facts, and serves skills and schemas as resources', async () => {
-    const script = explainerExample();
-    const out = join(dir, 'built');
-    const bad = { topic: 'X', scenes: [{ kind: 'hex', columns: 9 }, { kind: 'phone', app: 'A', messages: [] }] };
+  it('offers the schema, the one-call build and facts, says what happened to old files, and serves skills and schemas as resources', async () => {
+    const old = join(dir, 'explainer.json');
+    await writeFile(old, JSON.stringify({ topic: 'X', scenes: [{ kind: 'title', lines: ['A'] }] }));
     const replies = await talk([
       { method: 'initialize', params: {} },
       { method: 'tools/list' },
-      tool('motionrender_schema', { kind: 'explainer' }),
-      tool('motionrender_explainer_kinds', {}),
-      tool('motionrender_explainer_validate', { script }),
-      tool('motionrender_explainer_validate', { script: bad }),
-      tool('motionrender_explainer_compile', { script, outputDir: out }),
+      tool('motionrender_schema', { layer: 'text' }),
+      tool('motionrender_make_video', { file: old }),
       tool('motionrender_facts', { lookups: [{ type: 'http', url: 'http://169.254.169.254/' }] }),
       { method: 'resources/list' },
-      { method: 'resources/read', params: { uri: 'motionrender://skill/ove-explainer' } },
-      { method: 'resources/read', params: { uri: 'motionrender://schema/explainer' } },
+      { method: 'resources/read', params: { uri: 'motionrender://skill/ove-react-video' } },
       tool('motionrender_environment', {}),
     ]);
 
     expect(replies.get(1).result.capabilities).toMatchObject({ tools: {}, resources: {} });
-    const names = replies.get(2).result.tools.map((item: any) => item.name);
-    for (const name of ['motionrender_schema', 'motionrender_explainer_kinds', 'motionrender_explainer_validate', 'motionrender_make_video', 'motionrender_explainer_compile', 'motionrender_plan_validate', 'motionrender_plan_compile', 'motionrender_plan_edit', 'motionrender_plan_diff', 'motionrender_plan_review', 'motionrender_scene_catalog', 'motionrender_plan_assets', 'motionrender_plan_repair', 'motionrender_plan_release', 'motionrender_plan_status', 'motionrender_facts', 'motionrender_environment', 'motionrender_init', 'motionrender_render_still']) expect(names, name).toContain(name);
+    const names: string[] = replies.get(2).result.tools.map((item: any) => item.name);
+    for (const name of ['motionrender_schema', 'motionrender_make_video', 'motionrender_facts', 'motionrender_environment', 'motionrender_init', 'motionrender_create_video']) expect(names, name).toContain(name);
+    expect(names.filter(name => /explainer|_plan_|scene_catalog/.test(name))).toEqual([]);
     expect(new Set(names).size).toBe(names.length);
 
-    expect(Object.keys(JSON.parse(text(replies.get(3))).properties)).toEqual(expect.arrayContaining(['topic', 'scenes']));
-    expect(JSON.parse(text(replies.get(4))).map((doc: any) => doc.kind)).toContain('hex');
-    expect(text(replies.get(5))).toMatch(/Valid explainer "URL SHORTENER": 5 scenes/);
-    expect(replies.get(6).result.isError).toBe(true);
-    expect(text(replies.get(6))).toMatch(/scenes\.0\.columns[\s\S]*scenes\.1\.messages/);
-
-    expect(text(replies.get(7))).toMatch(/5 scenes, 5 spoken lines \(silent/);
-    expect(existsSync(join(out, 'composition.json'))).toBe(true);
+    expect(JSON.parse(text(replies.get(3))).properties.type.const).toBe('text');
+    expect(replies.get(4).result.isError).toBe(true);
+    expect(text(replies.get(4))).toMatch(/removed in 0\.15/);
 
     // A lookup the list does not offer is refused, never fetched.
-    expect(replies.get(8).result.isError).toBe(true);
-    expect(text(replies.get(8))).toMatch(/Skipped/);
+    expect(replies.get(5).result.isError).toBe(true);
+    expect(text(replies.get(5))).toMatch(/Skipped/);
 
-    const resources = replies.get(9).result.resources.map((item: any) => item.uri);
-    expect(resources).toEqual(expect.arrayContaining(['motionrender://schema/composition', 'motionrender://schema/explainer', 'motionrender://skill/ove-explainer', 'motionrender://skill/ove']));
-    expect(replies.get(10).result.contents[0].text).toMatch(/^---\nname: ove-explainer/);
-    expect(JSON.parse(replies.get(11).result.contents[0].text).type).toBe('object');
-    expect(text(replies.get(12))).toMatch(/Node/);
+    const resources = replies.get(6).result.resources.map((item: any) => item.uri);
+    expect(resources).toEqual(expect.arrayContaining(['motionrender://schema/composition', 'motionrender://skill/ove-react-video', 'motionrender://skill/ove']));
+    expect(resources).not.toContain('motionrender://skill/ove-explainer');
+    expect(replies.get(7).result.contents[0].text).toMatch(/^---\nname: ove-react-video/);
+    expect(text(replies.get(8))).toMatch(/Node/);
   }, 120_000);
-});
-
-describe('semantic plan MCP tools', () => {
-  it('validates and compiles a beat-level plan without exposing renderer coordinates', async () => {
-    const out = join(dir, 'plan-built');
-    const plan = { version: '1.0', kind: 'video-plan', id: 'p', name: 'Plan', brief: { prompt: 'p' }, beats: [{ id: 'hook', intent: 'Hook', onScreen: 'Hello' }] };
-    const replies = await talk([
-      { method: 'initialize', params: {} },
-      tool('motionrender_schema', { kind: 'video-plan' }),
-      tool('motionrender_plan_validate', { plan }),
-      tool('motionrender_plan_compile', { plan, outputDir: out }),
-      tool('motionrender_scene_catalog', { intent: 'Compare the old workflow before and after', onScreen: 'Before / after' }),
-      { method: 'resources/read', params: { uri: 'motionrender://schema/video-plan' } },
-    ]);
-    expect(JSON.parse(text(replies.get(2))).properties.kind.const).toBe('video-plan');
-    expect(text(replies.get(3))).toMatch(/Valid video plan "Plan": 1 beats/);
-    expect(text(replies.get(4))).toMatch(/Compiled 1 semantic beats/);
-    expect(existsSync(join(out, 'composition.json'))).toBe(true);
-    expect(JSON.parse(text(replies.get(5)))[0]).toMatchObject({ id: 'before-after' });
-    expect(JSON.parse(replies.get(6).result.contents[0].text).properties.beats).toBeTruthy();
-  }, 30_000);
 });
 
 describe('setup for agents', () => {
@@ -127,10 +96,10 @@ describe('setup for agents', () => {
     await expect(setupAgents(folder, { skills: false })).rejects.toThrow(/not valid JSON/);
   });
 
-  it('copies the skills, including the explainer one', async () => {
+  it('copies the skills', async () => {
     const folder = join(dir, 'skills');
     await setupAgents(folder);
-    expect(existsSync(join(folder, '.claude', 'skills', 'ove-explainer', 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(folder, '.claude', 'skills', 'ove-react-video', 'SKILL.md'))).toBe(true);
     expect(existsSync(join(folder, '.agent', 'skills', 'ove', 'SKILL.md'))).toBe(true);
   }, 30_000);
 
@@ -144,6 +113,6 @@ describe('setup for agents', () => {
 
   it('gives instructions that name every command and tool an agent is told to use', () => {
     const text = agentInstructions();
-    for (const needle of ['mr explainer kinds', 'mr schema --explainer', 'mr explainer validate', 'mr explainer compile', 'mr still', 'mr review', 'mr render', 'motionrender_facts', 'mr facts country', 'motionrender_environment']) expect(text, needle).toContain(needle);
+    for (const needle of ['mr init', 'mr make video.tsx', 'mr still', 'mr review', 'mr render', 'mr voice', 'motionrender_make_video', 'motionrender_facts', 'mr facts country', 'motionrender_environment']) expect(text, needle).toContain(needle);
   });
 });

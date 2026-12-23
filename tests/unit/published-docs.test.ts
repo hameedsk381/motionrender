@@ -35,7 +35,7 @@ describe('the entry-point skills', () => {
 
 describe('the command line', () => {
   it('lists video.tsx for mr make, and says what dev previews when its file is missing', () => {
-    expect(read('packages/cli/src/index.ts')).toContain('mr make <video.tsx|video.md|explainer.json|composition.json>');
+    expect(read('packages/cli/src/index.ts')).toContain('mr make <video.tsx>');
     const run = spawnSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'packages/cli/src/index.ts', 'dev', 'nowhere/composition.json'], { encoding: 'utf8' });
     expect(run.status).not.toBe(0);
     expect(run.stderr + run.stdout).toMatch(/does not exist\. dev previews a video\.tsx.*or a composition\.json/);

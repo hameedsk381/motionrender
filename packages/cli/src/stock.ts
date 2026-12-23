@@ -1,25 +1,18 @@
-// Stock footage for explainer scenes: a media scene that says what it wants (`stock: "ocean waves"`) gets a real photo or video at build time, from Pexels or
-// Pixabay. The search runs with the person's own free key (PEXELS_API_KEY or PIXABAY_API_KEY; Pexels is used when both are set), asks for the shape the video
-// needs (portrait for a vertical one), downloads the file into assets/ and sets `src` and a credit line, so a script can name footage and a finished video can
-// credit it. The choice is kept in a small file next to the footage, so building again makes no request and picks the same file: that keeps one script's video
-// the same from one build to the next and keeps the requests few (both libraries limit them, and Pixabay asks that automated queries be kept to a minimum).
+// Real photos and clips from Pexels or Pixabay, for `mr stock`. The search runs with the person's own free key (PEXELS_API_KEY or PIXABAY_API_KEY; Pexels is used
+// when both are set), asks for the shape the video needs and downloads the file into assets/. The choice is kept in a small file next to the footage, so asking
+// again makes no request and picks the same file.
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import type { Explainer } from '@ove/schema';
 import { defaultStockOptions, downloadStock, searchStock, STOCK_LABELS, STOCK_LICENSES, type StockOptions, type StockOrientation, type StockResult } from '@ove/api';
 
-type Media = Extract<Explainer['scenes'][number], { kind: 'media' }>;
 type Provider = 'pexels' | 'pixabay';
 /** What was chosen for one scene: kept as assets/stock-<hash>.json beside the file. */
 type Choice = { provider: Provider; query: string; kind: 'photo' | 'video'; orientation: StockOrientation; file: string; result: Omit<StockResult, 'file'> & { license: string } };
 
-/** Whether any media scene asks for stock footage and has none yet. */
-export const needsStock = (spec: Explainer): boolean => spec.scenes.some(scene => scene.kind === 'media' && scene.stock !== undefined && scene.src === undefined);
-
 /** The shape of footage a video wants: portrait for a vertical or 4:5 video, square for 1:1, landscape for 16:9. */
-export const orientationFor = (aspect: Explainer['aspect']): StockOrientation => (aspect === '16:9' ? 'landscape' : aspect === '1:1' ? 'square' : 'portrait');
+export const orientationFor = (aspect: '9:16' | '1:1' | '4:5' | '16:9' | '3:4'): StockOrientation => (aspect === '16:9' ? 'landscape' : aspect === '1:1' ? 'square' : 'portrait');
 
 /** "Photo: Jane Doe on Pexels", short enough for a scene's credit line (80 characters). */
 export const creditLine = (kind: 'photo' | 'video', author: string, provider: Provider = 'pexels'): string => {
@@ -52,7 +45,7 @@ function chooseProvider(options: StockStepOptions, scene: number | string, query
 
 /**
  * One piece of footage for a search: from the choice remembered beside the files when there is one (no request, the same file as last time), else
- * found on the library, downloaded into assets/ and remembered. The explainer's media scenes and `mr stock` both use it.
+ * found on the library, downloaded into assets/ and remembered.
  */
 export async function fetchStockAsset(options: StockStepOptions, request: { query: string; kind: 'photo' | 'video'; orientation: StockOrientation; label: string; scene?: number }): Promise<{ choice: Choice; reused: boolean; limitLeft?: number }> {
   const use: StockOptions = { ...defaultStockOptions, ...options.stock }, assets = join(options.dir, 'assets'), { query, kind, orientation } = request;
@@ -75,29 +68,4 @@ export async function fetchStockAsset(options: StockStepOptions, request: { quer
   const choice: Choice = { provider, query, kind, orientation, file, result: { ...rest, license: STOCK_LICENSES[provider] } };
   await writeFile(sidecars[provider === 'pexels' ? 0 : 1]!, JSON.stringify(choice, null, 2) + '\n');
   return { choice, reused: false, ...(provider === 'pexels' && page.limitLeft !== undefined ? { limitLeft: page.limitLeft } : {}) };
-}
-
-/**
- * Finds and downloads the footage for every media scene that has `stock` and no `src`, and returns the script with `src` and `credit` set (the search words
- * dropped), leaving the original untouched. Also writes assets/credits.json, a list of everything credited, with the links to each page.
- */
-export async function fetchExplainerStock(spec: Explainer, options: StockStepOptions): Promise<{ spec: Explainer; found: number; reused: number; limitLeft?: number }> {
-  if (!needsStock(spec)) return { spec, found: 0, reused: 0 };
-  const orientation = orientationFor(spec.aspect), assets = join(options.dir, 'assets');
-  await mkdir(assets, { recursive: true });
-  let found = 0, reused = 0, limitLeft: number | undefined;
-  const scenes: Explainer['scenes'] = [], credits: { scene: number; credit: string; author: string; authorUrl?: string; pageUrl: string; license: string; file: string }[] = [];
-  for (const [i, scene] of spec.scenes.entries()) {
-    if (scene.kind !== 'media' || scene.stock === undefined || scene.src !== undefined) { scenes.push(scene); continue; }
-    const media: Media = scene, kind = media.stockKind ?? 'photo', query = media.stock!;
-    const { choice, reused: was, limitLeft: left } = await fetchStockAsset(options, { query, kind, orientation, label: `scene ${i + 1}`, scene: i + 1 });
-    if (left !== undefined) limitLeft = left;
-    if (was) reused++; else found++;
-    const { stock: _stock, stockKind: _kind, ...rest } = media;
-    const credit = media.credit ?? creditLine(kind, choice.result.author, choice.provider);
-    scenes.push({ ...rest, src: `assets/${choice.file}`, credit });
-    credits.push({ scene: i + 1, credit, author: choice.result.author, ...(choice.result.authorUrl ? { authorUrl: choice.result.authorUrl } : {}), pageUrl: choice.result.pageUrl, license: choice.result.license, file: `assets/${choice.file}` });
-  }
-  await writeFile(join(assets, 'credits.json'), JSON.stringify(credits, null, 2) + '\n');
-  return { spec: { ...spec, scenes }, found, reused, ...(limitLeft !== undefined ? { limitLeft } : {}) };
 }

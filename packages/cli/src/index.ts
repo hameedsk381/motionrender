@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 try { process.loadEnvFile?.(); } catch { /* .env is optional */ }
-import { explainerJsonSchema } from '@ove/schema'; import { readFile, writeFile } from 'node:fs/promises'; import { existsSync, appendFileSync } from 'node:fs'; import { resolve, dirname } from 'node:path'; import { prepareComposition, reviewComposition, measureMedia, captionTrack, formatCaptions, compositionJsonSchema, variablesSchema, resolveVariables, interpolate, describeError, outputFormats, renderMedia, renderStill, defaultConcurrency, x264Presets, defaultPreset, checkFfmpeg, describeBrowser, ffprobePath, renderDistributed, httpWorker, cacheUsage, cleanCache, ensureChromium, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, type Composition, type OutputFormat, type X264Preset } from '@ove/core'; import { initProject } from './init'; import { checkArgs, commandHelp, wantsHelp, wantsVersion } from './args'; import { startDevServer } from './dev'; import { startWorker } from './worker'; import { spawnSync } from 'node:child_process';
+import { readFile, writeFile } from 'node:fs/promises'; import { existsSync, appendFileSync } from 'node:fs'; import { resolve, dirname } from 'node:path'; import { prepareComposition, reviewComposition, measureMedia, captionTrack, formatCaptions, compositionJsonSchema, variablesSchema, resolveVariables, interpolate, describeError, outputFormats, renderMedia, renderStill, defaultConcurrency, x264Presets, defaultPreset, checkFfmpeg, describeBrowser, ffprobePath, renderDistributed, httpWorker, cacheUsage, cleanCache, ensureChromium, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, type Composition, type OutputFormat, type X264Preset } from '@ove/core'; import { initProject } from './init'; import { checkArgs, commandHelp, wantsHelp, wantsVersion } from './args'; import { startDevServer } from './dev'; import { startWorker } from './worker'; import { spawnSync } from 'node:child_process';
 import { launchReelUsage } from './removed';
 
 const usage = `MotionRender: JSON-first, frame-deterministic motion graphics video engine.
@@ -15,8 +15,8 @@ Commands:
   mr guide [floor|layout|pictures|narration|motion|libraries|design|reel]   the craft guides: what every video is held to, and how to lay one out, picture it, narrate it, move it, and use npm libraries in it
   mr stock "<what you want>" [--kind photo|video] [--aspect 9:16] [--dir .]   a real photo or clip saved to assets/ with its credit (needs PIXABAY_API_KEY)
   mr init <dir> [--force] [--no-skill]   a code-first video.tsx project
-  mr schema [--explainer] [--output composition.schema.json]   the JSON Schema of a composition, or of an explainer script
-  mr schema --layer text | --explainer --kind stat           one layer type or scene kind only (a few KB, not the whole schema); --list names them
+  mr schema [--output composition.schema.json]   the JSON Schema of a canvas of layers
+  mr schema --layer text         one layer type only (a few KB, not the whole schema); --list names them
   mr doctor                      check Node, FFmpeg encoders and the browser
   mr cache size|clean [--older-than 30d]   show or free the cache of decoded video, media measurements and sound effects
   mr browser install             download Playwright's Chromium for rendering
@@ -40,13 +40,9 @@ Commands:
   mr script <composition.json> --set script.json   replace the script in a video (validated against its sources)
   mr production validate <production.json> [--json]   check a production manifest: cast, references, shots and script links
   mr production compile <production.json> [--output composition.json]   compile the shot list into a renderable composition
-  mr make <video.tsx|video.md|explainer.json|composition.json> [--draft|--final] [--no-voice] [--output file.mp4] [--json]   check, build, review and render in one go
-  mr explainer write "<what to explain>" [--scenes N] [--language L]   the AI writes the explainer script
-  mr explainer kinds [--json] | looks [--json] | example [--output explainer.json]   what each scene kind shows, with a valid example (no AI needed to write a script)
-  mr explainer validate|compile <explainer.json> [--output composition.json] [--no-voice] [--voice <name>]   an explainer script (scenes + spoken lines) into a video
+  mr make <video.tsx> [--draft|--final] [--output file.mp4] [--json]   check, build, review and render in one go
   mr still <composition.json> [--frame 0] [--output still.png] [--transparent] [variables]
   mr review <composition.json> [--output review.png] [--target social|web] [--safe-zone social|strict] [--every 15] [--motion video.motion.json] [--sheet-frames 20] [--json] [variables]   contact sheet and design checks
-  mr plan direct "brief" --react [--format 9:16] [--output explainer.json]
   mr review <composition.json> --clips-dir checkpoints [--allow-code]
   mr soundtrack video.mp4 --audio revised.wav --output revised.mp4
   mr render <composition.json> [--output output.mp4] [render options] [variables]
@@ -166,11 +162,12 @@ Render with: ove render video.json --output out.mp4 --workers ${worker.url} --to
 Press Ctrl+C to stop.`);
     const stop=() => { worker.close().finally(() => process.exit(0)); }; process.once('SIGINT', stop); process.once('SIGTERM', stop); }
   else if (command === 'browser') { if (file !== 'install') throw new Error('Usage: ove browser install'); console.log('Downloading Playwright Chromium…'); await ensureChromium(); }
-  else if (command === 'schema') { const explainer=argv.includes('--explainer'), whole: Record<string, any>=explainer ? explainerJsonSchema : compositionJsonSchema, key=explainer ? 'kind' : 'type', { schemaSlice, sliceNames }=await import('./schema-slice');
-    // One scene kind or layer type is a few KB; the whole composition schema is about 450 KB, more than many models can hold.
-    if (option(explainer ? '--layer' : '--kind')) throw new Error(explainer ? '--layer is for a composition: mr schema --layer text' : '--kind is for an explainer script: mr schema --explainer --kind stat');
-    if (flag('--list')) console.log(sliceNames(whole, key).join('\n'));
-    else { const part=option(explainer ? '--kind' : '--layer'), json=JSON.stringify(part ? schemaSlice(whole, key, part) : whole,null,2)+'\n'; const output=option('--output'); if (output) { await writeFile(resolve(output),json); console.log(`Wrote ${resolve(output)}`); } else process.stdout.write(json); } }
+  else if (command === 'schema') { if (flag('--explainer') || option('--kind')) throw new Error((await import('./removed')).explainerRemoved); const { schemaSlice, sliceNames }=await import('./schema-slice');
+    // One layer type is a few KB; the whole schema is about 450 KB, more than many models can hold.
+    if (flag('--list')) console.log(sliceNames(compositionJsonSchema, 'type').join('\n'));
+    else { const part=option('--layer'), json=JSON.stringify(part ? schemaSlice(compositionJsonSchema, 'type', part) : compositionJsonSchema,null,2)+'\n'; const output=option('--output'); if (output) { await writeFile(resolve(output),json); console.log(`Wrote ${resolve(output)}`); } else process.stdout.write(json); } }
+  else if (command === 'explainer') throw new Error((await import('./removed')).explainerRemoved);
+  else if (command === 'plan') throw new Error((await import('./removed')).planRemoved);
   else if (['blocks', 'add', 'theme'].includes(command) || (command === 'init' && flag('--blocks'))) throw new Error((await import('./removed')).blocksRemoved);
   else if (command === 'init') { if (!file || file.startsWith('--')) throw new Error(usage); if (flag('--composition')) throw new Error('--composition is gone: a composition.json is no longer rendered. mr init creates a video.tsx project (add --react if you like; it is the default).'); const files=await initProject(file,{force:flag('--force'),skill:!flag('--no-skill'),react:!flag('--composition')}); console.log(`Created ${resolve(file)}\n${files.map(f=>`  ${f}`).join('\n')}\n\nNext:\n${!flag('--composition') ? `  cd ${file} && npm install --save-dev esbuild react react-dom     (once: the build needs them)\n  mr make ${file}/video.tsx                      (checks it and draws one contact sheet)\n  mr render ${file}/video.tsx --output ${file}/out.mp4` : `  ove still ${file}/composition.json --frame 45 --output still.png\n  ove render ${file}/composition.json --output ${file}/out.mp4 --var title="Hi there"`}`); }
   else if (command === 'dev') { if (!file || file.startsWith('--')) throw new Error(usage); if (!existsSync(resolve(file))) throw new Error(`${file} does not exist. dev previews a video.tsx (mr init creates one) or a composition.json`); const port=option('--port') === undefined ? undefined : Number(option('--port')); if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536)) throw new Error('--port must be a port number');
@@ -214,9 +211,7 @@ Press Ctrl+C to stop.`);
     await (await import('./soundtrack')).replaceSoundtrack(file, audio, output);
     console.log(`Created ${output} with the original video stream`);
   }
-  else if (command === 'plan') await (await import('./plan')).runPlan(argv);
   else if (command === 'facts') await (await import('./facts')).runFacts(argv);
-  else if (command === 'explainer') await (await import('./explainer')).runExplainer(argv);
   else if (command === 'stock') await (await import('./stock-command')).runStock(argv);
   else if (command === 'guide') await (await import('./guide-command')).runGuide(argv);
   else if (command === 'palette') await (await import('./palette-command')).runPalette(argv);

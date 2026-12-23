@@ -138,7 +138,7 @@ function measure(brief, dir) {
   const loud = /I:\s+(-?[\d.]+) LUFS/.exec(scan.slice(scan.lastIndexOf('Summary:')));
   if (loud) facts.loudness = Number(loud[1]);
   // The engine's own review of the agent's source.
-  const candidates = ['video.tsx', 'explainer.json', 'composition.json', ...readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory() && !/^(node_modules|\.)/.test(e.name)).map(e => join(e.name, 'video.tsx'))];
+  const candidates = ['video.tsx', 'composition.json', ...readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory() && !/^(node_modules|\.)/.test(e.name)).map(e => join(e.name, 'video.tsx'))];
   const source = candidates.find(file => existsSync(join(dir, file)));
   facts.review = null;
   if (source) {

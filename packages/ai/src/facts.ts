@@ -1,4 +1,4 @@
-// Real facts for explainer scripts, from a few public APIs with no key: Wikipedia (what a thing is), the World Bank (country figures) and
+// Real facts for a script, from a few public APIs with no key: Wikipedia (what a thing is), the World Bank (country figures) and
 // Frankfurter (exchange rates, from the European Central Bank). A script's numbers should come from here, not from a model's memory.
 //
 // This is a fixed list of lookups, never a URL a person or a model supplies: every request goes to one of three known hosts, the parts that
@@ -173,7 +173,7 @@ export async function gatherFacts(lookups: Lookup[], options: FactsOptions = {})
 export async function planLookups(provider: AiProvider, brief: string, options: { max?: number; signal?: AbortSignal } = {}): Promise<{ lookups: Lookup[]; notes: string[] }> {
   const max = Math.max(1, Math.min(options.max ?? 5, 8));
   const system = [
-    'You choose which public facts to look up before a short explainer video is written. Reply with one JSON object and nothing else, {"lookups":[...]}, at most ' + max + ' items in the list, each one of:',
+    'You choose which public facts to look up before a short video is written. Reply with one JSON object and nothing else, {"lookups":[...]}, at most ' + max + ' items in the list, each one of:',
     '{"type":"wikipedia","topic":"the name of the thing to explain"}: a summary of what it is. Usually one or two.',
     `{"type":"country","countries":["India","Brazil"],"indicator":"${indicatorNames.join('|')}"}: the latest World Bank figure for up to five countries. Only when the video compares or describes countries.`,
     '{"type":"exchange","base":"USD","quotes":["INR","EUR"]}: today\'s exchange rates. Only when the video is about currencies or prices abroad.',

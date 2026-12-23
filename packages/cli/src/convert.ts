@@ -6,11 +6,18 @@ import { readFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { loadComposition } from '@ove/core';
 import { describeError } from '@ove/schema';
-import { kindOfFile } from './make';
+import { explainerRemoved, planRemoved } from './removed';
 import { writeReactProject } from './video-project';
 
-/** True for the parsed contents of an old composition file (not an explainer script, a video plan or any other JSON). */
-export const isCompositionRaw = (raw: unknown): boolean => !!raw && typeof raw === 'object' && !Array.isArray(raw) && kindOfFile(raw) === 'composition';
+/** What kind of old video file a parsed JSON is: explainer scripts have scenes with a `kind` and no layers, plans say `kind: "video-plan"`. */
+export function oldFileKind(raw: any): 'composition' | 'explainer' | 'video-plan' | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  if (raw.kind === 'video-plan') return 'video-plan';
+  if ('topic' in raw || (Array.isArray(raw.scenes) && raw.scenes.length > 0 && raw.scenes.every((scene: any) => typeof scene?.kind === 'string' && !('layers' in scene)))) return 'explainer';
+  return 'version' in raw ? 'composition' : undefined;
+}
+/** True for the parsed contents of an old composition file. */
+export const isCompositionRaw = (raw: unknown): boolean => oldFileKind(raw) === 'composition';
 
 /** What to tell someone who gives a composition.json to a command that no longer takes one. */
 export const compositionRefusal = (file: string): string =>
@@ -42,4 +49,13 @@ export async function convertComposition(file: string, options: { force?: boolea
   const done = written as Extract<typeof written, { source: string }>;
   notes.push(`Delete ${basename(path)} when you have checked the result: mr make ${basename(done.source)}`);
   return { dir: done.dir, source: done.source, props: done.props, notes };
+}
+
+/** Why a file that is not a video.tsx cannot be made: what it is, and what to do instead. */
+export async function refusalFor(file: string): Promise<string> {
+  if (/\.md$/i.test(file)) return planRemoved;
+  let raw: unknown;
+  try { raw = JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, '')); } catch (error) { return (error as Error).message; }
+  const kind = oldFileKind(raw);
+  return kind === 'composition' ? compositionRefusal(file) : kind === 'explainer' ? explainerRemoved : kind === 'video-plan' ? planRemoved : `${basename(file)} is not a video. A video is a video.tsx: mr init <dir> starts one.`;
 }

@@ -2,7 +2,7 @@
 
 An agent that can run commands can make a video with MotionRender. What stops many people is the machine: Node 22+, FFmpeg and a browser have to be there first. The `agent` image has all three, the CLI, and a `/work` folder where the instructions, the skills and the MCP config are already in place. Run it in Docker, in a sandbox runtime such as [OpenSandbox](https://github.com/opensandbox-group/OpenSandbox), or in CI, and the agent starts with nothing to install.
 
-The agent is the model: nothing here needs an AI key. It reads `/work/AGENTS.md`, writes an `explainer.json` or a `composition.json`, and uses `mr validate`, `mr still`, `mr review` and `mr render`.
+The agent is the model: nothing here needs an AI key. It reads `/work/AGENTS.md`, writes a `video.tsx`, and uses `mr make`, `mr still`, `mr review` and `mr render`.
 
 ## Build the image
 
@@ -17,9 +17,9 @@ The image installs the same tarball that `pnpm build:package` publishes, so it r
 ```bash
 docker run -d --name motionrender --shm-size=1g -v motionrender-work:/work motionrender-agent
 docker exec motionrender mr doctor
-docker exec motionrender mr explainer example --output explainer.json
-docker exec motionrender mr explainer compile explainer.json --no-voice
-docker exec motionrender mr render composition.json --scale 0.5 --output draft.mp4
+docker exec motionrender mr init film --no-skill
+docker exec motionrender mr make film/video.tsx
+docker exec motionrender mr render film/video.tsx --scale 0.5 --output draft.mp4
 docker cp motionrender:/work/draft.mp4 .
 ```
 
@@ -29,7 +29,7 @@ docker cp motionrender:/work/draft.mp4 .
 
 ## Test the image, a tarball, or an install
 
-`scripts/agent-smoke.mjs` does what an agent does, from nothing, and exits non-zero if any step fails: help, doctor, setup, write a script, validate, compile, a still, a 30-frame render, and a conversation with the MCP server.
+`scripts/agent-smoke.mjs` does what an agent does, from nothing, and exits non-zero if any step fails: help, doctor, setup, start a video, a still, a 30-frame render, and a conversation with the MCP server.
 
 ```bash
 node scripts/agent-smoke.mjs --docker motionrender-agent        # an image
@@ -66,11 +66,10 @@ Rendering needs nothing. With egress locked down, allow only what the features y
 
 | Host | For |
 |---|---|
-| `speech.platform.bing.com` | the free Edge voice (`explainer compile` without `--no-voice`) |
+| `speech.platform.bing.com` | the free Edge voice (`mr voice`) |
 | `en.wikipedia.org`, `api.worldbank.org`, `api.frankfurter.dev` | `mr facts` and `--research` |
-| your image provider's API | drawn pictures in `media` scenes (`--images`), only if you use them |
 
-The image includes esbuild, react and react-dom, so `mr make` draws explainer scenes with React components (its default); without them `mr make` falls back to the older fixed scenes on its own. Videos with code layers (`code`, `react`, `p5`) run JavaScript while rendering and need `--allow-code`. A sandbox is the right place to allow that for code an agent wrote: the render page already refuses all `http`, `https`, `ws` and `ftp` requests, and the container adds the process-level boundary.
+The image includes esbuild, react and react-dom, which building a `video.tsx` needs. Videos with code layers (`code`, `react`, `p5`) run JavaScript while rendering and need `--allow-code`. A sandbox is the right place to allow that for code an agent wrote: the render page already refuses all `http`, `https`, `ws` and `ftp` requests, and the container adds the process-level boundary.
 
 ## What has and has not been checked
 

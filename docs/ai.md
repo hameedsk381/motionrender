@@ -44,7 +44,7 @@ mr ai compose demo --provider mock --brief "a test"
 ```
 
 The offline mock creates a labeled JSON placeholder without running the planner or writing React code.
-`mr plan direct` and `mr agent` require a configured text model.
+`mr agent` requires a configured text model.
 
 | Provider | chat | images | speech | word timings |
 |---|---|---|---|---|
@@ -66,7 +66,7 @@ no key, no cost, and it returns word boundaries with the audio, so captions come
 - **It is unofficial.** Microsoft can change the protocol, and I have not checked its terms for commercial use. Check them before
   relying on it in a product.
 - **Voices** are Edge's: `en-IN-NeerjaNeural`, `en-US-AriaNeural`, `hi-IN-SwaraNeural`, `te-IN-ShrutiNeural` and many more. Choose one
-  with `--voice` or `voice` in an explainer script. `voiceRate` in a script (-40 to +60 percent) makes it faster or slower.
+  with `--voice`. `mr voice --rate` (-40 to +60 percent) makes it faster or slower.
 - **Audio you supply** (`mr ai transcribe`) is transcribed by the provider's transcription model, not by Edge.
 
 Earlier versions could also speak through the provider's own endpoint (`OVE_AI_TTS_PROVIDER=native`) or on this machine in eleven

@@ -24,7 +24,7 @@ export const CLI_TOOLS = [
   },
   {
     name: 'motionrender_reel',
-    description: 'The faceless voiced short route (any language, e.g. Telugu; pictures or a 3D template): "init" starts a folder with reel.json, "voice" records the narration, "build" makes the video (draft or final). Do not rebuild these as explainer.json. Read motionrender_guide reel first.',
+    description: 'The faceless voiced short route (any language, e.g. Telugu; pictures or a 3D template): "init" starts a folder with reel.json, "voice" records the narration, "build" makes the video (draft or final). Read motionrender_guide reel first.',
     inputSchema: { type: 'object', properties: {
       action: { type: 'string', enum: ['init', 'voice', 'build'] },
       dir: { type: 'string', description: 'The reel folder' },

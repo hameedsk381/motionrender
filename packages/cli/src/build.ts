@@ -73,10 +73,6 @@ export async function buildReact(source: string, output: string, options: { emit
     ? fileURLToPath(new URL('./react.js', import.meta.url))
     : fileURLToPath(new URL('../../react/src/index.ts', import.meta.url));
 
-  // The 3D world is its own file (it carries three.js): only a video that imports it pays for it.
-  const worldEntry = existsSync(fileURLToPath(new URL('./world.js', import.meta.url)))
-    ? fileURLToPath(new URL('./world.js', import.meta.url))
-    : fileURLToPath(new URL('../../react/src/world.ts', import.meta.url));
 
   // react-three-fiber, drawn by the frame: its own file too, since it needs the video's own @react-three/fiber and three.
   const threeEntry = existsSync(fileURLToPath(new URL('./three.js', import.meta.url)))
@@ -110,7 +106,6 @@ export async function buildReact(source: string, output: string, options: { emit
       '@remotion/media': reactEntry,
       '@ove/react': reactEntry,
       'motionrender/react': reactEntry,
-      'motionrender/world': worldEntry,
       'motionrender/three': threeEntry,
     },
     loader: { '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl', '.otf': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.jpeg': 'dataurl', '.gif': 'dataurl', '.webp': 'dataurl', '.svg': 'dataurl' } as Record<string, 'dataurl'>,

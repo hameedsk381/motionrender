@@ -14,7 +14,7 @@ const p = palette('obsidian-ember');                       // or palette({ brand
 
 Take every colour from `p`: `p.bg`, `p.surface`, `p.surfaceRaised`, `p.border`, `p.text`, `p.textMuted`, `p.accent`, `p.onAccent`, `p.brand`, `p.secondary`, `p.ramps.brand[500]`. No raw hex in a component. Do not default to indigo, purple and pink: that is the look every generated video shares.
 
-Keep the video's colours in one place: a `palette` object at the top of `video.tsx`, from `mr palette` or a designed look (`mr explainer looks`). In a JSON layer canvas, write `{{accent}}` for the accent. Use theme colours, never a loose hex. The review warns about more than three colour families on screen (`palette-hues`) and about two colours that are almost the same (`near-duplicate-colours`): use one of them.
+Keep the video's colours in one place: a `palette` object at the top of `video.tsx`, from `mr palette`. In a JSON layer canvas, write `{{accent}}` for the accent. Use theme colours, never a loose hex. The review warns about more than three colour families on screen (`palette-hues`) and about two colours that are almost the same (`near-duplicate-colours`): use one of them.
 
 ## The rules a designer would hold you to
 

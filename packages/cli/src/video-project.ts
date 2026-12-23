@@ -208,7 +208,7 @@ export const writeProject: ProjectWriter = async (dir, composition, options) => 
 /** Builds a video.tsx in memory and returns its composition (for producers that need it back without a composition.json). */
 export const loadVideoRaw = async (source: string): Promise<unknown> => (await buildVideoSource(source)).raw;
 
-/** What the studio's jobs are given to save a compose, explainer or import result: the same project the command line writes (see saveComposed). */
+/** What the studio's jobs are given to save a compose or import result: the same project the command line writes (see saveComposed). */
 export const saveJobProject: NonNullable<JobCapabilities['saveProject']> = async (dir, made, options) => {
   const warnings: string[] = [];
   const videoPath = resolve(dir, 'video.tsx');

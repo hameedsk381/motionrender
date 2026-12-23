@@ -16,5 +16,3 @@ A video about a topic must not come out as headline, cards and a button. Decide 
 2. **Take the palette and type from the subject.** News: cream, ink and one red with a serif. Security: black and phosphor with mono. Climate: deep green and gold. Finance: deep blue and one warm accent. A brand: its own colours. One accent, one display face, one body face.
 3. **Set the pace from the beats of the story**, not a fixed scene count. A short idea is ten seconds, not thirty.
 4. **Check it does not look like your last video.** If the page structure repeats, start the layout again before you touch a colour.
-
-`mr explainer outline "<what the video explains>"` proposes which scene kinds a subject calls for, in order, for the explainer route.

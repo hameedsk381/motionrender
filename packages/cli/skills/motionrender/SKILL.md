@@ -5,13 +5,13 @@ description: Create and edit videos with MotionRender (mr/motionrender) by writi
 
 # Making videos with MotionRender
 
-This is the entry-point skill for OVE: start here, choose the route below, and load the short task guide that matches the request — `ove-explainer` (a vertical explainer video written as scenes and spoken lines: the fastest route for anything that teaches one idea, and it needs no AI key), `ove-react-video` (high-end React videos with spring physics, glassmorphism and kinetic typography), `ove-code-video` (video written as code, code layers), `ove-make-reel` (a short social film), `ove-voiceover-captions`, `ove-batch-videos` and `ove-ai-compose` (AI drafts, refine, history). Come back here for field details.
+This is the entry-point skill for OVE: start here, choose the route below, and load the short task guide that matches the request — `ove-react-video` (high-end React videos with spring physics, glassmorphism and kinetic typography), `ove-code-video` (video written as code, code layers), `ove-make-reel` (a short social film), `ove-voiceover-captions`, `ove-batch-videos` and `ove-ai-compose` (AI drafts, refine, history). Come back here for field details.
 
 **A `composition.json` is no longer rendered.** Every command (`render`, `still`, `review`, `validate`, `inspect`, `make`, `dev` and the MCP tools) refuses one and says `mr convert composition.json`, which writes `video.tsx` + `props.json` beside it. The sections below that talk about `composition.json` describe the older format (its fields are still how scenes are stored as data in a generated video's `props.json`); the way to work is the loop below, on a `video.tsx`.
 
 ## Choose the route first
 
-**Default for a video about a topic: code-first.** Write a `video.tsx` (the `ove-react-video` skill, and `mr guide layout`) so the layout, colours and type are made for this content. MotionRender makes custom films: there are no ready-made blocks to assemble one from.
+**Default for a video about a topic: code-first.** Write a `video.tsx` (the `ove-react-video` skill, and `mr guide layout`) so the layout, colours and type are made for this content. MotionRender makes custom films: there are no ready-made scenes, blocks or templates to assemble one from.
 
 
 Before composing anything, decide *how* this video gets made, in one step: run `ove ai capabilities` (machine-readable with `--json`) and pick the route that fits the brief. Write a full composition, or React code when the brief needs motion graphics.

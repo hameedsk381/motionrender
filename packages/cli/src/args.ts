@@ -41,7 +41,7 @@ export const commandSpecs: Record<string, Spec> = {
   palette: { values: ['--brand', '--accent', '--mode', '--harmony'], flags: ['--json'], positionals: 1 },
   reel: { values: ['--voice', '--format', '--template', '--every', '--output', '--sheet', '--safe-zone'], flags: ['--force', '--draft', '--final', '--json'], positionals: 2 },
   stock: { values: ['--kind', '--aspect', '--dir'], flags: ['--json'], positionals: 1 },
-  explainer: { values: ['--output', '--voice', '--provider', '--model', '--base-url', '--scenes', '--language', '--media'], flags: ['--no-voice', '--images', '--stock', '--research', '--json'], positionals: 2 },
+  explainer: { values: ['--output', '--voice', '--provider', '--model', '--base-url', '--scenes', '--language', '--media'], flags: ['--no-voice', '--images', '--stock', '--research', '--json'], positionals: 2 },   // removed in 0.15: still known, so it can say what replaced it
   still: { values: ['--frame', '--output', '--aspect', ...variables], flags: ['--transparent', '--allow-code'], positionals: 1 },
   review: { values: ['--safe-zone', '--motion', '--clips-dir', '--output', '--every', '--sheet-frames', '--frames', '--aspect', '--target', ...variables], flags: ['--json', '--allow-code', '--show-safe-zones'], positionals: 1 },
   render: { values: ['--frame-cache', '--cache-namespace', ...renderValues, ...variables], flags: ['--transparent', '--no-motion-blur', '--allow-code'], positionals: 1 },

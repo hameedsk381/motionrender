@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useAiConnection } from './AiConnection';
 import { api, upload, useHostMode, type Job, type Revision } from '../api';
 import { BRAND_KIT_EVENT, brandForCompose, kitIsSet, loadBrandKit, logoFile, type BrandKit } from '../brandKit';
-import { designBrief, designById, designName, designs, missingFields } from '../designs';
 import { go } from '../router';
 import { ArrowLeftIcon, Badge, Button, Field, FilmIcon, GlobeIcon, Notice, Page, PaletteIcon, SparklesIcon, VolumeIcon, WandIcon } from '../ui';
 
@@ -20,17 +19,7 @@ const examples = [
   'High-impact SaaS product update announcing realtime collaboration and AI workflows',
 ];
 
-/** Colour directions offered in Step 2; the choice is sent to the writer as part of the brief. */
-const themePresets = [
-  { id: '', name: 'Auto', desc: 'Designed from brief', colors: ['#8b7cff', '#ec4899', '#5cc8d7'] },
-  { id: 'midnight', name: 'Midnight', desc: 'Tech & Modern B2B', colors: ['#0b0f19', '#38bdf8', '#818cf8'] },
-  { id: 'neon', name: 'Neon', desc: 'Social & Viral', colors: ['#0a0710', '#ff3cac', '#c6ff3c'] },
-  { id: 'espresso', name: 'Espresso', desc: 'Craft & Food', colors: ['#120c08', '#f59e0b', '#fcd34d'] },
-  { id: 'paper', name: 'Paper', desc: 'Editorial Minimal', colors: ['#f8f6f0', '#2563eb', '#18181b'] },
-  { id: 'signal', name: 'Signal', desc: 'High Impact Alert', colors: ['#0a0a0a', '#ef4444', '#ffffff'] },
-];
-
-export function Create({ initialDesign, initialKind, initialPrompt, initialFrom }: { initialDesign?: string; initialKind?: string; initialPrompt?: string; initialFrom?: string } = {}) {
+export function Create({ initialKind, initialPrompt, initialFrom }: { initialKind?: string; initialPrompt?: string; initialFrom?: string } = {}) {
   const hostMode = useHostMode();
   // On the hosted service the AI is the person's own: with none connected, sending a brief would only fail later.
   const connection = useAiConnection(hostMode === 'hosted');
@@ -53,14 +42,7 @@ export function Create({ initialDesign, initialKind, initialPrompt, initialFrom 
   const [voice, setVoice] = useState(false);
   const [review, setReview] = useState(true);
   const [full, setFull] = useState(false);
-  const [theme, setTheme] = useState('');
 
-  // Designs: the gallery of outcomes. Choosing one asks only for the details only the customer knows.
-  const [designId, setDesignId] = useState<string>(() => designById(initialDesign ?? '')?.id || '');
-  const [designValues, setDesignValues] = useState<Record<string, string>>({});
-  const [designExtra, setDesignExtra] = useState('');
-  const [designError, setDesignError] = useState('');
-  const [showComposer, setShowComposer] = useState(() => Boolean(initialPrompt));
 
   // Creative Styling Customizations
   const [typography, setTypography] = useState('sans');
@@ -130,33 +112,17 @@ export function Create({ initialDesign, initialKind, initialPrompt, initialFrom 
     return () => { window.removeEventListener(BRAND_KIT_EVENT, refresh); window.removeEventListener('storage', refresh); };
   }, []);
 
-  // The page stays mounted while the hash changes. A link into Create (a prompt, a design from Discover) must reset
-  // what is on screen, and a plain "#/new" must open the gallery again.
+  // The page stays mounted while the hash changes: a link into Create (a prompt) must reset what is on screen.
   useEffect(() => {
-    const linked = designById(initialDesign ?? '');
-    setDesignId(linked?.id || '');
-    setDesignValues({});
-    setDesignExtra('');
-    setDesignError('');
-    setShowComposer(Boolean(initialPrompt) || Boolean(initialFrom));
     setStep(1);
     if (initialPrompt) setBrief(initialPrompt);
-    if (linked) {
-      setKind(linked.kind);
-      setAspect(linked.aspect);
-      setFull(false);
-    }
-  }, [initialDesign, initialPrompt, initialFrom]);
+  }, [initialPrompt, initialFrom]);
 
   // A finished project can be asked for "another like this": the brief that made it open in the composer,
-  // ready to change before making a new one. A project without a composed revision opens the gallery instead.
+  // ready to change before making a new one. A project without a composed revision opens an empty composer.
   useEffect(() => {
     if (!initialFrom) { setFromName(''); return; }
     let live = true;
-    setDesignId('');
-    setDesignValues({});
-    setDesignError('');
-    setShowComposer(true);
     setStep(1);
     Promise.all([
       api<{ revisions: Revision[] }>(`/api/history?file=${encodeURIComponent(initialFrom)}/composition.json`).catch(() => ({ revisions: [] as Revision[] })),
@@ -200,26 +166,22 @@ export function Create({ initialDesign, initialKind, initialPrompt, initialFrom 
     }
   };
 
-  // A design fills in what the composer would have been typed: its brief, format and a name from its details.
-  const submit = async (starter?: { brief: string; kind: string; aspect?: string; name?: string; duration?: string }) => {
+  const submit = async () => {
     setError('');
     if (needsConnection) {
       setError('Connect your AI model in Settings first.');
       return;
     }
-    const text = (starter?.brief ?? brief).trim();
+    const text = brief.trim();
     if (!text) {
       setError('Please provide a brief description of what you want to create.');
       return;
     }
-    const chosenKind = starter?.kind ?? kind;
-    const chosenAspect = starter?.aspect ?? aspect;
-    const chosenDuration = starter?.duration ?? duration;
     setBusy(true);
     try {
       const made = await api<{ id: string }>('/api/project/new', {
-        name: (starter?.name ?? name).trim() || text.split(/\s+/).slice(0, 6).join(' '),
-        kind: chosenKind,
+        name: name.trim() || text.split(/\s+/).slice(0, 6).join(' '),
+        kind,
       });
       for (const file of files) await upload(made.id, file);
       // The logo travels as the project's own asset, never as a path: the compose job resolves it by id.
@@ -234,13 +196,12 @@ export function Create({ initialDesign, initialKind, initialPrompt, initialFrom 
 
       const body: Record<string, unknown> = {
         brief: compositeBrief,
-        kind: chosenKind,
+        kind,
         folder: made.id,
         narration: voice,
         review,
         full,
-        // A design keeps its own art direction; these overrides belong to someone who opened Guided or Pro.
-        ...(starter && mode === 'autopilot' ? {} : { typography, motionPacing, audioMood, sfx, voiceTone, captionsStyle }),
+        typography, motionPacing, audioMood, sfx, voiceTone, captionsStyle,
       };
 
       if (activeKit) {
@@ -249,8 +210,8 @@ export function Create({ initialDesign, initialKind, initialPrompt, initialFrom 
       }
       if (ctaHeadline.trim()) body.ctaHeadline = ctaHeadline.trim();
       if (ctaSubline.trim()) body.ctaSubline = ctaSubline.trim();
-      if (chosenDuration) body.duration = chosenDuration;
-      if (chosenAspect) body.aspect = chosenAspect;
+      if (duration) body.duration = duration;
+      if (aspect) body.aspect = aspect;
 
       if (customColorsEnabled) {
         body.customColors = {
@@ -261,11 +222,6 @@ export function Create({ initialDesign, initialKind, initialPrompt, initialFrom 
           accent: brandPrimary,
           accent2: brandAccent,
         };
-      } else if (theme) {
-        const chosenTheme = themePresets.find(preset => preset.id === theme);
-        if (chosenTheme) body.brief = `${compositeBrief}
-
-Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenTheme.colors.join(', ')}.`;
       }
 
       // Model & Custom Gateway Config. On a hosted service only a model choice is sent — the gateway
@@ -294,79 +250,26 @@ Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenThe
     }
   };
 
-  const chooseDesign = (id: string) => {
-    const chosen = designById(id);
-    if (!chosen) return;
-    setDesignId(chosen.id);
-    setDesignValues({});
-    setDesignExtra('');
-    setDesignError('');
-    setError('');
-    setKind(chosen.kind);
-    setAspect(chosen.aspect);
-    setFull(false);
-    setBrief('');
-    setShowComposer(false);
-    setStep(1);
-  };
-
-  const startFromScratch = () => {
-    setDesignId('');
-    setDesignError('');
-    setShowComposer(true);
-    setStep(1);
-  };
-
-  const submitDesign = async () => {
-    const chosen = designId ? designById(designId) : undefined;
-    if (!chosen) return;
-    const missing = missingFields(chosen, designValues);
-    if (missing.length) {
-      setDesignError(`Add ${missing.map(label => label.toLowerCase()).join(', ')} to continue.`);
-      return;
-    }
-    setDesignError('');
-    // The design's own length, not the format's default.
-    const duration = chosen.length.replace(/[^\d.]/g, '');
-    await submit({ brief: designBrief(chosen, designValues, designExtra), kind: chosen.kind, aspect: chosen.aspect, name: designName(chosen, designValues), duration });
-  };
-
-  const design = designId ? designById(designId) : undefined;
   const ratio = aspect || (kind === 'product' ? '1:1' : kind === 'reel' ? '9:16' : '16:9');
-  const length = design ? design.length : duration ? `${duration}s` : 'Auto length';
-
-  const currentBriefText = design ? designBrief(design, designValues, designExtra) : brief;
+  const length = duration ? `${duration}s` : 'Auto length';
 
   const handleNextToStep2 = () => {
-    if (design) {
-      const missing = missingFields(design, designValues);
-      if (missing.length) {
-        setDesignError(`Add ${missing.map(label => label.toLowerCase()).join(', ')} to continue.`);
-        return;
-      }
-      setDesignError('');
-    } else {
-      if (!brief.trim()) {
-        setError('Please describe your video in the brief before moving to Step 2.');
-        return;
-      }
-      setError('');
+    if (!brief.trim()) {
+      setError('Please describe your video in the brief before moving to Step 2.');
+      return;
     }
+    setError('');
     setStep(2);
   };
 
   return (
     <Page
-      title={design ? design.title : 'What are we making?'}
-      subtitle={design
-        ? 'Fill in a few details. The studio writes the script, fills the design and opens an editable timeline.'
-        : showComposer
-          ? 'Describe it once. The studio writes the script, designs the look and opens an editable timeline.'
-          : 'Pick what you are making, or describe it yourself. The studio writes the script, designs the look and opens an editable timeline.'}
+      title="What are we making?"
+      subtitle="Describe it once. The studio writes the script, designs the look and opens an editable timeline."
       actions={
         <div className="segmented create-modes" aria-label="How much control to show">
           {([['autopilot', 'Autopilot'], ['guided', 'Guided'], ['pro', 'Pro']] as const).map(([id, label]) => (
-            <button key={id} className={mode === id ? 'on' : ''} onClick={() => setMode(id)} title={id === 'autopilot' ? 'The studio decides everything' : id === 'guided' ? 'Set format, length, theme and voice' : 'Every creative and advanced control'}>
+            <button key={id} className={mode === id ? 'on' : ''} onClick={() => setMode(id)} title={id === 'autopilot' ? 'The studio decides everything' : id === 'guided' ? 'Set format, length and voice' : 'Every creative and advanced control'}>
               {label}
             </button>
           ))}
@@ -374,7 +277,6 @@ Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenThe
       }
     >
       {/* 2-Step Creation Progressive Stepper */}
-      {(design || showComposer) ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, margin: '6px 0 20px' }}>
           <button
             type="button"
@@ -400,7 +302,6 @@ Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenThe
             <span>2. Style, Voice & Brand</span>
           </button>
         </div>
-      ) : null}
 
       {needsConnection ? (
         <Notice tone="warn" title="Connect your AI model first">
@@ -410,7 +311,7 @@ Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenThe
       {error ? <Notice tone="error" title="Could not create video">{error}</Notice> : null}
 
       {/* Brand Kit Card */}
-      {kit || (!design && !showComposer) ? (
+      {step === 1 || kit ? (
         <div className={`create-brandkit ${activeKit ? '' : 'create-brandkit-off'}`}>
           <span className="create-brandkit-mark">
             {kit?.logo ? <img src={kit.logo} alt="" /> : <PaletteIcon size={16} />}
@@ -444,96 +345,11 @@ Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenThe
         </div>
       ) : null}
 
-      {/* Design Gallery (Home / Selection view) */}
-      {!design && !showComposer ? (
-        <section className="create-section create-gallery">
-          <div className="create-section-head">
-            <div>
-              <h2>Start with a design</h2>
-              <p>Pick what you are making and fill in the details only you know. The studio decides the type, colour, motion and pacing.</p>
-            </div>
-            <span className="create-hint">{designs.length} designs</span>
-          </div>
-          <div className="create-designs">
-            {designs.map(item => (
-              <button key={item.id} type="button" className="create-design" onClick={() => chooseDesign(item.id)}>
-                <span className="create-design-art">
-                  <span className="create-design-frame" style={{ aspectRatio: item.aspect.replace(':', ' / '), background: `linear-gradient(145deg, ${item.art[0]}, ${item.art[1]})` }}>
-                    <i /><i /><i />
-                  </span>
-                </span>
-                <span className="create-design-info">
-                  <b>{item.title}</b>
-                  <small>{item.summary}</small>
-                  <em>{item.aspect} · {item.length}</em>
-                </span>
-              </button>
-            ))}
-            <button type="button" className="create-design create-design-free" onClick={startFromScratch}>
-              <span className="create-design-art"><SparklesIcon size={22} /></span>
-              <span className="create-design-info">
-                <b>Describe it yourself</b>
-                <small>Type a brief and the studio decides the layout, type and pacing.</small>
-                <em>Any format</em>
-              </span>
-            </button>
-          </div>
-        </section>
-      ) : null}
-
       {/* ========================================================================= */}
       {/* STEP 1: Brief, Format, Canvas & Archetype                                  */}
       {/* ========================================================================= */}
-      {step === 1 && design ? (
-        <section className="create-section create-design-form">
-          <button type="button" className="create-back" onClick={() => { setDesignId(''); setDesignError(''); setError(''); }}>
-            <ArrowLeftIcon size={14} /> All designs
-          </button>
-          <div className="create-form-fields">
-            {design.fields.map(field => (
-              <Field key={field.key} label={field.required ? `${field.label} *` : field.label} hint={field.hint}>
-                {field.multiline ? (
-                  <textarea
-                    className="input create-area"
-                    rows={3}
-                    placeholder={field.placeholder}
-                    value={designValues[field.key] ?? ''}
-                    onChange={event => setDesignValues(values => ({ ...values, [field.key]: event.target.value }))}
-                  />
-                ) : (
-                  <input
-                    className="input"
-                    placeholder={field.placeholder}
-                    value={designValues[field.key] ?? ''}
-                    onChange={event => setDesignValues(values => ({ ...values, [field.key]: event.target.value }))}
-                  />
-                )}
-              </Field>
-            ))}
-          </div>
-          <Field label="Anything else? (optional)" hint="Extra details or wording the studio should work in.">
-            <textarea className="input create-area" rows={2} placeholder="Anything that does not fit above." value={designExtra} onChange={event => setDesignExtra(event.target.value)} />
-          </Field>
-          {designError ? <Notice tone="error" title="A few details are missing">{designError}</Notice> : null}
-          <div className="create-form-foot">
-            <span className="create-hint">{ratio} · {length} · {voice ? 'voiceover on' : 'no voiceover'}{activeKit ? ` · brand ${activeKit.name || 'applied'}` : ''}</span>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <Button variant="secondary" size="md" onClick={() => void submitDesign()} loading={busy} title="Create directly with smart defaults">
-                Make it now
-              </Button>
-              <Button variant="primary" size="lg" icon={<SparklesIcon size={14} />} onClick={handleNextToStep2}>
-                Next: Style & Voice →
-              </Button>
-            </div>
-          </div>
-        </section>
-      ) : null}
-
-      {step === 1 && !design && showComposer ? (
+      {step === 1 ? (
         <>
-          <button type="button" className="create-back" onClick={() => setShowComposer(false)}>
-            <ArrowLeftIcon size={14} /> All designs
-          </button>
           {fromName ? (
             <div className="create-from">
               <SparklesIcon size={14} />
@@ -679,7 +495,7 @@ Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenThe
                 Target Concept & Canvas
               </span>
               <p style={{ margin: 0, fontSize: 13, color: 'var(--text)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {currentBriefText ? (currentBriefText.length > 90 ? currentBriefText.slice(0, 90) + '…' : currentBriefText) : 'Auto Narrative'}
+                {brief ? (brief.length > 90 ? brief.slice(0, 90) + '…' : brief) : 'Auto Narrative'}
               </p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -731,26 +547,9 @@ Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenThe
             <div className="create-section-head">
               <div>
                 <h2>Brand Identity & Palette</h2>
-                <p>Choose an instant art-directed color theme or pin exact brand swatches.</p>
+                <p>The studio designs the colours for this video. Pin exact swatches here if they must match a brand.</p>
               </div>
             </div>
-
-            <Field label="Art-directed themes">
-              <div className="create-themes">
-                {themePresets.map(preset => (
-                  <button
-                    key={preset.id || 'auto'}
-                    type="button"
-                    className={`create-theme ${theme === preset.id && !customColorsEnabled ? 'on' : ''}`}
-                    onClick={() => { setTheme(preset.id); setCustomColorsEnabled(false); }}
-                  >
-                    <span>{preset.colors.map(color => <i key={color} style={{ background: color }} />)}</span>
-                    <b>{preset.name}</b>
-                    <small>{preset.desc}</small>
-                  </button>
-                ))}
-              </div>
-            </Field>
 
             <Field
               label={
@@ -781,7 +580,7 @@ Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenThe
                   ))}
                 </div>
               ) : (
-                <p className="sub" style={{ margin: 0 }}>Color accents will be automatically balanced using the selected palette theme.</p>
+                <p className="sub" style={{ margin: 0 }}>Colours are designed from your brief.</p>
               )}
             </Field>
 
@@ -949,7 +748,7 @@ Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenThe
               <span>·</span>
               <span>{voice ? 'Voiceover ON' : 'No voiceover'}</span>
               <span>·</span>
-              <span>Theme: <b>{theme || 'Auto'}</b></span>
+              <span>Colours: <b>{customColorsEnabled ? 'Yours' : 'From the brief'}</b></span>
               {activeKit ? <span>· Brand: {activeKit.name || 'Set'}</span> : null}
             </div>
 
@@ -962,7 +761,7 @@ Colour direction: ${chosenTheme.name} (${chosenTheme.desc}); palette ${chosenThe
                 variant="primary"
                 loading={busy}
                 icon={<WandIcon size={16} />}
-                onClick={() => void (design ? submitDesign() : submit())}
+                onClick={() => void submit()}
               >
                 {busy ? 'Starting generation…' : '✨ Make My Video'}
               </Button>
