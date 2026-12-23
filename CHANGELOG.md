@@ -2,6 +2,12 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
+## 0.15.2 (2026-12-24)
+
+- **Fixed: motion blur works in a `video.tsx`.** `motionBlur` in `config` was accepted and did nothing: the renderer looked for layers that moved, and a React video is one layer that never does. If a video already sets it, its next render will be blurred and will take longer than before; `--no-motion-blur` turns it off, and drafts never use it.
+- **Faster renders of React videos.** Each picture carries only the font files it needs instead of about 2 MB of them. With blur on, a frame that stands still is drawn once and pixels that do not change are copied: a 28-second film with blur went from 21 minutes to 3 on the same machine.
+- **Fixed: a line could be drawn in the wrong font** when many of the bundled fonts were on screen at once.
+
 ## 0.15.1 (2026-12-23)
 
 - **Fixed: `mr thumbnail` takes a `video.tsx`.** It read every file as JSON, so it failed on any video written since composition.json was dropped. Without `--frame` it uses a moment well into the first named scene.
