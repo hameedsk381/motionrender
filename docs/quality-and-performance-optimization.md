@@ -1,5 +1,7 @@
 # MotionRender: Quality & Performance Optimization Guide
 
+> Written for the JSON-first engine that came before 0.13. The rendering and encoding notes still apply; where it describes writing `composition.json`, a video is now a `video.tsx`.
+
 ## Executive Summary
 
 MotionRender is designed around a deterministic, JSON-first composition architecture. Producing high-fidelity broadcast motion graphics with minimal latency requires resolving the core tension between **AI spatial/aesthetic unpredictability** and **CPU/GPU rendering pipeline contention**.

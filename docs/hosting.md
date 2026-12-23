@@ -45,7 +45,7 @@ The `api` service serves both, so one host and one container are enough: `https:
 
 The page is built into the package (`pnpm build:package` renders `site/page.html` with the app link and copies `site/media`), so the `api` image has it and there is no separate web server, image or domain to set up: DNS for the one host, `PUBLIC_ORIGIN` set to it, deploy.
 
-To change the page, edit `site/page.html` and run `node site/build.mjs` to preview `site/index.html` (set `APP_URL=/app/` to include the app link), then redeploy. When the API runs from the repository instead of the package it serves `site/index.html` as it is, which has no app link unless you built it with one. A server with no `site/` folder shows the web app at `/`, as the all-in-one local studio does.
+The film at the top of the page runs live: its source is `site/film/`, and `node site/film/build.mjs` builds it into `site/media/film.js`. To change the page, edit `site/page.html` and run `node site/build.mjs` to preview `site/index.html` (set `APP_URL=/app/` to include the app link), then redeploy. When the API runs from the repository instead of the package it serves `site/index.html` as it is, which has no app link unless you built it with one. A server with no `site/` folder shows the web app at `/`, as the all-in-one local studio does.
 
 Not covered: redirecting `www` to the main domain, and the domain's email records.
 

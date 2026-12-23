@@ -5,351 +5,278 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>:root { color-scheme: light; } html { -webkit-text-size-adjust: 100%; } body { margin: 0; } img, video { max-width: 100%; } [hidden] { display: none !important; }</style>
 <title>MotionRender</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Write a script, get a voiced, captioned video. Frame-exact, reviewed by the engine, and no AI key needed.">
+<meta name="description" content="Tell your coding agent about a film. It writes one as code, made for that subject, and MotionRender draws, checks and renders it. No templates.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&family=DM+Sans:wght@600;800&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-  /* Concept: the page is laid out like the engine's own contact sheet. Timecodes and frame numbers label the pictures because that is how the work is checked.
-     Colour: engineering blue with one signal yellow, used only for the playhead and the primary action. */
-  :root {
-    --bg: #f3f5fa; --surface: #ffffff; --ink: #0b1224; --muted: #4f5b76; --line: #d3d9e6;
-    --blue: #1a44c4; --blue-ink: #ffffff; --signal: #f2c200; --signal-ink: #0b1224;
-    --code-bg: #0b1224; --code-ink: #e6ecfa; --code-dim: #8d9bbd; --code-hit: #ffd23f; --shadow: rgba(11, 18, 36, 0.14);
-    --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
-    --text: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #080e1d; --surface: #0f1830; --ink: #eaf0fc; --muted: #9aa8c6; --line: #24304f;
-      --blue: #86a6ff; --blue-ink: #08112a; --signal: #ffd23f; --signal-ink: #0b1224;
-      --code-bg: #050a16; --code-ink: #e6ecfa; --code-dim: #7d8bad; --code-hit: #ffd23f; --shadow: rgba(0, 0, 0, 0.5);
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #080e1d; --surface: #0f1830; --ink: #eaf0fc; --muted: #9aa8c6; --line: #24304f;
-    --blue: #86a6ff; --blue-ink: #08112a; --signal: #ffd23f; --signal-ink: #0b1224;
-    --code-bg: #050a16; --code-ink: #e6ecfa; --code-dim: #7d8bad; --code-hit: #ffd23f; --shadow: rgba(0, 0, 0, 0.5);
-    color-scheme: dark;
-  }
-
+  /* Concept: the page is directed like one of its films. One red dot is on screen from the first line to the last and changes its job in each section: a full stop,
+     the mark on a mistake, a "connected" light, the dot in One Dot, the full stop again. Where it is depends only on how far you have scrolled, as a film's
+     picture depends only on the frame. Colours are Hamath's: gold, near-black navy, paper and blue. The dot is blue on light ground and gold on dark. The page commits to one look, so it has no dark version. */
+  :root { --gold: #e0b13b; --paper: #f4f1ea; --white: #fbf9f5; --ink: #020b14; --blue: #235786; --signal: #eaca7b;
+    --face: "Archivo", "Arial Black", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, Consolas, monospace; color-scheme: light; }
   * { box-sizing: border-box; }
-  body { background: var(--bg); color: var(--ink); font: 400 17px/1.6 var(--text); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  a { color: inherit; }
-  :focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; border-radius: 4px; }
-  .wrap { max-width: 1160px; margin: 0 auto; }
-  h1, h2, h3 { font-family: var(--display); font-weight: 750; letter-spacing: -0.02em; line-height: 1.04; text-wrap: balance; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--gold); color: var(--ink); font: 450 18px/1.55 var(--face); overflow-x: clip; }
+  .wrap { position: relative; }
+  .in { max-width: 1240px; margin-inline: auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+  h1, h2 { margin: 0; font-weight: 800; font-stretch: 108%; letter-spacing: -.045em; line-height: .98; text-wrap: balance; }
+  h2 { font-size: clamp(2.4rem, 5.6vw, 4.6rem); }
   p { margin: 0; text-wrap: pretty; }
+  a { color: inherit; }
   code, pre, .mono { font-family: var(--mono); }
-  .label { font: 600 12px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  /* the dot */
+  [data-dot] { display: inline-block; margin-left: .03em; width: .2em; height: .2em; border-radius: 50%; background: var(--dot, var(--blue)); }
+  .live [data-dot] { visibility: hidden; }
+  #dot { position: absolute; left: 0; top: 0; width: 100px; height: 100px; margin: -50px 0 0 -50px; border-radius: 50%; background: var(--blue); z-index: 5; pointer-events: none; will-change: transform; display: none; }
+  .live #dot { display: block; }
 
   /* header */
-  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 22px; flex-wrap: wrap; }
-  .mark { display: inline-flex; align-items: center; gap: 10px; font: 750 20px/1 var(--display); letter-spacing: -0.01em; text-decoration: none; }
-  .mark i { display: inline-grid; grid-template-columns: repeat(3, 6px); gap: 2px; }
-  .mark i b { height: 18px; background: var(--blue); border-radius: 1px; }
-  .mark i b:nth-child(2) { background: var(--signal); height: 24px; align-self: center; }
-  nav { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; font-size: 15px; }
-  nav a { text-decoration: none; color: var(--muted); }
-  nav a:hover { color: var(--ink); }
-  nav a.app { color: var(--ink); font-weight: 600; }
-  .btn.app { border-color: var(--ink); }
-  nav .gh { color: var(--ink); border: 1.5px solid var(--ink); padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 14px 26px; flex-wrap: wrap; padding-block: 22px; }
+  .mark { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 21px; letter-spacing: -.03em; text-decoration: none; }
+  .mark i { width: 22px; height: 22px; border-radius: 50%; border: 6px solid var(--ink); }
+  nav { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; font-size: 16px; font-weight: 550; }
+  nav a { text-decoration: none; } nav a:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+  .btn { display: inline-flex; align-items: center; min-height: 54px; padding: 0 24px; border-radius: 27px; border: 2px solid var(--ink); font-weight: 700; text-decoration: none; background: transparent; }
+  .btn:hover { background: var(--ink); color: var(--white); }
 
   /* hero */
-  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center; padding-block: clamp(28px, 6vw, 72px) clamp(40px, 6vw, 80px); }
-  .hero h1 { font-size: clamp(2.7rem, 6.4vw, 5.4rem); }
-  .hero h1 em { font-style: normal; background: linear-gradient(transparent 62%, color-mix(in srgb, var(--signal) 80%, transparent) 62% 92%, transparent 92%); }
-  .lede { font-size: clamp(1.05rem, 1.6vw, 1.25rem); color: var(--muted); max-width: 34em; margin-top: 22px; }
-  .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 30px; align-items: stretch; }
-  .install { display: flex; align-items: center; gap: 14px; background: var(--code-bg); color: var(--code-ink); border-radius: 10px; padding: 6px 6px 6px 18px; font: 500 15px/1 var(--mono); min-width: 0; max-width: 100%; }
-  .install code { overflow-x: auto; white-space: nowrap; padding-block: 12px; }
-  .install .prompt { color: var(--code-hit); }
-  button.copy { font: 700 14px/1 var(--text); background: var(--signal); color: var(--signal-ink); border: 0; border-radius: 7px; padding: 12px 16px; cursor: pointer; flex: none; }
-  button.copy:hover { filter: brightness(1.06); }
-  .btn { display: inline-flex; align-items: center; padding: 0 20px; border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px; text-decoration: none; font-weight: 600; min-height: 52px; }
-  .btn:hover { border-color: var(--ink); }
-  .fine { margin-top: 16px; font-size: 14px; color: var(--muted); }
+  .hero { padding-block: clamp(30px, 6vw, 76px) clamp(56px, 8vw, 110px); }
+  .hero h1 { font-size: clamp(3rem, 9.6vw, 8.6rem); line-height: .92; }
+  .under { display: grid; grid-template-columns: minmax(0, 1.15fr) auto; gap: 26px clamp(24px, 5vw, 80px); align-items: end; margin-top: clamp(22px, 3vw, 36px); }
+  .under p { font-size: clamp(1.1rem, 1.7vw, 1.38rem); line-height: 1.45; max-width: 33em; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .install { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 5px 5px 5px 24px; border-radius: 27px; background: var(--ink); color: var(--white); font: 500 15px/1.4 var(--mono); max-width: 100%; }
+  .install code { min-width: 0; overflow-wrap: anywhere; }
+  .copy { border: 0; border-radius: 22px; min-height: 44px; padding: 0 18px; background: var(--signal); color: var(--ink); font: 700 15px/1 var(--face); flex: none; }
+  .copy:hover { background: var(--white); }
 
-  /* the phones: real clips from the engine */
-  .reel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.4vw, 18px); align-items: start; }
-  .phone { margin: 0; }
-  .phone:nth-child(2) { margin-top: 28px; }
-  .phone:nth-child(3) { margin-top: 56px; }
-  .screen { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: 14px; background: #000; object-fit: cover; box-shadow: 0 18px 40px -16px var(--shadow), 0 0 0 1px var(--line); }
-  .tc { display: flex; flex-direction: column; gap: 2px; margin-top: 9px; font: 500 11px/1.3 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
-  .tc b { color: var(--ink); font-weight: 600; }
+  /* the workbench */
+  .bench { margin-top: clamp(34px, 5vw, 62px); border-radius: 22px; background: var(--ink); color: var(--white); padding: 12px; min-height: 300px; }
+  .bench > img { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .bench-in { display: grid; grid-template-columns: minmax(300px, .52fr) minmax(0, 1fr); gap: 12px; }
+  .bench-code { display: flex; flex-direction: column; min-width: 0; padding: 10px 14px 12px; }
+  .bench-tab { display: flex; justify-content: space-between; font: 600 13px/1 var(--mono); padding-bottom: 14px; } .bench-tab span { opacity: .6; font-weight: 400; }
+  .bench pre { margin: 0 -10px; padding-inline: 10px; scrollbar-width: thin; scrollbar-color: rgba(251, 249, 245, .3) transparent; font-size: 12.5px; line-height: 1.35; overflow-x: auto; flex: 1; }
+  .bench code { white-space: normal; }
+  .ln { display: block; white-space: pre; padding: 3.5px 10px; margin-inline: -10px; border-radius: 6px; color: #a9b6c2; transition: background .2s, color .2s; }
+  .ln.on { background: rgba(251, 249, 245, .13); color: var(--white); }
+  .ln i { font-style: normal; color: #8fbde6; } .ln em { font-style: normal; opacity: .7; } .ln mark { background: var(--signal); color: var(--ink); border-radius: 4px; padding: 0 5px; }
+  .knobs { display: grid; gap: 16px; padding-top: 18px; margin-top: 14px; border-top: 1px solid rgba(251, 249, 245, .2); font-size: 15px; font-weight: 550; }
+  .knobs label > span { display: flex; justify-content: space-between; margin-bottom: 7px; }
+  .knobs input[type=text] { width: 100%; font: 600 16px/1 var(--face); color: var(--white); background: rgba(251, 249, 245, .1); border: 1.5px solid rgba(251, 249, 245, .3); border-radius: 9px; padding: 11px 12px; }
+  .swatches { display: flex; align-items: center; gap: 10px; } .swatches span { margin-right: auto; }
+  .swatches button { width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(251, 249, 245, .45); } .swatches [aria-pressed=true] { border-color: var(--white); box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px var(--white); }
+  .bench :focus-visible { outline-color: var(--signal); }
+  .bench-film { min-width: 0; }
+  .stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: #235786; color: #000; font-weight: 400; }
+  .transport { display: flex; align-items: center; gap: 14px; padding: 14px 6px 4px; }
+  .play { width: 46px; height: 46px; flex: none; border: 0; border-radius: 50%; background: var(--white); color: var(--ink); display: grid; place-items: center; } .play svg { fill: currentColor; }
+  .track { flex: 1; min-width: 0; }
+  .scenes { display: flex; gap: 3px; font-size: 12.5px; font-weight: 550; } .scenes span { flex-basis: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: .6; border-top: 3px solid currentColor; padding-top: 4px; } .scenes .on { opacity: 1; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 26px; margin: 0; background: transparent; cursor: pointer; display: block; }
+  input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: rgba(251, 249, 245, .4); } input[type=range]::-moz-range-track { height: 3px; border-radius: 2px; background: rgba(251, 249, 245, .4); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9.5px; border-radius: 50%; background: var(--gold); border: 0; } input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--gold); border: 0; }
+  .count { font: 600 15px/1 var(--mono); } .count small { opacity: .6; font-weight: 400; }
+  .snd { border: 1.5px solid rgba(251, 249, 245, .4); background: transparent; border-radius: 20px; min-height: 40px; padding: 0 14px; font-size: 14px; font-weight: 600; white-space: nowrap; } .snd[aria-pressed=true] { background: var(--signal); color: var(--ink); border-color: var(--signal); }
+  .hint { margin-top: 16px; font-size: 16px; }
 
-  /* playhead divider between sections */
-  .rule { position: relative; height: 1px; background: var(--line); margin-block: 0; }
-  .rule::after { content: ""; position: absolute; left: var(--at, 12%); top: -7px; width: 2px; height: 15px; background: var(--signal); }
+  section { padding-block: clamp(70px, 10vw, 150px); }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px clamp(30px, 6vw, 96px); align-items: center; }
+  .say { font-size: clamp(1.08rem, 1.5vw, 1.24rem); line-height: 1.5; margin-top: 22px; max-width: 32em; }
 
-  section { padding-block: clamp(48px, 7vw, 96px); }
-  .head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px clamp(24px, 5vw, 72px); align-items: end; margin-bottom: clamp(28px, 4vw, 52px); }
-  .head h2 { font-size: clamp(2rem, 4.2vw, 3.3rem); }
-  .head p { color: var(--muted); font-size: 1.05rem; max-width: 36em; }
+  /* review */
+  .review { background: var(--paper); }
+  .shot { position: relative; } .shot img { display: block; width: 100%; height: auto; border-radius: 14px; }
+  .shot .spot { --dot: var(--gold); position: absolute; left: 97.6%; top: 28%; font-size: 130px; line-height: 0; transform: translate(-50%, -50%); } .shot.fixed .spot { left: 76.9%; top: 20.3%; font-size: clamp(30px, 5vw, 62px); }
+  .pick { display: inline-flex; border: 2px solid var(--ink); border-radius: 27px; padding: 4px; margin-top: 28px; gap: 4px; flex-wrap: wrap; }
+  .pick button { border: 0; background: transparent; border-radius: 22px; min-height: 42px; padding: 0 18px; font-weight: 700; font-size: 16px; } .pick button[aria-pressed=true], .pick button[aria-selected=true] { background: var(--ink); color: var(--white); }
+  .found { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 12px; font: 500 14.5px/1.5 var(--mono); min-height: 9.5em; align-content: start; }
+  .found li { border-left: 4px solid #b3341f; padding-left: 14px; overflow-wrap: anywhere; } .found li.w { border-color: var(--gold); } .found li.ok { border-color: #2c9a6c; }
 
-  /* gallery as a contact sheet */
-  .sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 22px 14px; }
-  .frame { margin: 0; min-width: 0; }
-  .frame img { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
-  .frame figcaption { margin-top: 9px; font-size: 13px; color: var(--muted); line-height: 1.4; }
-  .frame figcaption .mono { display: block; font-size: 11px; color: var(--ink); margin-bottom: 2px; }
-  .note { margin-top: 26px; font-size: 14px; color: var(--muted); max-width: 52em; }
+  /* agents */
+  .agents { background: var(--ink); color: var(--white); --dot: var(--gold); }
+  .agents .pick { border-color: rgba(251, 249, 245, .35); } .agents .pick button[aria-selected=true] { background: var(--white); color: var(--ink); } .agents :focus-visible { outline-color: var(--signal); }
+  .term { background: rgba(251, 249, 245, .08); border-radius: 16px; padding: 18px 20px 20px; min-width: 0; }
+  .term .top { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 14px; font-weight: 650; } .status { display: inline-flex; align-items: center; gap: 12px; } .status [data-dot] { font-size: 80px; }
+  .term pre { margin: 0; font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 5em; } .term p { font-size: 15.5px; opacity: .8; margin-top: 14px; }
 
-  /* how it works */
-  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-  .step { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-  .step h3 { font-size: 1.5rem; }
-  .step p { color: var(--muted); font-size: 15.5px; }
-  pre { margin: 0; background: var(--code-bg); color: var(--code-ink); border-radius: 12px; padding: 18px 20px; font-size: 13px; line-height: 1.65; overflow-x: auto; }
-  .step pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-  pre .k { color: var(--code-dim); } pre .v { color: var(--code-hit); } pre .ok { color: #7ee2a8; }
-  .sheetimg { display: block; width: 100%; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); }
+  /* one dot */
+  .onedot { background: var(--blue); color: var(--white); --dot: var(--gold); }
+  .onedot video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; background: #0c2236; margin-top: clamp(30px, 4vw, 52px); }
+  .onedot .two { align-items: end; } .onedot .say { margin-top: 0; }
+  .onedot h2 [data-dot] { width: .24em; height: .24em; }
 
-  /* what you get */
-  .points { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 40px 28px; }
-  .point { grid-column: span 2; min-width: 0; border-top: 2px solid var(--ink); padding-top: 16px; }
-  .point.wide { grid-column: span 3; }
-  .point h3 { font-size: 1.35rem; margin-bottom: 10px; }
-  .point p { color: var(--muted); font-size: 15.5px; }
-  .point .proof { margin-top: 12px; font: 500 12.5px/1.5 var(--mono); color: var(--ink); }
+  /* questions */
+  .ask { background: var(--white); }
+  .ask .two { align-items: start; grid-template-columns: minmax(0, .7fr) minmax(0, 1fr); }
+  details { border-top: 2px solid var(--ink); } details:last-of-type { border-bottom: 2px solid var(--ink); }
+  summary { list-style: none; cursor: pointer; padding: 19px 44px 19px 0; font-weight: 700; font-size: 1.16rem; letter-spacing: -.015em; position: relative; } summary::-webkit-details-marker { display: none; }
+  summary::after { content: ""; position: absolute; right: 8px; top: 25px; width: 11px; height: 11px; border: solid var(--ink); border-width: 0 3px 3px 0; transform: rotate(45deg); transition: transform .2s; } details[open] summary::after { transform: translateY(5px) rotate(225deg); }
+  details p { padding: 0 30px 22px 0; max-width: 40em; } details code { font-size: .88em; }
 
-  /* compare */
-  .tablewrap { overflow-x: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); background: var(--surface); }
-  table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 15px; }
-  th, td { text-align: left; padding: 15px 18px; vertical-align: top; border-bottom: 1px solid var(--line); }
-  tr:last-child td { border-bottom: 0; }
-  th { font: 600 12px/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-  td:first-child { font-weight: 600; width: 16%; }
-  td.us, th.us { background: color-mix(in srgb, var(--signal) 14%, transparent); }
+  /* the end answers the beginning */
+  .end { padding-block: clamp(90px, 13vw, 190px) 0; }
+  .end h2 { font-size: clamp(3rem, 9.6vw, 8.6rem); line-height: .92; }
+  .end .cta { margin-top: 38px; }
+  footer { display: flex; justify-content: space-between; gap: 14px 30px; flex-wrap: wrap; margin-top: clamp(80px, 11vw, 150px); padding-block: 26px 40px; border-top: 2px solid var(--ink); font-size: 15.5px; }
 
-  .agent { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(24px, 5vw, 64px); align-items: center; }
-  .agent ul { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; color: var(--muted); }
-  .agent li::before { content: "→ "; color: var(--ink); font-family: var(--mono); }
-
-  footer { padding-block: 44px 64px; display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
-  footer a { text-underline-offset: 3px; }
-
-  @media (max-width: 920px) {
-    .hero, .head, .agent { grid-template-columns: minmax(0, 1fr); }
-    .steps { grid-template-columns: minmax(0, 1fr); }
-    .points { grid-template-columns: minmax(0, 1fr); }
-    .point, .point.wide { grid-column: auto; }
-    .reel { max-width: 560px; }
-  }
-  @media (max-width: 460px) {
-    .phone:nth-child(2), .phone:nth-child(3) { margin-top: 0; }
-    .reel { gap: 8px; }
-    .install code { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
-    nav { gap: 14px; }
-  }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media (max-width: 960px) { .bench-in, .two, .ask .two, .under { grid-template-columns: minmax(0, 1fr); } .bench-film { order: -1; } .bench pre { flex: none; } }
+  @media (max-width: 560px) { .scenes span:not(.on) { font-size: 0; padding-top: 0; } .transport { flex-wrap: wrap; gap: 10px 12px; } .track { order: 5; flex-basis: 100%; } .snd { margin-left: auto; } nav { gap: 16px; } .bench { padding: 8px; border-radius: 16px; } .install { border-radius: 20px; padding-left: 18px; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <a class="mark" href="#top" aria-label="MotionRender"><i aria-hidden="true"><b></b><b></b><b></b></i>MotionRender</a>
-    <nav aria-label="Main">
-      <a href="#made">Made with it</a>
-      <a href="#how">How it works</a>
-      <a href="#why">Why</a>
-      <a href="#compare">Compared</a>
-      
-      <a class="gh" href="https://github.com/hameedsk381/motionrender" target="_blank" rel="noopener">GitHub</a>
-    </nav>
-  </header>
-
-  <main id="top">
-    <div class="hero">
-      <div>
-        <p class="label">Frame-exact video engine</p>
-        <h1 style="margin-top:16px">Videos you can <em>write</em>, review and reproduce.</h1>
-        <p class="lede">MotionRender turns a React component into a finished MP4, with voice and captions if you want them. The same code gives the same frames every time, and a design review stops text that is cut off, too small or hidden under the captions before anything renders. With a coding agent, nothing needs an AI key.</p>
+  <i id="dot" aria-hidden="true"></i>
+  <div class="in">
+    <header>
+      <a class="mark" href="#top" aria-label="MotionRender"><i aria-hidden="true"></i>MotionRender</a>
+      <nav aria-label="Main">
+        <a href="#review">Review</a>
+        <a href="#agents">Agents</a>
+        <a href="#onedot">Films</a>
+        <a href="#questions">Questions</a>
+        <a href="https://github.com/hameedsk381/motionrender" target="_blank" rel="noopener">GitHub</a>
+        
+      </nav>
+    </header>
+    <main id="top" class="hero">
+      <h1>Every video is its own code<span data-dot aria-hidden="true"></span></h1>
+      <div class="under">
+        <p>Tell your coding agent about a film. It writes one for that subject and no other, as a React component. MotionRender draws every frame, checks the design and hands you the MP4.</p>
         <div class="cta">
-          <div class="install"><code><span class="prompt">$</span> npx motionrender init my-video</code><button class="copy" id="copy" type="button">Copy</button></div>
-          <a class="btn" href="https://github.com/hameedsk381/motionrender" target="_blank" rel="noopener">View on GitHub</a>
+          <div class="install"><code>npx motionrender init my-video</code><button class="copy" type="button" data-copy="npx motionrender init my-video">Copy</button></div>
           
         </div>
-        <p class="fine">Needs Node 22+, FFmpeg and a Chromium-based browser. MIT licensed.</p>
       </div>
-      <div class="reel" aria-label="Three short clips rendered by MotionRender">
-        <figure class="phone"><video class="screen" muted loop playsinline autoplay preload="metadata" poster="media/clip-sky.jpg" aria-label="A spectrum drawing itself, with captions following the voice"><source src="media/clip-sky.mp4" type="video/mp4"></video><figcaption class="tc"><b>sky-paper</b><span>00:07–00:13</span></figcaption></figure>
-        <figure class="phone"><video class="screen" muted loop playsinline autoplay preload="metadata" poster="media/clip-https.jpg" aria-label="A handshake between a browser and a server, drawn arrow by arrow"><source src="media/clip-https.mp4" type="video/mp4"></video><figcaption class="tc"><b>https-terminal</b><span>00:08–00:14</span></figcaption></figure>
-        <figure class="phone"><video class="screen" muted loop playsinline autoplay preload="metadata" poster="media/clip-hash.jpg" aria-label="Keys hashing into the slots of a table"><source src="media/clip-hash.mp4" type="video/mp4"></video><figcaption class="tc"><b>hash-blueprint</b><span>00:15–00:21</span></figcaption></figure>
-      </div>
-    </div>
-  </main>
+      <div class="bench" id="bench"><img src="media/refill-month.jpg" alt="Refill, a film for a coffee subscription: thirty cups seen from above, some already empty" width="960" height="540"></div>
+      <p class="hint">This is not a recording. The film is running in your browser, so change the grams and the story changes with it.</p>
+    </main>
+  </div>
 
-  <div class="rule" style="--at: 8%"></div>
-
-  <section id="made">
-    <div class="head">
-      <h2>Every frame here came out of the engine.</h2>
-      <p>Eleven stills from four videos made with earlier versions (0.14 and before, which had a script format that is now gone), and one source card from a test, labelled as fictional.</p>
-    </div>
-    <div class="sheet">
-      <figure class="frame"><img src="media/sky-title.jpg" alt="Title card: Why is the sky blue, and not violet?" loading="lazy"><figcaption><span class="mono">sky-paper · 00:04 · title</span>An editorial layout chosen for the opening card.</figcaption></figure>
-      <figure class="frame"><img src="media/sky-spectrum.jpg" alt="Six colour bands from red at 700 nanometres to violet at 400, with blue highlighted" loading="lazy"><figcaption><span class="mono">sky-paper · 00:14 · freeform</span>A board the script laid out itself: bands, wavelengths, a highlight.</figcaption></figure>
-      <figure class="frame"><img src="media/sky-chart.jpg" alt="Bar chart of scattering relative to red light: blue is 5.9 times, violet 9.4 times" loading="lazy"><figcaption><span class="mono">sky-paper · 00:23 · chart</span>Relative scattering, worked out from the 1/λ⁴ law.</figcaption></figure>
-      <figure class="frame"><img src="media/dc-stat.jpg" alt="Big number: 415 terawatt-hours, used by data centres in 2024" loading="lazy"><figcaption><span class="mono">ai-data-centres · 00:10 · stat</span>The source sits on the card: IEA, Energy and AI, 2025.</figcaption></figure>
-      <figure class="frame"><img src="media/dc-world.jpg" alt="Two bars: 2024 at 415 terawatt-hours and the 2030 base case at about 945" loading="lazy"><figcaption><span class="mono">ai-data-centres · 00:15 · freeform</span>2024 against the 2030 base case, bars drawn to scale.</figcaption></figure>
-      <figure class="frame"><img src="media/dc-us.jpg" alt="US data centre electricity: 58, 176, then a projected 325 to 580 terawatt-hours" loading="lazy"><figcaption><span class="mono">ai-data-centres · 00:30 · chart</span>Berkeley Lab / DOE figures, with the projected range named.</figcaption></figure>
-      <figure class="frame"><img src="media/dc-share.jpg" alt="A bar showing China and the US as nearly 80 percent of the growth" loading="lazy"><figcaption><span class="mono">ai-data-centres · 00:38 · freeform</span>One fact, one picture, one source line.</figcaption></figure>
-      <figure class="frame"><img src="media/dc-range.jpg" alt="A track with markers at 700, 1,200 and 1,700 terawatt-hours for 2035" loading="lazy"><figcaption><span class="mono">ai-data-centres · 00:45 · freeform</span>The width of the forecast is the picture.</figcaption></figure>
-      <figure class="frame"><img src="media/https-handshake.jpg" alt="A sequence diagram between a browser and a server with three arrows and a shared secret key" loading="lazy"><figcaption><span class="mono">https-terminal · 00:20 · freeform</span>A sequence between two parties, drawn arrow by arrow.</figcaption></figure>
-      <figure class="frame"><img src="media/hash-slots.jpg" alt="Three keys hashed into the slots of a seven-slot table" loading="lazy"><figcaption><span class="mono">hash-blueprint · 00:25 · freeform</span>Keys hashed into slots of their own.</figcaption></figure>
-      <figure class="frame"><img src="media/hash-collision.jpg" alt="Two keys hashing to one slot, the second chained beneath the first" loading="lazy"><figcaption><span class="mono">hash-blueprint · 00:37 · freeform</span>Two keys, one slot: the second is chained under it.</figcaption></figure>
-      <figure class="frame"><img src="media/quote-card.jpg" alt="A source card with an avatar initial, a source name, a quoted sentence and a CLAIM stamp" loading="lazy"><figcaption><span class="mono">source card · fictional example</span>Who said it and the exact words. This quote is a test, not a real one.</figcaption></figure>
-    </div>
-    <p class="note">The captions follow the real voice, word by word, and the segmented bar at the bottom shows where the viewer is. The data-centre figures come from the IEA and Berkeley Lab; the scripts are examples of what an agent can write, not a claim about the topic.</p>
-  </section>
-
-  <div class="rule" style="--at: 34%"></div>
-
-  <section id="how">
-    <div class="head">
-      <h2>Code in. A checked video out.</h2>
-      <p>Every video is its own React component, written for its subject by you or your agent. There are no templates. The engine draws every frame, checks the design and shows you one sheet of the whole video before it renders.</p>
-    </div>
-    <div class="steps">
-      <div class="step">
-        <p class="label">1 · Write</p>
-        <h3>One React component</h3>
-<pre><span class="k">export default function</span> Film() {
-  <span class="k">const</span> frame = useCurrentFrame();
-  <span class="k">const</span> width = interpolate(
-    frame, [0, 30], [0, 830]);
-  <span class="k">return</span> &lt;Bar width={width}
-    label=<span class="v">"415 TWh"</span> /&gt;;
-}</pre>
-        <p>What is on screen is a function of the frame number. HTML, SVG, canvas and 3D all work.</p>
-      </div>
-      <div class="step">
-        <p class="label">2 · Make</p>
-        <h3>One command</h3>
-<pre><span class="k">$</span> mr make video.tsx --final
-
-<span class="ok">Built:</span> video.tsx (15 s, 1920x1080)
-<span class="ok">Review:</span> 0 errors, 4 warnings, 0 notes.
-<span class="ok">Video:</span> out.mp4 (15.0 s)</pre>
-        <p>It builds, reviews the design and renders. An error stops the render.</p>
-      </div>
-      <div class="step">
-        <p class="label">3 · Check</p>
-        <h3>The whole video on one sheet</h3>
-        <img class="sheetimg" src="media/review-sheet.jpg" alt="A contact sheet of every part of a video, as produced by the design review" loading="lazy">
-        <p>The review sheet an agent reads before it renders. This one is from a video about hash tables.</p>
-      </div>
-    </div>
-  </section>
-
-  <div class="rule" style="--at: 60%"></div>
-
-  <section id="why">
-    <div class="head">
-      <h2>Built to be trusted, not just fast.</h2>
-      <p>Most of what makes a generated video good is what gets caught before you see it.</p>
-    </div>
-    <div class="points">
-      <div class="point wide">
-        <h3>A review that says no</h3>
-        <p>When we added captions, the review refused to render two of our own videos: a closing call to action sat under them, and a three-line title ran into its first bullet. Both are fixed in the engine now. It reports text cut off, too small to read on a phone, or under the platform's controls.</p>
-        <p class="proof">review: 1 error · not rendered</p>
-      </div>
-      <div class="point wide">
-        <h3>The same frames every time</h3>
-        <p>Every frame is a pure function of time. We changed how frames travel to the browser, which made rendering about a third faster, and 180 frames before and after were bit-identical.</p>
-        <p class="proof">94 ms → 62 ms per frame · identical output</p>
-      </div>
-      <div class="point">
-        <h3>No AI key needed</h3>
-        <p>Your coding agent writes the video, so it is the model. The engine draws, voices, checks and renders.</p>
-      </div>
-      <div class="point">
-        <h3>Captions that follow the voice</h3>
-        <p>Timed to the words the voice actually says, with the word being spoken highlighted.</p>
-      </div>
-      <div class="point">
-        <h3>Sourced numbers</h3>
-        <p><code>mr facts</code> looks up Wikipedia, World Bank and exchange-rate figures without a key, and a script carries its sources on screen.</p>
-      </div>
-    </div>
-  </section>
-
-  <div class="rule" style="--at: 82%"></div>
-
-  <section id="compare">
-    <div class="head">
-      <h2>Where it sits next to the others.</h2>
-      <p>Taken from each project's own README, November 2026. Both are far larger and more established, with bigger catalogs and hosted rendering. MotionRender's bet is videos written as code for their subject, a design review that stops bad output, and sourced facts.</p>
-    </div>
-    <div class="tablewrap">
-      <table>
-        <thead><tr><th></th><th class="us">MotionRender</th><th><a href="https://github.com/remotion-dev/remotion" target="_blank" rel="noopener">Remotion</a></th><th><a href="https://github.com/heygen-com/hyperframes" target="_blank" rel="noopener">HyperFrames</a></th></tr></thead>
-        <tbody>
-          <tr><td>You write</td><td class="us">React components</td><td>React components</td><td>HTML with timing attributes and GSAP timelines</td></tr>
-          <tr><td>Licence</td><td class="us">MIT</td><td>A special licence; a company licence is needed in some cases</td><td>Apache-2.0</td></tr>
-          <tr><td>Ready-made pieces</td><td class="us">None: every video is its own code</td><td>Templates, elements, effects, transitions, captions</td><td>About 450 blocks</td></tr>
-          <tr><td>Cloud rendering</td><td class="us">A Docker stack with a queue and workers; no serverless option yet</td><td>Lambda and Vercel Sandbox</td><td>An AWS Lambda package and hosted sharing</td></tr>
-          <tr><td>Agents</td><td class="us">MCP server, skills, <code>mr setup</code></td><td>Agent Skills</td><td>A Claude plugin and skills</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <div class="rule" style="--at: 20%"></div>
-
-  <section id="agents">
-    <div class="agent">
+  <section class="review" id="review">
+    <div class="in two">
+      <div class="shot"><img id="shot" src="media/review-broken.jpg" alt="The headline A bag is 18 mornings, too large and cut off at the right edge" width="1200" height="675"><span class="spot"><span data-dot aria-hidden="true"></span></span></div>
       <div>
-        <p class="label">For agents</p>
-        <h2 style="margin-top:14px;font-size:clamp(2rem,4vw,3rem)">Hand it to your agent.</h2>
-        <ul>
-          <li>An MCP server for Claude Code, Claude Desktop, Codex and Cursor.</li>
-          <li>One command sets a folder up with AGENTS.md, the MCP config and the skills.</li>
-          <li>The agent validates, looks at frames, reads the review sheet, then renders.</li>
+        <h2>It tells your agent what looks wrong.</h2>
+        <p class="say">We made this headline too big and its note too faint, on purpose. This is what the review said. Your agent reads the same list, fixes the code and runs it again.</p>
+        <div class="pick" role="group" aria-label="Version"><button type="button" aria-pressed="true" data-shot="broken">Broken</button><button type="button" aria-pressed="false" data-shot="fixed">Fixed</button></div>
+        <ul class="found" id="found" aria-live="polite">
+          <li>ERROR frame 90: "A bag is 18 mornings." runs off the frame</li>
+          <li class="w">warn frame 105: "250 g, at 14 g a cup" has 1.69:1 contrast against the colour behind it</li>
         </ul>
       </div>
-<pre><span class="k"># Claude Code</span>
-claude mcp add motionrender -- npx -y motionrender mcp
-
-<span class="k"># or set up a whole folder</span>
-npx -y motionrender setup .
-
-<span class="k"># then ask for the video you want</span>
-mr make video.tsx --final</pre>
     </div>
   </section>
 
-  <footer>
-    <span>MotionRender is open source under the MIT licence. Early days: expect rough edges.</span>
-    <span><a href="https://github.com/hameedsk381/motionrender" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.npmjs.com/package/motionrender" target="_blank" rel="noopener">npm</a></span>
-  </footer>
+  <section class="agents" id="agents">
+    <div class="in two">
+      <div>
+        <h2>Bring the agent you already use.</h2>
+        <p class="say">The agent is the model, so MotionRender needs no AI key of its own. Connect it once, then ask for a film in your own words.</p>
+        <div class="pick" role="tablist" aria-label="Agent">
+          <button type="button" role="tab" aria-selected="true" aria-controls="cmd" data-agent="claude">Claude Code</button><button type="button" role="tab" aria-selected="false" aria-controls="cmd" data-agent="codex">Codex</button><button type="button" role="tab" aria-selected="false" aria-controls="cmd" data-agent="cursor">Cursor</button><button type="button" role="tab" aria-selected="false" aria-controls="cmd" data-agent="any">Any folder</button>
+        </div>
+      </div>
+      <div class="term">
+        <div class="top"><span class="status"><span data-dot aria-hidden="true"></span><span id="who">Claude Code</span></span><button class="copy" type="button" id="copycmd">Copy</button></div>
+        <pre id="cmd" role="tabpanel" tabindex="0">claude mcp add motionrender -- npx -y motionrender mcp</pre>
+        <p id="how">Run this in your terminal, then start Claude Code in your project.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="onedot" id="onedot">
+    <div class="in">
+      <div class="two">
+        <h2>One Dot<span data-dot aria-hidden="true"></span></h2>
+        <p class="say">A second film, with nothing in common with the first. Seven thousand dots become a sea, a flower, a world and an eye. The red one never leaves the screen, which is where this page got the idea.</p>
+      </div>
+      <video playsinline controls preload="none" poster="media/dot-flower.jpg" aria-label="One Dot, a 32 second film made of seven thousand dots, with sound"><source src="media/one-dot.mp4" type="video/mp4"></video>
+      <p class="say" style="margin-top:20px">32 seconds, one file of 270 lines. Claude wrote both films and their music as code in this project; the brand in Refill is made up.</p>
+    </div>
+  </section>
+
+  <section class="ask" id="questions">
+    <div class="in two">
+      <h2>Fair questions</h2>
+      <div>
+        <details open><summary>What does it cost?</summary><p>Nothing. MotionRender is open source under the MIT licence and renders on your own computer. You need Node 22, FFmpeg and a Chromium-based browser; <code>mr doctor</code> tells you what is missing.</p></details>
+        <details><summary>Can I use it without a coding agent?</summary><p>Yes. <code>mr agent "your brief"</code> directs, writes and checks a film using a model key of yours. Or write <code>video.tsx</code> yourself: it is an ordinary React component.</p></details>
+        <details><summary>Are there templates to start from?</summary><p>No. Version 0.15 removed them. A starter file shows how a video is put together, and everything after that is written for your subject.</p></details>
+        <details><summary>What can a film contain?</summary><p>Anything a web page can draw: type, SVG, canvas, three.js, photos and footage. It can also have a spoken voice with captions timed to each word, music and sound effects.</p></details>
+        <details><summary>What comes out?</summary><p>MP4, WebM with transparency, ProRes, GIF or PNG frames, in any size. The same code always gives the same frames.</p></details>
+        <details><summary>How is it different from Remotion or HyperFrames?</summary><p>Both are larger and more established, with big catalogues of ready-made pieces and ways to render in the cloud. MotionRender has neither. It has a design review that stops a bad render, looks up sourced figures, and is MIT licensed throughout.</p></details>
+        <details><summary>I have a project from an older version. Does it still work?</summary><p><code>motionrender@0.14.1</code> still builds it. <code>mr convert composition.json</code> turns the oldest format into a <code>video.tsx</code>.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <div class="end">
+    <div class="in">
+      <h2>Now tell yours<span data-dot aria-hidden="true"></span></h2>
+      <div class="cta">
+        <div class="install"><code>npx motionrender init my-video</code><button class="copy" type="button" data-copy="npx motionrender init my-video">Copy</button></div>
+        <a class="btn" href="https://github.com/hameedsk381/motionrender" target="_blank" rel="noopener">Read the code</a>
+      </div>
+      <footer><span>MotionRender 0.15, MIT licensed. Early days: expect rough edges.</span><span><a href="https://github.com/hameedsk381/motionrender" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.npmjs.com/package/motionrender" target="_blank" rel="noopener">npm</a> · <a href="https://github.com/hameedsk381/motionrender/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changes</a></span></footer>
+    </div>
+  </div>
 </div>
 
 <script>
   (function () {
-    var button = document.getElementById('copy');
-    var command = 'npx motionrender init my-video';
-    function selectText() {
-      var range = document.createRange(); range.selectNodeContents(button.previousElementSibling || button.parentNode);
-      var selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    var $ = function (q) { return document.querySelector(q); }, all = function (q) { return Array.prototype.slice.call(document.querySelectorAll(q)); };
+    function copy(button, text, source) {
+      var done = function (word) { button.textContent = word; setTimeout(function () { button.textContent = 'Copy'; }, 1600); };
+      var select = function () { var r = document.createRange(); r.selectNodeContents(source); var s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Selected'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done('Copied'); }, select); else select();
     }
-    button.addEventListener('click', function () {
-      var done = function () { button.textContent = 'Copied'; setTimeout(function () { button.textContent = 'Copy'; }, 1600); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(command).then(done, function () { selectText(); button.textContent = 'Select'; });
-      else { selectText(); button.textContent = 'Select'; }
-    });
-    // Respect reduced motion: keep the first frame of each clip instead of playing it.
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.querySelectorAll('video').forEach(function (video) { video.removeAttribute('autoplay'); video.pause(); });
+    all('[data-copy]').forEach(function (b) { b.addEventListener('click', function () { copy(b, b.getAttribute('data-copy'), b.previousElementSibling); }); });
+    $('#copycmd').addEventListener('click', function () { copy(this, $('#cmd').textContent, $('#cmd')); });
+
+    // the review: what it said about each version
+    var said = { broken: $('#found').innerHTML, fixed: '<li class="ok">Review: 0 errors, and neither finding is left.</li>' };
+    all('[data-shot]').forEach(function (b) { b.addEventListener('click', function () {
+      var id = b.getAttribute('data-shot'), shot = $('#shot');
+      all('[data-shot]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      shot.src = 'media/review-' + id + '.jpg'; shot.alt = id === 'broken' ? 'The headline A bag is 18 mornings, too large and cut off at the right edge' : 'The headline A bag is 18 mornings, whole, with a readable note under it';
+      $('#found').innerHTML = said[id]; shot.parentNode.classList.toggle('fixed', id === 'fixed'); measure();
+    }); });
+
+    // the agents
+    var json = '{\n  "mcpServers": {\n    "motionrender": {\n      "command": "npx",\n      "args": ["-y", "motionrender", "mcp"]\n    }\n  }\n}';
+    var agents = { claude: ['claude mcp add motionrender -- npx -y motionrender mcp', 'Run this in your terminal, then start Claude Code in your project.'], codex: ['codex mcp add motionrender -- npx -y motionrender mcp', 'Run this in your terminal, then start Codex in your project.'], cursor: [json, 'Save this as .cursor/mcp.json in your project.'], any: ['npx -y motionrender setup .', 'Writes the instructions, the skills and the config for every agent above into this folder. Your own files stay.'] };
+    var tabs = all('[data-agent]');
+    function choose(b) { var a = agents[b.getAttribute('data-agent')]; tabs.forEach(function (o) { o.setAttribute('aria-selected', String(o === b)); o.tabIndex = o === b ? 0 : -1; }); $('#cmd').textContent = a[0]; $('#how').textContent = a[1]; $('#who').textContent = b.textContent; }
+    tabs.forEach(function (b, i) { b.tabIndex = i ? -1 : 0; b.addEventListener('click', function () { choose(b); }); b.addEventListener('keydown', function (e) { var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { var n = tabs[(i + d + tabs.length) % tabs.length]; choose(n); n.focus(); } }); });
+
+    // the dot: where it is depends only on how far the page is scrolled
+    var dot = $('#dot'), wrap = $('.wrap'), marks = all('[data-dot]'), stops = [], still = matchMedia('(prefers-reduced-motion: reduce)');
+    function measure() {
+      var top = scrollY, max = Math.max(0, document.documentElement.scrollHeight - innerHeight), box = wrap.getBoundingClientRect();
+      stops = marks.map(function (m) { var r = m.getBoundingClientRect(), y = r.top + r.height / 2 + top; return { x: r.left + r.width / 2 - box.left, y: y - box.top - top, r: r.width, c: getComputedStyle(m).backgroundColor.match(/\d+/g).slice(0, 3).map(Number), at: Math.min(max, Math.max(0, y - innerHeight * .56)) }; });
+      draw();
     }
+    function draw() {
+      if (!stops.length) return;
+      var s = scrollY, i = 0; while (i < stops.length - 2 && s >= stops[i + 1].at) i++;
+      var a = stops[i], b = stops[i + 1], p = Math.min(1, Math.max(0, (s - a.at) / Math.max(1, b.at - a.at))); p = Math.min(1, Math.max(0, (p - .22) / .6)); var q = p * p * (3 - 2 * p), hop = Math.sin(q * Math.PI);
+      var side = Math.min(1, hop * 1.9), edge = wrap.clientWidth - 11, x = a.x + (b.x - a.x) * q, y = a.y + (b.y - a.y) * q, r = a.r + (b.r - a.r) * q;
+      x += (edge - x) * side; r += (14 - r) * side;   // on the way it runs down the edge of the page, clear of what is being read
+      var land = p > .93 && p < 1 ? (1 - p) / .07 : 0;
+      var ink = a.c.map(function (v, k) { return Math.round(v + (b.c[k] - v) * q); }); dot.style.backgroundColor = 'rgb(' + ink + ')';
+      dot.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + r / 100 * (1 + .25 * land) + ',' + r / 100 * (1 - .2 * land) + ')';
+    }
+    function start() { document.documentElement.classList.toggle('live', !still.matches); measure(); }
+    var asked = false; addEventListener('scroll', function () { if (!asked) { asked = true; requestAnimationFrame(function () { asked = false; draw(); }); } }, { passive: true });
+    new ResizeObserver(measure).observe(document.body); still.addEventListener('change', start); if (document.fonts) document.fonts.ready.then(measure); start();
   })();
 </script>
+<script src="media/film.js" defer></script>
 </body>
 </html>

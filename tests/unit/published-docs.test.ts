@@ -12,9 +12,8 @@ describe('the published README', () => {
     expect(readme).toMatch(/init my-video\s+# a code-first project/);
     expect(readme).toContain('npm install --save-dev esbuild react react-dom');
     expect(readme).toContain('make my-video/video.tsx');
-    const quickstart = readme.slice(readme.indexOf('## Command line'), readme.indexOf('## Node API'));
-    expect(quickstart.indexOf('init my-video --composition')).toBeGreaterThan(quickstart.indexOf('dev my-video/composition.json') - 200);   // the JSON preview is shown only with the --composition init
-    expect(quickstart).not.toMatch(/init my-video\n(?:.*\n){0,2}.*dev my-video\/composition\.json/);
+    expect(readme).toContain('dev my-video/video.tsx');
+    expect(readme).not.toMatch(/--composition|my-video\/composition\.json/);   // both are gone: init writes a video.tsx, and a composition.json is not rendered
   });
 
   it('does not call the engine JSON-first', () => {

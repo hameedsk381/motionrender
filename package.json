@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome lint .",
     "validate:example": "tsx packages/cli/src/index.ts validate examples/typography/composition.json",
-    "render:example": "tsx packages/cli/src/index.ts render examples/typography/composition.json --output artifacts/typography.mp4",
+    "render:example": "tsx packages/cli/src/index.ts render examples/react-video/video.tsx --output artifacts/react-video.mp4",
     "build:studio": "pnpm --filter @ove/studio build",
     "dev:studio": "pnpm --filter @ove/studio dev",
     "dev:desktop": "pnpm --filter @ove/desktop dev",

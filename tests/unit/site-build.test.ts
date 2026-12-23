@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +13,13 @@ describe('the landing page build', () => {
   it('keeps the two app-link spots in the page, so they are not lost in an edit', () => {
     expect(fragment).toContain('<!--app-nav-->');
     expect(fragment).toContain('<!--app-cta-->');
+  });
+
+  it('names no picture, clip or script that is not there, and ships none it does not use', () => {
+    const film = readFileSync(resolve('site/film/bench.tsx'), 'utf8'), used = new Set([...(fragment + film).matchAll(/media\/([\w.-]+\.\w+)/g)].map(match => match[1]!));
+    for (const name of ['review-broken.jpg', 'review-fixed.jpg']) used.add(name);   // the review section swaps one for the other
+    for (const name of used) expect(existsSync(resolve('site/media', name)), name).toBe(true);
+    expect(readdirSync(resolve('site/media')).filter(name => !used.has(name))).toEqual([]);
   });
 
   it('has no app link, and no leftover marker, when no address is given', () => {

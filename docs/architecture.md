@@ -1,6 +1,8 @@
-# OVE architecture
+# MotionRender architecture
 
-The canonical, versioned JSON composition is the only rendering input. `@ove/schema` validates it and exposes JSON Schema; `@ove/timeline` resolves integer-frame scene/layer visibility; `@ove/animation` evaluates each property from the requested frame with no prior state; and `@ove/graphics` converts evaluated layers into renderer-neutral draw operations.
+**Where this stands in 0.15.** A video is a `video.tsx`. The build (`packages/cli/src/build.ts`) bundles it, finds its sound, footage, captions and named scenes from the component, and hands the renderer one `react` layer plus the audio and video tracks, kept in a hidden `.motionrender/` folder. The composition described below is therefore the engine's internal format, and what the studio stores for a canvas of layers; nobody writes one by hand any more, and the command line refuses a `composition.json` (`mr convert` turns it into a `video.tsx`).
+
+Internally, a versioned JSON composition is the only rendering input. `@ove/schema` validates it and exposes JSON Schema; `@ove/timeline` resolves integer-frame scene/layer visibility; `@ove/animation` evaluates each property from the requested frame with no prior state; and `@ove/graphics` converts evaluated layers into renderer-neutral draw operations.
 
 The first `@ove/renderer` backend is a local deterministic Canvas 2D runtime loaded in Chromium via Playwright. Frames are requested explicitly and encoded as PNG in the page; `@ove/ffmpeg` streams them straight into FFmpeg's stdin (no temporary frame files) for H.264/AAC output. Because every frame is independent, the renderer keeps a pool of pages (one browser context, so one renderer process, each) and `renderFrames` requests frames ahead of the encoder while yielding them strictly in order; output is byte-identical whatever the page count.
 
@@ -43,7 +45,7 @@ Audio is mixed by FFmpeg in the same process that encodes the video. `audioWindo
 - Drawing primitives (paths with line drawing, outlines, dashes, gradients, shadows, blur and CSS filters, blend modes, rounded media, clip-path masks) — implemented.
 - Lists, expressions, `repeat`, `if` and components for reusable compositions — implemented.
 - Output formats (MP4 H.264/H.265, WebM VP9 with alpha, MOV ProRes, GIF, PNG frames), transparency, frame ranges, the Node API in `@ove/core` and the bundled `motionrender` package — implemented.
-- Browser discovery (Playwright Chromium, then installed Chrome/Edge on any OS), `mr doctor`, `mr browser install`, integration tests and a CI workflow for Linux, macOS and Windows — implemented; CI written but not yet run (the project has no repository host yet).
+- Browser discovery (Playwright Chromium, then installed Chrome/Edge on any OS), `mr doctor`, `mr browser install`, integration tests and a CI workflow for Linux, macOS and Windows — implemented; CI runs on GitHub.
 - Distributed rendering (`mr worker`, chunked renders joined without re-encoding, retries) — implemented.
 - The browser Player (`motionrender/player`) and live playback with sound in `mr dev` — implemented.
 - The Studio in `mr dev` (layer timeline with drag and resize, property editing saved to the file, undo) — implemented.
@@ -51,7 +53,7 @@ Audio is mixed by FFmpeg in the same process that encodes the video. `audioWindo
 - Animated volume and ducking, rich text spans, and output quality settings (CRF, bitrate, audio bitrate, draft scale) — implemented.
 - AI-assisted authoring (`mr ai`: prompt-to-composition with schema repair, narration and word-timed captions, image generation, prompt-to-batch) — implemented; AI runs before rendering, so the render path stays deterministic.
 - Local AI studio (`mr ai studio`: a loopback-only page for the same AI commands, with live progress, a rendered preview and video playback) — implemented.
-- Next: run CI on a repository host, Studio canvas and keyframe editing, speech-to-text for captions of recorded voice.
+- Custom films only (0.15): blocks, explainer scripts, semantic plans and templates removed; every video is its own `video.tsx` — implemented.
 
 ## Text and fonts
 

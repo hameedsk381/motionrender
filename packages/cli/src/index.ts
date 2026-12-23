@@ -3,7 +3,7 @@ try { process.loadEnvFile?.(); } catch { /* .env is optional */ }
 import { readFile, writeFile } from 'node:fs/promises'; import { existsSync, appendFileSync } from 'node:fs'; import { resolve, dirname } from 'node:path'; import { prepareComposition, reviewComposition, measureMedia, captionTrack, formatCaptions, compositionJsonSchema, variablesSchema, resolveVariables, interpolate, describeError, outputFormats, renderMedia, renderStill, defaultConcurrency, x264Presets, defaultPreset, checkFfmpeg, describeBrowser, ffprobePath, renderDistributed, httpWorker, cacheUsage, cleanCache, ensureChromium, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, type Composition, type OutputFormat, type X264Preset } from '@ove/core'; import { initProject } from './init'; import { checkArgs, commandHelp, wantsHelp, wantsVersion } from './args'; import { startDevServer } from './dev'; import { startWorker } from './worker'; import { spawnSync } from 'node:child_process';
 import { launchReelUsage } from './removed';
 
-const usage = `MotionRender: JSON-first, frame-deterministic motion graphics video engine.
+const usage = `MotionRender: videos written as code (video.tsx), drawn frame by frame, checked before they render.
 
 Usage:
   motionrender <command> [options] (aliases: mr, ove)
@@ -20,7 +20,7 @@ Commands:
   mr doctor                      check Node, FFmpeg encoders and the browser
   mr cache size|clean [--older-than 30d]   show or free the cache of decoded video, media measurements and sound effects
   mr browser install             download Playwright's Chromium for rendering
-  mr thumbnail <composition.json> [--frame n] [--title "text"] [--width 1280] [--output thumbnail.png] [variables]   a cover image, with an optional title over it
+  mr thumbnail <video.tsx> [--frame n] [--title "text"] [--width 1280] [--output thumbnail.png] [variables]   a cover image, with an optional title over it
   mr build <video.ts|video.js> [--output composition.json]   run a video written as code (motionrender/builder) and write its composition JSON
   mr track <matte> [--fps 30] [--output track.json]   follow the speaker through a matte video
   ${launchReelUsage}
@@ -31,24 +31,24 @@ Commands:
   mr mcp [--config claude-code|codex|cursor|claude-desktop|all]   start the Model Context Protocol (MCP) server for Claude, Cursor, Codex & AI agents, or print the config to add it
   mr facts wikipedia <topic> | country <names> <indicator> | exchange <base> <quotes> [--json]   real, sourced facts for a script (Wikipedia, World Bank, exchange rates); no key
   mr setup [dir] [--force] [--no-skills] [--local]   make a folder ready for agents (--local: the MCP config runs the installed mr, for an image or machine that has it): AGENTS.md, CLAUDE.md, MCP config for Claude Code, Codex and Cursor, and the skills
-  mr dev <composition.json> [--port 3000] [--allow-host name] [variables]
-  mr validate <composition.json> [--allow-code] [variables]
-    Validates the composition without executing code layers. Accepts --allow-code for command compatibility.
-  mr inspect <composition.json> [variables]          scenes, timing and measured media
-  mr captions <composition.json> [--output captions.srt|.vtt] [variables]   export the captions as a subtitle file
-  mr script <composition.json> [--output script.md|script.json] [--json]   print the script, its figures and their sources
-  mr script <composition.json> --set script.json   replace the script in a video (validated against its sources)
+  mr dev <video.tsx> [--port 3000] [--allow-host name] [variables]
+  mr validate <video.tsx> [--allow-code] [variables]
+    Checks that it builds.
+  mr inspect <video.tsx> [variables]          scenes, timing and measured media
+  mr captions <video.tsx> [--output captions.srt|.vtt] [variables]   export the captions as a subtitle file
+  mr script <video.tsx> [--output script.md|script.json] [--json]   print the script, its figures and their sources
+  mr script <video.tsx> --set script.json   replace the script in a video (validated against its sources)
   mr production validate <production.json> [--json]   check a production manifest: cast, references, shots and script links
   mr production compile <production.json> [--output composition.json]   compile the shot list into a renderable composition
   mr make <video.tsx> [--draft|--final] [--output file.mp4] [--json]   check, build, review and render in one go
-  mr still <composition.json> [--frame 0] [--output still.png] [--transparent] [variables]
-  mr review <composition.json> [--output review.png] [--target social|web] [--safe-zone social|strict] [--every 15] [--motion video.motion.json] [--sheet-frames 20] [--json] [variables]   contact sheet and design checks
-  mr review <composition.json> --clips-dir checkpoints [--allow-code]
+  mr still <video.tsx> [--frame 0] [--output still.png] [--transparent] [variables]
+  mr review <video.tsx> [--output review.png] [--target social|web] [--safe-zone social|strict] [--every 15] [--motion video.motion.json] [--sheet-frames 20] [--json] [variables]   contact sheet and design checks
+  mr review <video.tsx> --clips-dir checkpoints [--allow-code]
   mr soundtrack video.mp4 --audio revised.wav --output revised.mp4
-  mr render <composition.json> [--output output.mp4] [render options] [variables]
+  mr render <video.tsx> [--output output.mp4] [render options] [variables]
   mr polish <video.tsx> [--rounds 3] [--brief "..."] [--no-look] [--provider p]   build, review, look at the frames, re-edit until clean (needs a model: an edit model and one that reads images)
   mr convert composition.json [--force]   turn an old composition.json into video.tsx + props.json beside it (composition.json is no longer rendered)
-  mr render <composition.json|video.tsx> --batch rows.json --output "out/{{name}}.mp4" [render options]   (a video.tsx: rows are props; --var name=value sets one props value for any command)
+  mr render <video.tsx> --batch rows.json --output "out/{{name}}.mp4" [render options]   (rows are props; --var name=value sets one props value for any command)
   mr ai doctor | compose | narrate | transcribe | image | batch | studio   AI-assisted authoring; run "mr ai" for details
 
 Render options:
@@ -175,7 +175,7 @@ Press Ctrl+C to stop.`);
     const stop=() => { dev.close().finally(() => process.exit(0)); }; process.once('SIGINT', stop); process.once('SIGTERM', stop); }
   else if (command === 'polish') process.exitCode=await (await import('./polish')).runPolish(argv);
   else if (command === 'convert') { if (!file || file.startsWith('--')) throw new Error('Usage: mr convert <composition.json> [--force]'); const result=await (await import('./convert')).convertComposition(file, { force: flag('--force') }); console.log(`Converted ${resolve(file)}\n  ${result.source}\n  ${result.props}`); for (const note of result.notes) console.log(`  ${note}`); }
-  else if (command === 'thumbnail') { if (!file || file.startsWith('--')) throw new Error(usage); await (await import('./thumbnail')).runThumbnail(argv, await readJson(file), await suppliedValues(), dirname(resolve(file))); }
+  else if (command === 'thumbnail') { if (!file || file.startsWith('--')) throw new Error(usage); await (await import('./thumbnail')).runThumbnail(argv, file, await suppliedValues()); }
   else if (command === 'track') await (await import('./track')).runTrack(argv);
   else if (command === 'build') await (await import('./build')).runBuild(argv);
   else if (command === 'agent') await (await import('./agent-cli')).runAgentCli(argv);

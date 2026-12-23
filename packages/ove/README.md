@@ -19,20 +19,29 @@ npx motionrender make my-video/video.tsx            # builds it, checks the desi
 npx motionrender render my-video/video.tsx --output out.mp4
 ```
 
-For a video written as JSON instead, `npx motionrender init my-video --composition` creates a `composition.json`; preview it with `npx motionrender dev my-video/composition.json` and render it with `npx motionrender render my-video/composition.json --output out.mp4`.
+While you work, `npx motionrender dev my-video/video.tsx` previews it and reloads on every save. With no coding agent, `npx motionrender agent "<brief>" my-film` writes a film with a model key of yours.
+
+**0.15 makes custom films only.** Blocks, explainer scripts, video plans and templates are gone; an older project still builds with `motionrender@0.14.1`, and `mr convert composition.json` turns an old composition into a `video.tsx`.
 
 You can use `motionrender`, `mr`, or `ove` interchangeably:
-`npx motionrender` lists every command: `init`, `schema`, `doctor`, `browser install`, `dev` (live preview with audio), `render` (formats, codecs, transparency, frame ranges, batch rendering), `ai` and `ai studio` (`motionrender ai studio`).
+`npx motionrender` lists every command: `init`, `schema`, `doctor`, `browser install`, `dev` (live preview with audio), `make`, `render` (formats, codecs, transparency, frame ranges, batch rendering), `agent`, `voice`, `facts`, `guide` and `ai studio`.
 
 ## Node API
+
+Build the video once, then render it from Node:
+
+```sh
+npx motionrender build my-video/video.tsx --output my-video/built.json
+```
 
 ```js
 import { loadCompositionFile, renderMedia, renderStill } from 'motionrender';
 
-const { composition, baseDir } = await loadCompositionFile('my-video/composition.json', { title: 'Hello from Node' });
+const { composition, baseDir } = await loadCompositionFile('my-video/built.json');
 
 await renderMedia(composition, {
   baseDir,
+  allowCode: true,                   // a video.tsx is a program: only for files you trust
   output: 'out/hello.webm',          // format follows the extension: .mp4 .webm .mov .gif, or no extension for PNG frames
   transparent: true,                 // webm, mov and png only
   frameRange: [0, 89],               // optional, inclusive
@@ -40,7 +49,7 @@ await renderMedia(composition, {
   signal: AbortSignal.timeout(60_000),
 });
 
-const png = await renderStill(composition, { baseDir, frame: 45 }); // a Buffer
+const png = await renderStill(composition, { baseDir, frame: 45, allowCode: true }); // a Buffer
 ```
 
 ## React Videos & Builder
@@ -52,7 +61,7 @@ import { createVideo, text, rect, sample } from 'motionrender/builder';
 
 `<Scene from={24} durationInFrames={32} fadeIn={6} fadeOut={6}>` fades its React visuals. Audio cues in adjacent sequences can reuse the same source. Give cues distinct `name` values if they reuse the same JSX position and sequence start.
 
-`mr review composition.json --target web` uses web type sizing and omits social feed UI bands. The default target is `social`.
+`mr review video.tsx --target web` uses web type sizing and omits social feed UI bands. The default target is `social`.
 
 ## Player (browser)
 
@@ -63,8 +72,8 @@ const player = await createPlayer(document.querySelector('#video'), { compositio
 
 Plays a composition live in any page with sound, drawn by the same code as the renderer. `play`, `pause`, `seek`, `setValues`, `destroy`, and `frame`/`play`/`pause`/`ended`/`error` events.
 
-## Writing compositions
+## For coding agents
 
-`mr init` creates a starter project with `composition.schema.json` for editor checks and an agent skill (`.claude/skills/ove/SKILL.md`) that documents the whole format for coding agents and people alike.
+`mr init` and `mr setup` write AGENTS.md, the MCP config and 25 skills. `npx motionrender mcp` starts the MCP server; `npx motionrender mcp --config all` prints the config for each client.
 
 MIT licensed.

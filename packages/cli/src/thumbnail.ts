@@ -1,9 +1,12 @@
-// `ove thumbnail`: a cover image from any composition. It renders one frame (by default a moment after the first scene has settled),
+// `mr thumbnail`: a cover image from a video.tsx. It renders one frame (by default a moment after the first scene has settled),
 // optionally with a big title over a soft shade at the bottom, at the width you choose. The title is added as a one-frame scene on
-// top, so the composition file itself is never changed.
+// top, so the video itself is never changed.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { prepareComposition, renderStill } from '@ove/core';
+import { sceneCuts } from '@ove/program';
+import { buildVideoSource, isVideoSource } from './build';
+import { refusalFor } from './convert';
 
 export type ThumbnailOptions = { frame?: number; title?: string; width?: number; allowCode?: boolean };
 export type ThumbnailResult = { png: Buffer; frame: number; width: number; height: number };
@@ -14,6 +17,9 @@ export function defaultThumbnailFrame(scenes: { startFrame: number; durationFram
   const frame = first ? first.startFrame + Math.round(first.durationFrames * 0.6) : Math.round(durationFrames * 0.3);
   return Math.min(Math.max(0, frame), Math.max(0, durationFrames - 1));
 }
+
+/** The same for a video.tsx, which is one scene to the engine: well into its first named scene, or a third of the way in when it names none. */
+export const sourceThumbnailFrame = (cuts: number[], durationFrames: number): number => Math.min(Math.round(cuts.length ? cuts[0]! * 0.6 : durationFrames * 0.3), Math.max(0, durationFrames - 1));
 
 export async function makeThumbnail(raw: any, values: Record<string, unknown>, baseDir: string, options: ThumbnailOptions = {}): Promise<ThumbnailResult> {
   const composition = await prepareComposition(raw, values, baseDir);
@@ -39,10 +45,12 @@ export async function makeThumbnail(raw: any, values: Record<string, unknown>, b
   return { png, frame, width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
-export async function runThumbnail(argv: string[], raw: any, values: Record<string, unknown>, baseDir: string): Promise<void> {
+export async function runThumbnail(argv: string[], file: string, values: Record<string, unknown>): Promise<void> {
+  if (!isVideoSource(file)) throw new Error(await refusalFor(resolve(file)));
   const option = (name: string) => { const at = argv.indexOf(name); return at < 0 ? undefined : argv[at + 1]; };
   const number = (name: string) => { const text = option(name); if (text === undefined) return undefined; const value = Number(text); if (!Number.isFinite(value)) throw new Error(`${name} needs a number`); return value; };
-  const result = await makeThumbnail(raw, values, baseDir, { frame: number('--frame'), title: option('--title'), width: number('--width'), allowCode: argv.includes('--allow-code') });
+  const { raw, baseDir, manifest } = await buildVideoSource(file, values);   // --var and --vars are props, used when it is built
+  const result = await makeThumbnail(raw, {}, baseDir, { frame: number('--frame') ?? sourceThumbnailFrame(sceneCuts(manifest), raw.durationFrames), title: option('--title'), width: number('--width'), allowCode: true });
   const output = resolve(option('--output') ?? 'thumbnail.png');
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, result.png);

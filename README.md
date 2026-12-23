@@ -24,20 +24,24 @@ npx -y motionrender setup .                                 # AGENTS.md, CLAUDE.
 
 See [AGENTS.md](AGENTS.md) for the tool list and the production loop.
 
+![Refill, a 15 second film written as one video.tsx](site/media/refill-month.jpg)
+
 ## Quickstart
 
 ```sh
-# Run anywhere with npx (zero installation)
-npx motionrender init my-video                    # a code-first video.tsx; add --composition for a composition.json instead
+npx motionrender init my-video                    # a code-first project: video.tsx and the agent instructions
 cd my-video && npm install --save-dev esbuild react react-dom && cd ..    # once: the build needs them
 npx motionrender make my-video/video.tsx          # builds it, checks the design, draws one contact sheet
 npx motionrender render my-video/video.tsx --output out.mp4
-
-# Or launch the AI Studio UI
-npx motionrender ai studio
 ```
 
+Then open `my-video` in your coding agent and describe the film you want. No coding agent? `npx motionrender agent "<brief>" my-film` directs and writes one with a model key, and `npx motionrender ai studio` does the same in a browser.
+
 *(`mr` is the short form of `motionrender`; `ove` still works as an older alias.)*
+
+## What changed in 0.15
+
+**Custom films only.** Ready-made blocks, explainer scripts, video plans, launch-reel styles and the studio's templates are gone: every video is a `video.tsx` written for its subject. Each old command says what to do instead, and an older project still builds with `motionrender@0.14.1`. See the [changelog](CHANGELOG.md).
 
 ## Setup (Local Development)
 
@@ -49,162 +53,80 @@ pnpm exec playwright install chromium
 pnpm test
 ```
 
-## Start a video
-
-```sh
-pnpm mr init my-video
-pnpm mr make my-video/video.tsx
-pnpm mr render my-video/video.tsx --output my-video/out.mp4
-```
-
-Text uses Inter by default, an open-licence font built into MotionRender, so videos look the same on every machine with no fonts installed. Compositions can set a gradient `background` and `grain` (moving film grain). Text can animate word by word, letter by letter or line by line (`split`, with presets such as `rise`, `pop`, `blur` and `typewriter`), and `export.loudness` (or `--loudness -14`) makes the sound a set loudness. A `react` layer draws a React component every frame (flexbox, grid, rich text, inline SVG, live counters), written with `mr build video.tsx` ([examples/react-video](examples/react-video)). Lottie animations play frame-exactly, GLSL shaders (Shadertoy code included) fill boxes with animated textures, and groups can lay their children out in rows and columns ([examples/expressive](examples/expressive/composition.json)). A scene `camera` pans, zooms, turns and shakes the whole scene (layers marked `fixed`, such as captions, stay put), and `motionBlur` blurs fast motion like a film camera. Paths can morph from one shape into another, transitions include iris, push, dip and blur, `sfx:whoosh` and six other built-in sound effects need no files, a `tempo` gives expressions `beat()`, `bar()` and `beats()` so cuts land on the music, and captions drop filler words and can emphasise key words.
-
-`init` creates a code-first starter that renders as-is: `video.tsx`, a React component that is the video. Write the layout for your content: the one picture that tells the story is the page, and the palette and type come from the subject. Pass `--composition` for the older starter, a 1920×1080, five-second `composition.json`:
-
-- `composition.json`, the video. Edit it to make your own.
-- `composition.schema.json`, so editors autocomplete and check the file (`composition.json` points at it through `$schema`).
-- `assets/`, media referenced from the composition by asset id.
-- `.claude/skills/ove/SKILL.md`, an agent skill that teaches coding agents (Claude Code and others that read skills) how to write and check compositions. Pass `--no-skill` to leave it out.
-
-## Live preview and Studio
-
-```sh
-pnpm mr dev my-video/composition.json
-```
-
-Opens a local preview at `http://127.0.0.1:3000/` (the next free port if that one is taken):
-
-- **Paused or scrubbing**, it shows the exact frame from the same renderer as `mr render`. **Playing** switches to the browser Player, which draws live with sound (video layers are kept close to, not exactly on, the frame).
-- Space plays and pauses, ← → step (shift for 10 frames), Home/End jump, and you can drag along the timeline.
-- **Studio:** under the timeline every layer has a bar at its real time. Drag a bar to move the layer in time, drag its right edge to change when it ends, or click it to edit its properties (position, size, timing, text, colours…) in the side panel. Edits are checked against the schema and saved to `composition.json` (keeping its indentation; small one-line objects are written out over several lines). Undo (ctrl+z) restores the file exactly. Layers produced by `repeat` or components, and values written as `{{ }}`, are shown read-only.
-- Saving the file in your editor reloads the preview. If it has a mistake, the error appears over the last version that worked until you fix it.
-- The variables panel lists the composition's variables; editing a value re-renders the preview (it does not change the file).
-- The server only answers its own page: it listens on 127.0.0.1, refuses requests addressed to any other host name, and accepts changes only as JSON from the preview page itself, so other websites open in your browser cannot read the project or edit the file. Behind a reverse proxy, name it with `--allow-host preview.example`.
-- Media files are served to the Player from the composition's folder only; media elsewhere (absolute paths outside it) renders but does not play live. Asset files are not watched: re-save the composition after replacing one.
-
-## Player
-
-The Player plays a composition in any web page, with sound, using the renderer's own drawing code:
-
-```js
-import { createPlayer } from 'motionrender/player';
-const player = await createPlayer(document.querySelector('#video'), { composition, assetBase: '/videos/promo/', controls: true, loop: true });
-player.on('ended', () => console.log('done'));
-```
-
-It takes the composition JSON (variables are resolved with `values`), loads media relative to `assetBase`, and offers `play`, `pause`, `seek`, `setValues`, `destroy` and events (`frame`, `play`, `pause`, `ended`, `error`). Audio uses Web Audio, so `playbackRate` changes pitch in the Player (renders keep it).
-
-## Narration-driven timing and captions
-
-Scenes can size themselves to their voiceover. MotionRender measures each audio and video asset (length, and the phrases between pauses) when a composition uses `media`, so `"durationFrames": "{{18 + media['vo-intro'].soundEndFrames + 38}}"` fits a scene to its narration and `"startFrame": "{{18 + media['vo-loop'].segments[2].startFrame}}"` brings something in on the third phrase. Scenes without `startFrame` follow one another automatically, and `"durationFrames": "auto"` ends the video with its last scene. `pnpm mr inspect video.json` shows the measured media and the timing it produces.
-
-`captions` layers show SRT, WebVTT or JSON captions; with word timings the word being said is highlighted. `pnpm mr captions video.json --output video.srt` exports them as a subtitle file. [examples/agentic-ai](examples/agentic-ai/composition.json) uses all of this: its narration comes from `make-narration.ps1` (Windows' built-in voices, with word timings for the captions), and nothing in it is timed by hand.
-
-## Distributed rendering
-
-Split one render across machines (or processes) running `mr worker`:
-
-```sh
-pnpm mr worker --port 4400 --token s3cret            # on each worker machine
-pnpm mr render video.json --output out.mp4 --workers http://10.0.0.5:4400,http://10.0.0.6:4400 --token s3cret --chunk-size 60
-```
-
-The coordinator sends chunks of frames to free workers, retries a failed chunk on another worker, joins the segments without re-encoding and mixes the soundtrack once over the whole video. Workers listen on 127.0.0.1 unless given `--host`, and every request needs the token. They read media from the paths in the composition (made absolute by the coordinator), so they need the same files at the same paths (a shared drive) unless the composition uses URLs. Use font assets rather than installed fonts so every machine draws text the same way. mp4, webm and mov can be rendered this way.
-
-## Variables: one composition, many videos
-
-The starter declares `title`, `tagline` and `accent` variables, used in the composition as `{{title}}` and so on. Change them per render, or render one video per row of a JSON file:
-
-```sh
-pnpm mr render my-video/composition.json --output sale.mp4 --var "title=Spring Sale\nUp to 40% off" --var accent=#f97316
-pnpm mr render my-video/composition.json --batch rows.json --output "out/{{title}}.mp4"
-```
-
-`rows.json` is an array like `[{ "title": "Welcome,\nPriya", "accent": "#16a34a" }, ...]`. Values are checked against their declared types before anything renders, and characters that cannot appear in file names are replaced in batch output paths.
-
-Compositions can also take lists and build layers from them: `{{ }}` holds expressions (`{{160 + index * 320}}`, `{{item.price > 50 ? "#dc2626" : "#111827"}}`), `repeat` outputs layers or scenes once per list item, `if` keeps a layer only when a condition holds, and `components` define a set of layers once to place anywhere with `{ "use": "card", "with": { … } }`. The agent skill ([packages/cli/skills/ove/SKILL.md](packages/cli/skills/ove/SKILL.md)) has the full syntax with examples.
-
-## Making a video with a coding agent
-
-Run `pnpm mr init my-video`, open `my-video` in your agent, and describe the video you want. The agent writes `video.tsx` so the layout, colours and type are made for that content, runs `mr make video.tsx` to build it, check the design and draw one contact sheet, fixes what it lists, and only then runs `mr render`. The skill source lives in [packages/cli/skills/ove/SKILL.md](packages/cli/skills/ove/SKILL.md).
-
-## AI-assisted authoring
-
-An optional `mr ai` layer turns a brief into a normal composition and assets. AI runs before rendering, never
-inside it, so the video is still deterministic and reproducible.
-
-```sh
-export GROQ_API_KEY=gsk_...
-pnpm mr ai studio                     # local page: brief, preview, render
-pnpm mr ai compose reels/spring --brief "Spring sale for a coffee brand" --kind reel --narration
-pnpm mr ai batch products.json --brief "A clean product card" --output "out/{{id}}.mp4"
-pnpm mr ai image "a soft teal background, no text" --out assets/bg.png --composition video.json --id bg
-pnpm mr ai narrate --brief "Why deterministic rendering matters" --composition video.json
-pnpm mr ai transcribe assets/voice.wav --composition video.json --start 1.2
-pnpm mr ai capabilities               # every component, effect, move and sound the AI may use
-pnpm mr agent "A viral launch reel for an open-source vector database"   # writes a creative direction, then React code, then produces the video
-pnpm mr ai doctor
-```
-
-A **planner** works out the beats and the art direction before anything is generated, and its answer is checked against
-the **capability registry** so the model can only point at capabilities that exist and fit the canvas. The video is then
-written as React code on a machine that will run that code, and a failed React build is reported, not quietly replaced
-by a composition. A plain composition is still written when the host cannot run code (the hosted worker), for batch
-variable fields, for non-image assets, and when you ask for it: `--no-react` keeps the React route off, `--full` writes
-every layer, and `--json-layers` keeps the saved file's layers as JSON. `--no-plan` skips the planner. `mr agent`
-first writes a creative direction that weighs three shapes for the video; `--avoid reel-a,reel-b` steers it away from
-the structure of videos you already made.
-
-The model's JSON is validated with the same schema as a hand-written composition; errors go back to the model until
-it is valid, and `--review` can add the renderer's design checks as feedback. `--provider mock` runs the whole
-pipeline offline. To measure rather than judge the AI paths, `pnpm eval:ai` runs a fixed set of briefs through the real
-router and scores composed, duration, resolution, copy readable and picture moves (offline with the mock provider).
-Groq covers chat (`openai/gpt-oss-120b`) and word-timed transcription (`whisper-large-v3-turbo`), and its speech
-endpoint speaks narration when you ask for the `native` engine (`canopylabs/orpheus-v1-english`); it has no image model.
-`mr ai studio` serves the same commands as a local product around projects (a Projects home with thumbnails, a Create flow, an editor with live preview, text editing, Ask AI, looks, history and export); it binds to 127.0.0.1 and writes only inside `--out` (default `ai-videos`).
-See [docs/ai.md](docs/ai.md).
-
-## Thumbnails
-
-`mr thumbnail video/composition.json --title "40% off your first box" --width 1280 --output thumbnail.png` renders a cover image from one frame (`--frame`, by default well into the first scene), with an optional title over a soft shade. The composition is not changed. The AI Studio has the same action under each result.
-
-## Video as code
-
-Write a video in TypeScript or JavaScript when logic is easier than JSON: loops, functions, data, springs and noise.
-
-```js
-import { createVideo, text, rect, sample, spring, riseIn, code, sfx } from 'motionrender/builder';
-
-const v = createVideo({ id: 'launch', width: 1920, height: 1080, background: '#0b1020' });
-v.scene('intro', { seconds: 4 }, scene => {
-  scene.add(text('Write the video.', { x: 160, y: 330, fontSize: 150, fontWeight: 800, color: '#f5f7fb' }));
-  scene.add(rect({ x: 160, y: 700, width: 1, height: 10, fill: '#22d3ee', animations: [sample('width', 20, 70, f => spring({ frame: f - 20, from: 1, to: 520 }))] }));
-  scene.add(sfx('whoosh', { startFrame: 4 }));
-});
-export default v;
-```
-
-`mr build video.mjs` writes `composition.json` beside the file, checked against the schema; then validate, review and render as usual (for a React video, skip `build`: `mr render video.tsx` takes the source itself) (a `.ts` file needs Node 22.18 or newer). The builder runs only at build time, so the video stays frame-exact. `sample(property, from, to, fn)` turns any function of the frame into keyframes. For visuals no layer can draw, a **code layer** runs your own `draw(ctx, { frame, t, fps, width, height, props, api })` on a canvas every frame (see `examples/code-video`). It runs JavaScript while rendering, so `still`, `review`, `render`, `dev` and `thumbnail` refuse it unless you pass `--allow-code` (only for files you trust), and the AI commands and the Studio never accept it.
-
-### Effects over footage
-
-Footage plays under (or, with `layer="front"`, over) your component with `<Video>`, and the effects are your own React. A **matte** of the speaker that you make with any tool (rembg, Robust Video Matting, an editor) shows footage only where it is white: `<Video matte={{ src: 'assets/matte.mp4' }} layer="front" />` puts a title behind a person, and `mr track matte.mp4` follows the speaker for labels. A layer or scene `grade` (exposure, contrast, saturation, temperature, tint, shadows, highlights, fade, or a look such as cinematic, teal-orange or noir) colour-grades footage, and `fx-grade-look`, letterbox, shake-hit, progress ring, ticker, lens flare and RGB flash round out the library. In `mr dev` the Studio timeline moves and resizes scenes and layers, trims layer starts, and drags keyframes (Alt+arrows nudge the selected layer, edits snap to the playhead, Ctrl+Z undoes). See the `ove-effects` skill for the full list.
-
-### Video as React components
+## How a video is made
 
 ```tsx
-import { AbsoluteFill, Series, interpolate, spring, useCurrentFrame, useVideoConfig } from 'motionrender/react';
+import { AbsoluteFill, Audio, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from 'motionrender/react';
 
-export const config = { id: 'promo', width: 1920, height: 1080, fps: 30, durationInFrames: 270, background: '#0b1020' };
+export const config = { id: 'promo', width: 1920, height: 1080, fps: 30, durationInFrames: 270, background: '#0b1020', export: { loudness: -14 } };
 
 export default function Promo() {
   const frame = useCurrentFrame(), { fps } = useVideoConfig();
   const y = spring({ frame, fps, from: 60, to: 0 }), opacity = interpolate(frame, [0, 10], [0, 1]);
-  return <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', color: '#fff', fontSize: 120, opacity, transform: `translateY(${y}px)` }}>Hello</AbsoluteFill>;
+  return <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', color: '#fff', fontSize: 120, opacity, transform: `translateY(${y}px)` }}>
+    Hello
+    <Sequence from={4} durationInFrames={20}><Audio src="sfx:whoosh" /></Sequence>
+  </AbsoluteFill>;
 }
 ```
 
-**The video is the `.tsx` file.** `mr make promo.tsx` builds it, runs the design review and draws one contact sheet; `mr render promo.tsx --output out.mp4`, `mr still`, `mr review`, `mr validate` and `mr inspect` take it too, and `mr init my-video --react` starts a project with a readable `video.tsx`. The build (esbuild; install `react`, `react-dom` and `esbuild`) keeps its work in a hidden `.motionrender/` folder beside the file (git is told to ignore it), so there is no `composition.json` to keep or edit; running your own source counts as trusting it, so `--allow-code` is not needed. (`mr build promo.tsx` still writes a `composition.json` next to the file, for tools that want one.) Under the hood the video is one `react` layer, drawn every frame from `useCurrentFrame()`: `Sequence`, `Series`, `AbsoluteFill`, `interpolate`, `spring`, `Easing` and `random` work as you would expect, and and the component is mounted live in a real page, so effects, refs, `<canvas>`, WebGL (three.js), d3, chart and animation libraries, and CSS-in-JS all work. Keep every frame a pure function of `useCurrentFrame()`: `Math.random` and `Date` would make frames differ, and CSS transitions are not played. For work that finishes later (loading a model or picture) call `delayRender()` and `continueRender(handle)`; the frame waits. WebGL canvases need `preserveDrawingBuffer: true`. `<Audio src startFrom volume />`, `<Video src left top width height />` and `<Img src />` work as in Remotion: `mr build` renders the component per frame and turns each run of frames where an `Audio` or `Video` is shown into a normal audio or video layer (so mixing, ducking and frame-exact decoding are unchanged). `Video` is drawn under the component, or over it with `layer="front"`; `left`, `top`, `width` and `height` may change with the frame (the clip moves; a changing size is applied too). The scan renders every frame in Node (9,000 frames took about a second); a component that needs `window` while rendering is not scanned, and the build says so. CSS files, fonts and pictures a component imports (`import '@fontsource/inter/index.css'`, `import './app.css'`) are bundled as data. Renders are offline, so fonts a page would download at runtime (a Google Fonts link) do not load; import the font files or declare them in `config.assets`. CSS transitions are not played (animate from the frame). Set `config.live = false` to draw static markup instead (faster, no effects or canvas). Live videos need a few more milliseconds per frame, and a canvas is captured as a PNG, so 4K WebGL scenes are slow. Declare pictures in `config.assets` and name them in `<img src>`; export `layers` to add audio, captions or sound effects beside the component. Everything else (review, thumbnail, loudness, the encoder) works as for any composition. Like code layers it needs `--allow-code`. See `examples/react-video` and `examples/three-video` (a lit three.js knot under a React title).
+What is on screen is a function of the frame number, so the same file always gives the same frames. HTML, CSS, SVG, canvas and three.js all work, and npm libraries too (`mr guide libraries`). `<Audio>`, `<Video>`, `<Captions>` and named `<Sequence>`s are found from the component, so nothing describes the video a second time.
+
+1. **`mr dev video.tsx`** previews it and reloads on every save.
+2. **`mr make video.tsx`** builds it, runs the design review and draws one contact sheet: every problem at once. Look at the sheet, fix, run it again.
+3. **`mr make video.tsx --draft`** renders a quick half-size MP4 to see it move.
+4. **`mr render video.tsx --output out.mp4`** renders the film. `.webm`, `.mov` and `.gif` work too, and a name with no extension gives PNG frames.
+
+The build keeps its work in a hidden `.motionrender/` folder. A video.tsx is a program: render only files you trust.
+
+**Fonts, sound and footage.** Twelve open-licence font families are built in, so videos look the same on every machine. `sfx:` names play built-in sounds. `mr voice "<line>"` records a spoken line with word timings for `<Captions>` (free, needs internet), `mr stock "<search>"` fetches a photo or clip (needs a free Pixabay key), and `mr facts` looks up real figures with their sources. Footage plays with `<Video>`; a matte you make with another tool puts titles behind a person, and `mr track matte.mp4` follows the speaker for a label.
+
+**Craft.** `mr guide floor|layout|pictures|narration|motion|libraries|design|reel` prints the guides the agent skills use.
+
+## One video, many versions
+
+`config.props` are the component's defaults. `--var name=value` sets one, and a JSON array renders one video per row:
+
+```sh
+mr render video.tsx --output sale.mp4 --var "title=Spring Sale"
+mr render video.tsx --batch rows.json --output "out/{{name}}.mp4"      # [{ "name": "priya", "title": "Welcome, Priya" }, ...]
+```
+
+## An older composition.json
+
+`composition.json` is no longer rendered from the command line. `mr convert composition.json` writes `video.tsx` and `props.json` beside it and leaves the old file alone. The studio still stores an editable canvas of layers as data, in `props.json`; `mr schema --layer text` prints that format.
+
+## Distributed rendering
+
+Split one render across machines running `mr worker`:
+
+```sh
+mr worker --port 4400 --token s3cret            # on each machine
+mr render video.tsx --output out.mp4 --workers http://10.0.0.5:4400,http://10.0.0.6:4400 --token s3cret --chunk-size 60
+```
+
+The coordinator sends chunks of frames to free workers, retries a failed chunk elsewhere, joins the pieces without re-encoding and mixes the sound once. Workers listen on 127.0.0.1 unless given `--host`, and read media from the same paths as the coordinator, so use a shared drive. mp4, webm and mov only.
+
+## AI-assisted authoring
+
+The engine has no model in it. `mr agent` and `mr ai` are an optional layer that turns a brief into a `video.tsx` before anything renders, so the render stays reproducible.
+
+```sh
+export GROQ_API_KEY=gsk_...
+mr agent "A 15 second launch film for a coffee subscription" out/coffee --landscape --duration 15
+mr ai compose reels/spring --brief "Spring sale for a coffee brand" --kind reel --narration
+mr ai refine reels/spring --instruction "Slow the ending down"
+mr ai transcribe assets/voice.wav            # word-timed captions for a recording
+mr ai studio                                 # the same in a browser, on your machine
+```
+
+`mr agent` first writes a direction (three shapes weighed, one chosen, with a thread that runs through the film), then the code, then checks its own frames and fixes what it finds. A price or customer count that is not in your brief is sent back, then removed. `mr polish video.tsx` runs the check-and-fix part on any video.
+
+**Which key.** Groq is the default; OpenAI, Anthropic, Google, OpenRouter, NVIDIA and any OpenAI-compatible gateway work with `--provider`. Groq's free plan limits how much a model may write per minute, so a long film can run out of room there: use a paid plan or another provider for real work. `--provider mock` tries the pipeline offline with placeholder output.
+
+See [docs/ai.md](docs/ai.md).
+
+## React details
 
 `Scene` and `Sequence` accept `opacity` (0 to 1) and visual `fadeIn` and `fadeOut` lengths in frames. Give a scene a finite `durationInFrames` when using `fadeOut`.
 
@@ -217,71 +139,58 @@ export default function Promo() {
 
 Adjacent sequences can play the same `Audio` source without gaps. Give each cue a distinct `name` if you swap cues into the same JSX position without moving the sequence start. React scene opacity applies to what the scene draws. The build extracts `Audio` and `Video` into separately mixed or drawn tracks. With `layout="none"`, applying opacity wraps the content in a plain div.
 
-Composition scenes and TypeScript builder scene options also accept `opacity`, `fadeIn`, and `fadeOut`. Set `overlap` or `startFrame` to time overlapping composition scenes.
+Videos can also be written with `motionrender/builder` (a TypeScript API for a canvas of layers; see [examples/code-video](examples/code-video)).
 
 ## Examples
 
-Each folder in [examples/](examples) is a runnable project; render one with `pnpm mr render examples/<name>/composition.json --output out.mp4`.
+Render one with `pnpm mr render examples/<name>/video.tsx --output out.mp4`.
 
-- `typography`: kinetic type over a music bed. `code-video`: a video written as code. `react-video`: a React component video.
-- `three-video`: a Three.js 3D layer. `expressive`: html, Lottie, shader layers and group layout.
-- `effects-demo`: ten `fx-*` effects over footage (see [Effects over footage](#effects-over-footage)).
+- `motion-graphics-film`, `pulse-to-pattern`, `skill-launch`: whole films.
+- `react-video`: a small React video to read first. `three-video`: a Three.js scene. `code-video`: the builder API.
+- [showcase/code-first](showcase/code-first): six short films on different subjects, each with its own layout.
 
 ## How it compares
 
-From each project's own GitHub README and repository page, read on 21 November 2026. "Not stated" means the README does not mention it, which is not the same as the project lacking it.
+Stars read on 23 December 2026; the rest from each project's own GitHub README, read on 21 November 2026. "Not stated" means the README does not mention it, which is not the same as the project lacking it.
 
-| | MotionRender | [Remotion](https://github.com/remotion-dev/remotion) | [HyperFrames](https://github.com/heygen-com/hyperframes) | [Revideo](https://github.com/redotvideo/revideo) |
+| | MotionRender | [Remotion](https://github.com/remotion-dev/remotion) | [HyperFrames](https://github.com/heygen-com/hyperframes) | [Revideo](https://github.com/midrender/revideo) |
 |---|---|---|---|---|
-| GitHub stars | A new project | 74,600 | 87,500 | 4,200 |
-| You write | A React component (`video.tsx`), a script of scenes, a Markdown storyboard or JSON | React components | HTML, CSS, media and seekable animations | TypeScript scenes |
+| GitHub stars | A new project | 81,100 | 112,500 | 4,300 |
+| You write | A React component (`video.tsx`) | React components | HTML, CSS, media and seekable animations | TypeScript scenes |
 | Licence | MIT | A special licence; a company licence is needed in some cases | Apache-2.0 | MIT |
-| Agents | MCP server, 25 skills, `mr setup`; works with no AI key | Agent Skills, "make videos agentically" | A Claude Code plugin and 9 skills; a free studio app and a Pro plan that adds HeyGen's models | A scene is plain TypeScript, so an agent can write one |
+| Agents | MCP server, 25 skills, `mr setup`; works with no AI key when a coding agent writes the video | Agent Skills, "make videos agentically" | A Claude Code plugin and 9 skills; a free studio app and a Pro plan that adds HeyGen's models | A scene is plain TypeScript, so an agent can write one |
 | Cloud rendering | A Docker stack with a queue and workers (a shared disk; no serverless option yet; not yet run end to end) | Lambda and client-side rendering | Also the rendering core behind hosted products | A headless render API, parallel workers and a Cloud Run example |
 | Voice and captions | A free Edge voice (needs a connection) and word-timed captions | Captions docs | A captions skill; voice and music models in the Pro plan | Media and audio components |
 | Check before rendering | `mr make`: a design review and a contact sheet, and nothing renders over errors | Not stated | Skills mention lint, preview and render | A React player for preview |
 | Ready-made pieces | None: every video is its own code | Templates, elements, effects, transitions, captions | A block registry (size not rechecked) | Not stated |
 
-The other three are larger and more established: Remotion and HyperFrames have tens of thousands of stars, Revideo thousands, and MotionRender is new. They also have hosted or serverless rendering (Lambda, Cloud Run, a studio app with a Pro plan) that MotionRender does not. MotionRender's bet is different: videos written as code for their subject, a design review that stops bad output before it renders, and sourced facts, not a bigger catalog or hosting.
+The other three are larger and more established: Remotion and HyperFrames have around a hundred thousand stars, Revideo thousands, and MotionRender is new. They also have hosted or serverless rendering (Lambda, Cloud Run, a studio app with a Pro plan) that MotionRender does not. MotionRender's bet is different: videos written as code for their subject, a design review that stops bad output before it renders, and sourced facts, not a bigger catalog or hosting.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `mr init <dir> [--force] [--no-skill] [--composition]` | Scaffold a code-first `video.tsx` project (`--composition`: a `composition.json` starter) |
-| `mr schema [--output file]` | Print or write the composition JSON Schema |
-| `mr cache size\|clean [--older-than 30d]` | Show or free the cache of decoded video, media measurements and sound effects (`OVE_CACHE_DIR`, default the system temp folder) |
-| `mr doctor` | Check Node, FFmpeg (and the encoders each format needs), ffprobe and the browser |
-| `mr browser install` | Download Playwright's Chromium (otherwise an installed Chrome or Edge is used) |
-| `mr dev <composition.json> [--port 3000]` | Preview with live playback and the Studio editor, reloading when the file changes |
-| `mr worker [--port 4400] [--host 127.0.0.1] [--token T]` | Render chunks for `mr render --workers` |
-| `mr validate <composition.json>` | Check a composition and report errors |
-| `mr inspect <composition.json>` | Print duration, scenes, variables and assets |
-| `mr still <composition.json> [--frame n] [--output file.png]` | Render one frame to PNG |
-| `mr make <video.tsx> [--draft\|--final]` | The whole loop in one call: build, design review and one contact sheet of the whole video; add `--draft` for a quick half-size MP4 or `--final` for the finished one. The quickest way for a coding agent to make a video (MCP: `motionrender_make_video`) |
-| `mr review <composition.json> [--output review.png] [--target social\|web] [--json]` | Contact sheet and checks for clipping, type size, overlap, readability, contrast, motion, caption pace, and audio. The default `social` target uses phone type sizing and checks feed UI safe zones. Use `--target web` for web type sizing and no feed UI bands. Exits with an error when it finds errors. |
-| `mr render <composition.json> [--output file.mp4] [--loudness -14] [--no-motion-blur] [--format f] [--codec h264\|h265] [--transparent] [--frames a-b] [--crf n | --bitrate 8M] [--scale 0.5] [--concurrency n] [--preset name]` | Render the video. `--crf`/`--bitrate` (and `--audio-bitrate`) set quality (default crf 20 for H.264); `--scale 0.5` makes a quick half-size draft. The format follows the output extension (`.mp4`, `.webm`, `.mov`, `.gif`, or no extension for a folder of PNG frames) unless `--format` says otherwise. `--transparent` keeps the background see-through (webm, mov, png). `--frames 30-89` renders part of it. Frames are drawn on `n` browser pages at once (default: half the CPU cores, at most 4); `--preset` is the x264/x265 speed/size trade-off (default `veryfast`) |
-| `mr render <composition.json> --batch rows.json --output "dir/{{var}}.mp4"` | Render one video per row of variable values |
-| `mr ai doctor` | Show the AI provider, model and capabilities |
-| `mr ai capabilities` | List the capability registry: every React component, effect, move and sound the AI may use |
-| `mr ai compose <dir> --brief "…"` | Plan the route (JSON composition or React), generate, validate and repair (optional `--no-plan`, narration and render) |
-| `mr ai refine <composition.json> --instruction "…"` | Refine an existing composition using natural language instructions while preserving the rest |
-| `mr ai narrate <script\|--brief>` | Write/speak a voiceover and add word-timed captions to a video |
-| `mr ai transcribe <audio>` | Write captions for existing audio (and optionally add them to a video) |
-| `mr ai edit <clip> --out dir` | Turn a raw clip into an edited reel: transcribe, cut silences and filler words, word-timed captions |
-| `mr ai shorts <long.mp4> --out dir --count 5` | Split a long recording into the best-scored vertical shorts, each a full project |
-| `mr ai image "<prompt>" --out file.png` | Generate a picture and optionally register it as an asset |
-| `mr ai batch <rows.json> --brief "…" --output "dir/{{id}}.mp4"` | Generate one composition with variables, then render one video per row |
-| `mr ai studio [--port 3100] [--out ai-videos]` | Local web app for the AI commands: projects, create, live editor, history, export; writes only inside `--out` |
+| `mr init <dir> [--force] [--no-skill]` | Start a `video.tsx` project |
+| `mr dev <video.tsx> [--port 3000]` | Preview it, reloading on every save |
+| `mr make <video.tsx> [--draft\|--final]` | Build, design review and one contact sheet; optionally a draft or the finished MP4 (MCP: `motionrender_make_video`) |
+| `mr render <video.tsx> [--output file.mp4] [options]` | Render it: `--format`, `--codec h264\|h265`, `--transparent`, `--frames a-b`, `--crf`, `--scale`, `--supersample`, `--loudness`, `--batch`, `--workers` |
+| `mr still` · `mr review` · `mr validate` · `mr inspect` | One frame as a PNG · the design review on its own · does it build · what is in it |
+| `mr thumbnail <video.tsx> [--frame n] [--title "text"] [--width 1280]` | A cover image, with an optional title over it |
+| `mr agent "<brief>" [dir]` · `mr polish <video.tsx>` | Direct and write a film · check and improve one (both need a model key) |
+| `mr launch-reel <url\|image>` | Collect what is true about a product, then write its launch film |
+| `mr voice` · `mr stock` · `mr facts` · `mr palette` · `mr guide` | A spoken line · a photo or clip · sourced figures · a colour palette · the craft guides |
+| `mr reel init\|voice\|build` | A faceless voiced short, in any language with an Edge voice |
+| `mr captions` · `mr script` · `mr track` · `mr soundtrack` | Export subtitles · read or replace the script · follow a speaker · swap the sound of a finished video |
+| `mr ai compose\|refine\|narrate\|transcribe\|edit\|shorts\|image\|batch\|studio\|history\|restore\|doctor` | The AI layer: see [docs/ai.md](docs/ai.md) |
+| `mr mcp` · `mr setup [dir]` | The MCP server · make a folder ready for agents |
+| `mr convert composition.json` | Turn an older composition into a `video.tsx` |
+| `mr doctor` · `mr browser install` · `mr cache size\|clean` | Check this machine · fetch Chromium · free the cache |
+| `mr serve` · `mr job-worker` · `mr worker` | The hosted studio ([docs/hosting.md](docs/hosting.md)) · its jobs · render chunks for other machines |
 
-Each command checks its options and stops with a suggestion on a typo; `--name=value` works as well as `--name value`. `validate`, `inspect`, `still`, `review`, `render` and `dev` all accept `--var name=value` (repeatable) and `--vars values.json`.
-
-Run them as `pnpm mr <command>` from this repository. Paths are relative to the repository root, and media paths inside a composition are relative to the composition file.
-
-`pnpm render:example` renders [examples/typography](examples/typography/composition.json) to `artifacts/typography.mp4` (1080×1920, 30fps, ten seconds, with music).
+`mr --help` lists every option. A typo stops with a suggestion. In this repository, run them as `pnpm mr <command>`.
 
 ## Node API and the npm package
 
-`@ove/core` is the API the CLI is built on: `loadCompositionFile`, `renderMedia` (any format, frame range, progress callback, `AbortSignal`) and `renderStill`. `pnpm build:package` bundles it with the CLI into [packages/ove](packages/ove/README.md), the publishable `motionrender` package (plain JavaScript, type declarations, the starter template and the agent skill). Publishing it is a separate step: `npm publish` from `packages/ove` after a build.
+`@ove/core` is the API the CLI is built on: `loadCompositionFile`, `renderMedia` (any format, frame range, progress callback, `AbortSignal`) and `renderStill`. `pnpm build:package` bundles it with the CLI into [packages/ove](packages/ove/README.md), the publishable `motionrender` package (plain JavaScript, type declarations, the starters, the guides and the agent skills). Publishing it is a separate step: `npm publish` from `packages/ove` after a build.
 
 See [architecture](docs/architecture.md) for package boundaries and milestone status.

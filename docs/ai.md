@@ -1,14 +1,13 @@
 # AI-assisted authoring (`mr ai`)
 
 OVE itself contains no model and makes no network requests during a render. The AI commands are an authoring layer
-around the engine: they turn a brief into the same `composition.json`, asset files and narration the rest of the
-toolchain already understands, then hand them to `validate`, `review`, `still` and `render`. The render stays
+around the engine: they turn a brief into a `video.tsx`, its assets and narration, which the rest of the toolchain
+already understands, then hand them to `validate`, `review`, `still` and `render`. The render stays
 frame-deterministic, so an AI-written video can be re-rendered, diffed and reproduced like any other.
 
 ```
-brief ──► model ──► composition.json ──► schema validation ──► (repair errors) ──► review ──► render
-                    narration.mp3     ──► transcription ──► captions.json
-                    picture.png       ──► asset registration
+brief ──► content script ──► direction ──► video.tsx ──► build ──► review ──► a look at its own frames ──► render
+                                               ▲__________ fixes __________│
 ```
 
 ## Setup
@@ -43,7 +42,7 @@ export OVE_AI_IMAGE_MODEL=gpt-image-1         # image generation; `auto` on gate
 mr ai compose demo --provider mock --brief "a test"
 ```
 
-The offline mock creates a labeled JSON placeholder without running the planner or writing React code.
+The offline mock creates a labelled placeholder without running the planner or writing React code.
 `mr agent` requires a configured text model.
 
 | Provider | chat | images | speech | word timings |
@@ -152,7 +151,7 @@ The pass needs a model that reads images. A provider that cannot is skipped with
 
 ## Content first: the script and the data behind it
 
-Every `mr ai compose` now writes the **content** before it designs anything. One editor call returns the block stored as `content` in `composition.json`: who it is for (`audience`), what they get (`promise`), what they should do (`cta`), and the beats that carry the video — each with an `id`, a spoken `narration` line, the `onScreen` copy the viewer reads, the `claim` it makes, the `data` figures it shows, and the `sourceIds` that back them. Then the planner, scene writer, narration and captions all derive from that script instead of inventing copy on the way.
+Every `mr ai compose` now writes the **content** before it designs anything. One editor call returns the block stored as `content` in `props.json`: who it is for (`audience`), what they get (`promise`), what they should do (`cta`), and the beats that carry the video — each with an `id`, a spoken `narration` line, the `onScreen` copy the viewer reads, the `claim` it makes, the `data` figures it shows, and the `sourceIds` that back them. Then the planner, scene writer, narration and captions all derive from that script instead of inventing copy on the way.
 
 Grounding is checked, not assumed:
 
@@ -164,8 +163,8 @@ Grounding is checked, not assumed:
 ```sh
 mr ai compose reel --brief "Q4 revenue report" --source data/q4.csv --no-research
 mr ai compose reel --brief "..." --content my-script.json      # use a written script
-mr script reel/composition.json --output script.md             # read it (or script.json for JSON)
-mr script reel/composition.json --set revised.json             # put a revised script back (validated)
+mr script reel/video.tsx --output script.md             # read it (or script.json for JSON)
+mr script reel/video.tsx --set revised.json             # put a revised script back (validated)
 ```
 
 With `--narration`, a scripted video speaks its own beats: one script over the whole video. MCP exposes the same: `motionrender_create_video` takes `sources`, `research` and `script`, and `motionrender_script` exports or imports the block.
@@ -228,8 +227,8 @@ mr agent "Launch reel for this product" --url https://linear.app
 Each `compose`, `refine`, `narrate`, `transcribe` and `image` (when it changes a composition) keeps the result as a numbered revision in `history/composition/` beside the file (`0001.json`, `index.json`), with what produced it (brief or instruction, provider, model, attempts) and a short note of what changed. The first AI change keeps the file as it was as revision 1, so a hand-made video is never lost.
 
 ```sh
-mr ai history video/composition.json        # list the revisions
-mr ai restore video/composition.json 2      # bring revision 2 back (recorded as a new revision)
+mr ai history video/video.tsx        # list the revisions
+mr ai restore video/video.tsx 2      # bring revision 2 back (recorded as a new revision)
 ```
 
 The Studio shows the same list in the editor's History tab with a Restore button. Revisions are plain JSON, so they diff and commit like any other file.
@@ -246,8 +245,8 @@ mr ai studio --provider mock --out demo  # offline, writes into ./demo
 The studio is a React + Vite app (`apps/studio`; `pnpm build:studio` builds it, and without a build a plain fallback page is served). It is built around projects, each a folder under `--out`:
 
 - **Projects**: every video as a card with a thumbnail, size, length and last edit; open, duplicate, rename, delete (a deleted project moves to `.trash` inside `--out`).
-- **New video**: pick a kind, describe it, drop in pictures or footage (saved to the project's `assets` folder and offered to the model), optionally add a voiceover with captions.
-- **Editor**: a live preview (the browser Player, so it matches renders closely) with play, scrub and scene jumps. *Edit* changes the text: a video that keeps variables and components makes each text and colour a field; a finished video lists every text layer. *Ask AI* applies a natural-language change. *Look* applies a theme or adds a block from the library. *History* restores any saved version. *Export* renders the MP4, runs the problem check, or makes a thumbnail.
+- **New video**: describe it, choose a shape and length, drop in pictures or footage (saved to the project's `assets` folder and offered to the model), optionally add a voiceover with captions.
+- **Editor**: a live preview (the browser Player, so it matches renders closely) with play, scrub and scene jumps. *Edit* changes the text: a video that keeps variables and components makes each text and colour a field; a finished video lists every text layer. *Ask AI* applies a natural-language change. *History* restores any saved version. *Export* renders the MP4, runs the problem check, or makes a thumbnail.
 - **Settings** (output folder, provider status).
 
 A job bar shows live progress over server-sent events. Every job calls the same `@ove/ai` and `@ove/core` functions as the CLI, so nothing about the output or its determinism changes. The preview does not run code layers (`allowCode` is off in the Studio). A compose that finished with repairs, or that the design review still faults, does not redirect into the player: the page stops and lists what was changed and what is still wrong, with a button to open the video anyway.
@@ -279,9 +278,9 @@ A job bar shows live progress over server-sent events. Every job calls the same 
 mr ai compose reels/spring --brief "Spring sale for a coffee brand: 20% off, warm and calm, ends on the logo" \
   --kind reel --duration 20
 
-mr still reels/spring/composition.json --frame 45 --output still.png
-mr review reels/spring/composition.json --output review.png
-mr render reels/spring/composition.json --output reels/spring/out.mp4 --loudness -14
+mr still reels/spring/video.tsx --frame 45 --output still.png
+mr review reels/spring/video.tsx --output review.png
+mr render reels/spring/video.tsx --output reels/spring/out.mp4 --loudness -14
 ```
 
 - `--kind` sets a canvas and a starting length: `reel` (1080×1920, 20 s), `product` (1080×1080, 18 s),
@@ -310,16 +309,17 @@ mr render reels/spring/composition.json --output reels/spring/out.mp4 --loudness
 
 What the loop does:
 
+What follows is the older route, a canvas of layers, used by the hosted studio, `--no-react`, `--full` and `--fields`:
+
 1. The model gets a compact specification of the format plus your brief and design rules.
 2. Its JSON is parsed (fences and prose are tolerated) and validated with the real `loadComposition`.
 3. Validation errors, and checks the schema cannot express (empty text, unknown asset ids, off-frame scenes,
    unused template variables), go back verbatim as the next user turn. Anything repaired on the way in (see
    `--strict` above) is listed as a note on the finished video.
 4. With `--review`, the composition is rendered into a contact sheet and design checks; errors go back too.
-5. The accepted composition is written as a normal project: `composition.json`, `composition.schema.json`,
-   `assets/`.
+5. The accepted video is written as a normal project: `video.tsx`, `props.json` and `assets/`.
 
-The model never writes rendering code and cannot bypass the schema. Anything it produces is checked exactly like a
+On this route the model never writes rendering code and cannot bypass the schema. Anything it produces is checked exactly like a
 hand-written composition.
 
 ## Narration and captions
@@ -327,13 +327,13 @@ hand-written composition.
 ```sh
 # Write, speak and caption a script, adding both to an existing video
 mr ai narrate --brief "Explain why deterministic video rendering matters" --duration 25 \
-  --composition video/composition.json
+  --composition video/video.tsx
 
 # Speak a written script with Edge using internet access and no AI key
-mr ai narrate script.txt --composition video/composition.json --voice en-US-AvaNeural
+mr ai narrate script.txt --composition video/video.tsx --voice en-US-AvaNeural
 
 # Speak the existing content script in a composition
-mr ai narrate --composition video/composition.json
+mr ai narrate --composition video/video.tsx
 ```
 
 The command:
@@ -353,8 +353,8 @@ so you can add them yourself.
 
 ```sh
 # A recorded voiceover, or the sound of an existing clip
-mr ai transcribe assets/voice.wav --composition video/composition.json
-mr ai transcribe assets/voice.wav --composition video/composition.json --start 2.5 --language en
+mr ai transcribe assets/voice.wav --composition video/video.tsx
+mr ai transcribe assets/voice.wav --composition video/video.tsx --start 2.5 --language en
 ```
 
 `mr ai transcribe` does not generate or change any audio: it transcribes the file, writes
@@ -400,7 +400,7 @@ rubric is unit-testable without a provider.
 ```sh
 mr ai image "a soft teal gradient with subtle grain, no text" --out assets/bg.png --size portrait
 mr ai image "minimal line icon of a coffee cup" --out assets/icon.png \
-  --composition video/composition.json --id icon
+  --composition video/video.tsx --id icon
 ```
 
 `--size` accepts `square`, `portrait`, `landscape`, `9:16`, `4:5`, `16:9` or an explicit `WxH`. With

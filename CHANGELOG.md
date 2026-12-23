@@ -2,6 +2,12 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
+## Unreleased
+
+- **Fixed: `mr thumbnail` takes a `video.tsx`.** It read every file as JSON, so it failed on any video written since composition.json was dropped. Without `--frame` it uses a moment well into the first named scene.
+- **A new landing page:** a film runs live at the top of it, and changing its values changes the story.
+- The README, guides and command help describe custom films only.
+
 ## 0.15.0 (2026-12-23)
 
 **Breaking: ready-made blocks are gone. MotionRender makes custom films only: every video is its own code.**
