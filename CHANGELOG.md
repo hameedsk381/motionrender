@@ -2,7 +2,7 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
-## 0.15.0 (unreleased)
+## 0.15.0 (2026-12-23)
 
 **Breaking: ready-made blocks are gone. MotionRender makes custom films only: every video is its own code.**
 
