@@ -2,6 +2,17 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
+## 0.15.3 (2026-12-24)
+
+- **3D models follow the animation.** A `<Model>`'s `yaw`, `pitch`, `roll`, `zoom`, `fov`, `light` and place may be computed from the frame, so an object can turn on a beat, tip over or fly in, with motion blur. So may the numbers in a shader's `vars`. Before, they were read once.
+- **New on `<Model>`:** `tilt` looks down on an object while it stays upright, and `studio={1}` gives metal and gloss softboxes to reflect. Models without them look as before.
+- **`mr guide film`:** how to build a film around one object, with words that are part of the picture, changes on the beat and motion blur, and a short complete example. The agent instructions point to it.
+- **`mr agent` is asked for films, not diagrams:** drawings that fill the frame, one light and camera, blur only where it helps. A film with small drawings on an empty ground, or nothing on its first frame, is sent back for a rewrite. It also uses any `.glb` in the project's `assets` folder.
+- **`mr agent` fails less:** sound cues timed with a prop that does not exist and offers the brief does not make are sent back, an empty answer moves on to the next model, a finished film is kept when a rewrite cannot be asked for, and with a Groq key the critic can use Groq's own model that sees.
+- **Your own AI key in the hosted studio:** current models are suggested, the list of models comes from the provider, and the connection test says whether the model can see and the plan has room for a film. A person's frames are never sent to the operator's gateway, and a saved key only goes to the address it was saved with.
+- **Fixed:** models that refuse a temperature (current Claude and GPT models) work, and an error from a provider always says something. The default models are current: `claude-opus-5-6`, `gpt-6.3-astra`, `gemini-4-carbon`.
+- **Fixed:** the `ove-3d-models` skill left out `--scene`, without which Sculta exports only the last part of an object.
+
 ## 0.15.2 (2026-12-24)
 
 - **Fixed: motion blur works in a `video.tsx`.** `motionBlur` in `config` was accepted and did nothing: the renderer looked for layers that moved, and a React video is one layer that never does. If a video already sets it, its next render will be blurred and will take longer than before; `--no-motion-blur` turns it off, and drafts never use it.
