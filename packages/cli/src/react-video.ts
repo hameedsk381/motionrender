@@ -9,7 +9,7 @@ import { createRenderer, loadComposition, renderStill, reviewComposition, type R
 import { critiqueFrameNumbers, drawableBrand, runVideoAgent, type AiProvider, type BuildPlan, type ComposeOptions, type CritiqueFrame, type SmartMode, type SmartResult } from '@ove/ai';
 import { buildReact } from './build';
 
-type VisualCheck = (videoPath: string, compositionPath: string) => Promise<{ passed: boolean; report: string; sheet?: Buffer }>;
+type VisualCheck = (videoPath: string, compositionPath: string) => Promise<{ passed: boolean; report: string; sheet?: Buffer; advice?: string[] }>;
 type BriefChecks = { seconds: number; copy: readonly string[] };
 const normalizeCopy = (text: string) => text.replace(/\s+/g, ' ').trim();
 
@@ -75,7 +75,9 @@ export function reactVisualCheck(baseDir: string, onReview?: (issues: ReviewIssu
     }
     onReview?.(found);
     const errors = found.filter(issue => issue.severity === 'error');
-    if (!errors.length) return { passed: true, report: '', sheet: review.sheet };
+    // A small drawing on an empty ground, or a first frame with nothing on it, is not an error in a hand-made film. In a generated one it is the usual way to look cheap.
+    const advice = found.filter(issue => issue.code === 'empty-frame' || issue.code === 'first-frame-empty').map(issue => issue.message);
+    if (!errors.length) return { passed: true, report: '', sheet: review.sheet, ...(advice.length ? { advice } : {}) };
     return { passed: false, report: errors.map(issue => `${issue.code}: ${issue.message}`).join('\n'), sheet: review.sheet };
   };
 }

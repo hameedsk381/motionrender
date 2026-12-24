@@ -81,7 +81,7 @@ The build keeps its work in a hidden `.motionrender/` folder. A video.tsx is a p
 
 **Fonts, sound and footage.** Twelve open-licence font families are built in, so videos look the same on every machine. `sfx:` names play built-in sounds. `mr voice "<line>"` records a spoken line with word timings for `<Captions>` (free, needs internet), `mr stock "<search>"` fetches a photo or clip (needs a free Pixabay key), and `mr facts` looks up real figures with their sources. Footage plays with `<Video>`; a matte you make with another tool puts titles behind a person, and `mr track matte.mp4` follows the speaker for a label.
 
-**Craft.** `mr guide floor|layout|pictures|narration|motion|libraries|design|reel` prints the guides the agent skills use.
+**Craft.** `mr guide film|floor|layout|pictures|narration|motion|libraries|design|reel` prints the guides the agent skills use.
 
 ## One video, many versions
 

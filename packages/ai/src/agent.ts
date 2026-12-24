@@ -4,7 +4,7 @@ import { loadComposition, safeZoneBands, type Composition } from '@ove/core';
 import type { VideoContent } from '@ove/schema';
 import { providerVision, visionProvider, type AiProvider, type ChatMessage } from './providers';
 import { distillBrandPack, scrapeWebsiteBrand } from './brand-scraper';
-import { directionSection, writeDirection, type CreativeDirection, type DirectionBeat, type DirectionPlanInput } from './direction';
+import { directionSection, madeUpPromises, writeDirection, type CreativeDirection, type DirectionBeat, type DirectionPlanInput } from './direction';
 import { critiqueVideo, polishRequest, type Critique, type CritiqueFrame } from './critique';
 
 export type VideoFormat = 'reel' | 'landscape';
@@ -44,7 +44,7 @@ export type AgentOptions = {
   plan?: DirectionPlanInput;
   /** Shapes of videos already made (directionShape of their direction.json): the direction is steered away from repeating one. */
   avoidShapes?: string[];
-  visualCheck?: (videoPath: string, compositionPath: string) => Promise<{ passed: boolean; report: string; sheet?: Buffer }>;
+  visualCheck?: (videoPath: string, compositionPath: string) => Promise<{ passed: boolean; report: string; sheet?: Buffer; /** Worth a rewrite, though not a failure. */ advice?: string[] }>;
   /** Renders stills of the built video for the art-director pass. Without it the pass does not run. */
   critiqueFrames?: (compositionPath: string) => Promise<CritiqueFrame[]>;
   /** The model that looks at those stills. Defaults to the build provider when it can see images, else the operator's vision gateway. */
@@ -143,6 +143,7 @@ Write one complete, standalone, production-ready React video component file (\`v
 2. Canvas: ${width}x${height} (${format === 'reel' ? '9:16 vertical' : '16:9 landscape'}), ${fps} fps, ${durationFrames} frames (${(durationFrames / fps).toFixed(1)} s).
 3. File shape:
    - Export \`config\` with \`id\`, \`name\`, \`width\`, \`height\`, \`fps\`, \`durationInFrames\`, and the strings and numbers the video needs in \`props\`.
+   - \`motionBlur: { samples: 6, shutter: 180 }\` in \`config\` blurs whatever moves. Add it when something travels fast (about 40 px a frame or more), spins or is thrown; leave it out for calm films, charts and stepped or paper-cut motion. Compute positions from the frame as a number: steps such as \`Math.floor(frame / 3)\` do not blur.
    - Default-export the component, reading the frame with \`useCurrentFrame()\` and the canvas with \`useVideoConfig()\`.
 
 4. Toolkit — optional resources, not a recipe. Use a component only when it makes ${direction ? 'this direction' : 'this video'} better, and write your own components or effects whenever that is the truer build.
@@ -154,18 +155,23 @@ Write one complete, standalone, production-ready React video component file (\`v
    - \`<Badge dotColor="#38bdf8" delay={n}>…</Badge>\` status pill.
    - \`<DeviceFrame url="example.com" delay={n}>…</DeviceFrame>\` browser or device frame.
    - \`<ProgressBar value={0.85} color="#38bdf8" delay={n} />\`, \`<BentoGrid>\` / \`<BentoCard>\`, \`<Typewriter>\`, \`<Waveform>\`, \`<CodeEditor>\`.
-   - Sound through \`<Audio src="sfx:whoosh" volume={0.6} />\`: sfx:whoosh, sfx:pop, sfx:ding, sfx:click, sfx:thump, sfx:tick. Sound is optional.
+   - Sound: a cue plays from the moment it is on screen and has no timing prop of its own, so wrap it: \`<Sequence from={48} durationInFrames={30}><Audio src="sfx:thump" volume={0.6} /></Sequence>\`. The only sounds are sfx: whoosh, pop, ding, click, thump, tick, riser, shimmer, sparkle, impact, ambient-pad, bed-calm, bed-pulse. Sound is optional.
    - Never name a media file that is not already in the project: there is no music library, so an invented path such as \`audio/pad.mp3\` makes the video fail to render. Use the built-in sounds above, or no sound.
 
 5. Make a film, not a set of cards:
    - Show it, do not caption it. When the script says "a sea", the picture is a sea; a card with the words on it is a slide. Aim for a drawn picture in every beat, with type supporting it.
    - Carry something through. One element (a shape, a colour, a line, an object) stays on screen from the first frame to the last and changes its role as the story moves, so that beats grow out of each other instead of being cut together.
    - Change scenes by turning one object into the next: a lid opens until it is the floor, a cup fills until it is the night. Do not fade, wipe or slide between unrelated pictures. While it changes, everything it touches changes with it: shadows and text take the colours of the new ground as it reaches them.
+   - Fill the frame. In every beat the main drawing is at least half as tall as the frame, or runs off its edge on purpose, and the words that matter are at least a tenth of its height. Small objects in a row on an empty ground are a diagram.
+   - Put the words in the picture: a drawn object is one of the letters, a light passes over them, they follow the curve of the ground (\`<textPath>\`), or what happens pushes them aside. Then hold each line whole, still and uncovered for 1.5 s or more.
+   - The surest change of scene: the object grows until it fills the frame, everything behind it changes unseen, and it shrinks into the next picture.
+   - Set \`const BEAT = Math.round(fps / 2)\` and start landings, changes and sounds on multiples of it.
+   - One light: every shadow and highlight agrees on where it is. One camera: move the world as one group, and begin close on a detail before pulling back.
    - Build on the direction's story fact when it has one: show the number as something that can be counted or used up on screen, not only as a printed figure. Never make up a price, an offer, a promise or a figure about the product, the company or its customers.
    - Draw it yourself. For many elements, organic shapes or anything 3D, paint one \`<canvas>\` in \`useLayoutEffect\` from the current frame (dots, meshes and simple perspective cost little), or build it in SVG. To turn one picture into the next, compute where every element is in both and move it between them.
    - Let the end answer the beginning: return to the opening image, changed by what happened.
    - Frame 0 is the thumbnail: the hero is already in view on it.
-   - Tie sound to events: place each effect at the frame where something lands, turns or bursts, not at regular intervals.
+   - Place each sound at the frame where something lands, turns or bursts.
    - Keep every drawn letter, shape and edge inside the canvas: compute the width of what you draw and fit it with a margin. The automatic checks follow \`fillText\`, but not letters built from shapes or dots. Set words to be read as HTML text over the canvas.
 
 6. Design authorship:
@@ -189,6 +195,14 @@ export function extractCode(text: string): string {
   if (stretches.length <= 1) return (stretches[0] ?? text).trim();
   const modules = stretches.filter(part => /\bexport\b|\bimport\b/.test(part));
   return (modules.length ? modules : stretches).reduce((longest, part) => (part.length > longest.length ? part : longest));
+}
+
+/** Mistakes that build and render without a word: sound cues given a time in a prop that does not exist (all of them play at once), and an offer nobody made. */
+export function codeSlips(code: string, known: string): string | undefined {
+  const timed = /<Audio\b[^>]*?\s(from|frame|at|start|startAt|startFrame|delay)=/.exec(code);
+  if (timed) return `<Audio> has no "${timed[1]}" prop, so every sound would play from the first frame. Put each cue in a Sequence: <Sequence from={48} durationInFrames={30}><Audio src="sfx:thump" /></Sequence>.`;
+  const promised = madeUpPromises(code, known);
+  return promised.length ? `The film makes a promise that is not in the brief: ${promised.map(found => `"${found}"`).join(', ')}. Take it out; do not write another offer in its place.` : undefined;
 }
 
 /** True when an answer opens a code fence and never closes it: the model ran out of room before the end of the file. */
@@ -313,6 +327,8 @@ export async function runVideoAgent(
     return raw ? loadComposition(raw) : undefined;
   };
 
+  // What the review noticed but does not fail a video for: small drawings on an empty ground, a first frame with nothing on it.
+  let advice: string[] = [];
   while (attempts < maxAttempts) {
     attempts++;
     options.onProgress?.(`⚡ Generating React motion code with ${provider.id} (${currentTask}, attempt ${attempts}/${maxAttempts})…`);
@@ -334,6 +350,8 @@ export async function runVideoAgent(
 
     options.onProgress?.(`🔨 Compiling and validating React motion graphics…`);
     try {
+      const slip = attempts < maxAttempts ? codeSlips(videoCode, `${activeBrief}\n${options.content ? JSON.stringify(options.content) : ''}`) : undefined;
+      if (slip) throw new Error(slip);
       await buildHelper(videoPath, compositionPath);
       options.onProgress?.(`✅ Video code compiled and bundled successfully!`);
       composition = (await finishBuild()) ?? composition;
@@ -342,6 +360,7 @@ export async function runVideoAgent(
       if (options.visualCheck) {
         options.onProgress?.(`🔍 Running visual design review…`);
         const visualResult = await options.visualCheck(videoPath, compositionPath);
+        advice = visualResult.advice ?? [];
         if (!visualResult.passed) {
           options.onProgress?.(`⚠️ Visual review failed: ${readable(visualResult.report)}`);
 
@@ -425,36 +444,49 @@ export async function runVideoAgent(
     // The art director reads pictures, so it needs a model that sees them. A text-only build model (Groq's default) still
     // builds; its frames go to the operator's vision gateway when one is configured, and the miss is reported, not hidden.
     const reviewer = options.critiqueProvider ?? visionProvider(provider);
-    if (!reviewer) options.onProgress?.(`The art director needs a model that can see images; ${provider.id} (${provider.model}) cannot, and no vision gateway is configured (set FREELLMAPI_API_KEY). Continuing without that pass.`);
+    if (!reviewer && !advice.length) options.onProgress?.(`The art director needs a model that can see images; ${provider.id} (${provider.model}) cannot, and no vision gateway is configured (set FREELLMAPI_API_KEY). Continuing without that pass.`);
     else for (let round = 0; ; round++) {
       let frames: CritiqueFrame[];
       try { frames = await options.critiqueFrames(compositionPath); }
       catch (error: any) { options.onProgress?.(`⚠️ Could not render frames for the art director: ${String(error?.message ?? error).split('\n')[0]}`); break; }
       if (!frames.length) break;
       options.onProgress?.(`🎨 Art director is looking at ${frames.length} frames${round ? ` (after rewrite ${round})` : ''}…`);
-      const verdict = await critiqueVideo(reviewer, {
+      const looked = reviewer ? await critiqueVideo(reviewer, {
         brief: activeBrief, width, height, direction, content: options.content, frames, signal: options.signal, onProgress: options.onProgress,
-      });
+      }) : undefined;
+      if (looked) critique = looked;
+      // The review measured these, so they stand when no critic could look, and beside a critic's own notes. A critic that saw the frames and approved them has the last word: empty space can be meant.
+      const verdict: Critique | undefined = advice.length && !looked?.ready ? { score: Math.min(looked?.score ?? 5, 7), ready: false, seen: looked?.seen ?? [], problems: [...advice, ...(looked?.problems ?? [])] } : looked;
       if (!verdict) break;
-      critique = verdict;
       if (verdict.ready) { options.onProgress?.(`✅ Art director approved (${verdict.score}/10).`); break; }
       if (round >= rounds) { options.onProgress?.(`Art director's notes remain (${verdict.score}/10): ${verdict.problems[0]}`); break; }
       options.onProgress?.(`✍️ Polishing: ${verdict.problems.length} problem${verdict.problems.length === 1 ? '' : 's'} from the art director (${verdict.score}/10)…`);
       const previousCode = videoCode;
-      const reply = await provider.chat([
-        messages[0]!, messages[1]!,
-        { role: 'assistant', content: `\`\`\`tsx\n${videoCode}\n\`\`\`` },
-        { role: 'user', content: polishRequest(verdict) },
-      ], { task: 'compose', temperature: 0.3, signal: options.signal });
+      let reply: string;
+      // The film is already built: a rewrite the model cannot take (a small plan's limit, a lost connection) must not cost it.
+      try {
+        reply = await provider.chat([
+          messages[0]!, messages[1]!,
+          { role: 'assistant', content: `\`\`\`tsx\n${videoCode}\n\`\`\`` },
+          { role: 'user', content: polishRequest(verdict) },
+        ], { task: 'compose', temperature: 0.3, signal: options.signal });
+      } catch (error: any) {
+        if (options.signal?.aborted) throw error;
+        options.onProgress?.(`⚠️ The rewrite could not be asked for (${readable(String(error?.message ?? error), 200)}); keeping the film as it is. Still to improve: ${verdict.problems.join(' | ')}`);
+        break;
+      }
       const candidate = extractCode(reply);
       attempts++;
       try {
+        const slip = codeSlips(candidate, `${activeBrief}\n${options.content ? JSON.stringify(options.content) : ''}`);
+        if (slip) throw new Error(slip);
         await writeFile(videoPath, candidate, 'utf8');
         await buildHelper(videoPath, compositionPath);
         composition = (await finishBuild()) ?? composition;
         if (options.visualCheck) {
           const check = await options.visualCheck(videoPath, compositionPath);
           if (!check.passed) throw new Error(`the design review failed: ${check.report.slice(0, 160)}`);
+          advice = check.advice ?? [];
         }
         videoCode = candidate;
         polished++;

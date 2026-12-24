@@ -12,7 +12,7 @@ Commands:
   mr voice "<what is said>" [--voice en-US-AriaNeural] [--rate 0] [--dir .]   a spoken line for a code-first video: audio plus word timings in assets/ (free, needs internet)
   mr reel init <dir> [--voice te-IN-ShrutiNeural] | voice <dir> | build <dir> [--draft|--final]   a faceless short: reel.json is the script, a picture or clip per spoken line, word-timed pop captions
   mr palette [name | --brand "#hex" --accent "#hex" --mode dark|light]   designed colour: presets, or a full palette (ground, surfaces, text, accent, ramps) from your colours
-  mr guide [floor|layout|pictures|narration|motion|libraries|design|reel]   the craft guides: what every video is held to, and how to lay one out, picture it, narrate it, move it, and use npm libraries in it
+  mr guide [film|floor|layout|pictures|narration|motion|libraries|design|reel]   the craft guides: what every video is held to, and how to lay one out, picture it, narrate it, move it, and use npm libraries in it
   mr stock "<what you want>" [--kind photo|video] [--aspect 9:16] [--dir .]   a real photo or clip saved to assets/ with its credit (needs PIXABAY_API_KEY)
   mr init <dir> [--force] [--no-skill]   a code-first video.tsx project
   mr schema [--output composition.schema.json]   the JSON Schema of a canvas of layers

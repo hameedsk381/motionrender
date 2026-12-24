@@ -69,7 +69,7 @@ export function Create({ initialKind, initialPrompt, initialFrom }: { initialKin
 
   // AI Creative Engine & Custom BYOK Gateway
   const [modelPreset, setModelPreset] = useState<string>(() => {
-    try { return (localStorage.getItem('ove-model-preset') || 'auto').replace('qwen2.5-72b', 'qwen3.8-27b'); } catch { return 'auto'; }
+    try { return localStorage.getItem('ove-model-preset') === 'custom' ? 'custom' : 'auto'; } catch { return 'auto'; }
   });
   const [customModel] = useState<string>(() => {
     try { return localStorage.getItem('ove-custom-model') || ''; } catch { return ''; }
@@ -82,7 +82,6 @@ export function Create({ initialKind, initialPrompt, initialFrom }: { initialKin
   });
   // On a hosted service the operator's gateway does the work, so a stored "custom gateway" preference
   // behaves as Auto there; bring-your-own-key stays a local-machine feature.
-  const effectivePreset = hostMode === 'hosted' && modelPreset === 'custom' ? 'auto' : modelPreset;
 
   // Brand scraping
   const [urlInput, setUrlInput] = useState('');
@@ -224,14 +223,11 @@ export function Create({ initialKind, initialPrompt, initialFrom }: { initialKin
         };
       }
 
-      // Model & Custom Gateway Config. On a hosted service only a model choice is sent — the gateway
-      // endpoint and key are always the operator's (the API strips anything else anyway).
+      // On a hosted service the person's saved AI connection decides, so nothing about the model is sent.
       if (hostMode !== 'hosted' && modelPreset === 'custom') {
         if (customModel.trim()) body.model = customModel.trim();
         if (customBaseUrl.trim()) body.baseUrl = customBaseUrl.trim();
         if (customApiKey.trim()) body.apiKey = customApiKey.trim();
-      } else if (effectivePreset !== 'auto') {
-        body.model = effectivePreset;
       }
 
       try {
@@ -704,25 +700,24 @@ export function Create({ initialKind, initialPrompt, initialFrom }: { initialKin
             <section className="create-section">
               <div className="create-section-head">
                 <div>
-                  <h2>AI Service & Overrides</h2>
-                  <p>Choose the model provider and exact frame overrides.</p>
+                  <h2>AI model</h2>
+                  <p>Which AI writes this video.</p>
                 </div>
               </div>
+              {hostMode === 'hosted' ? (
+                <p>{connection.state?.settings ? <>This video is made with <b>{connection.state.settings.model}</b>. </> : null}<a href="#/settings" style={{ textDecoration: 'underline' }}>Change your AI model in Settings</a></p>
+              ) : (
               <div className="create-models">
                 {[
-                  { id: 'auto', name: 'Automatic', desc: 'Chooses for you', badge: 'Recommended' },
-                  { id: 'claude-3-7-sonnet', name: 'Claude 3.7 Sonnet', desc: 'Anthropic', badge: 'Quality' },
-                  { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash', desc: 'Google', badge: 'Fast' },
-                  { id: 'deepseek-r1', name: 'DeepSeek R1', desc: 'Reasoning', badge: 'Reasoning' },
-                  { id: 'qwen3.8-27b', name: 'Qwen 3.8 27B', desc: 'Reliable all-rounder', badge: 'Stable' },
-                  { id: 'gpt-4o', name: 'GPT-4o', desc: 'OpenAI', badge: 'Multimodal' },
+                  { id: 'auto', name: 'Automatic', desc: 'The AI this studio is set up with' },
+                  { id: 'custom', name: 'My own service', desc: customModel || 'Set it up in Settings first' },
                 ].map(model => (
-                  <button key={model.id} type="button" className={`create-model ${effectivePreset === model.id ? 'on' : ''}`} onClick={() => setModelPreset(model.id)}>
+                  <button key={model.id} type="button" disabled={model.id === 'custom' && !customModel} className={`create-model ${modelPreset === model.id ? 'on' : ''}`} onClick={() => setModelPreset(model.id)}>
                     <span><b>{model.name}</b><small>{model.desc}</small></span>
-                    <em>{model.badge}</em>
                   </button>
                 ))}
               </div>
+              )}
             </section>
           ) : null}
 

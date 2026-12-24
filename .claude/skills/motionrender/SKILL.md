@@ -11,7 +11,7 @@ This is the entry-point skill for OVE: start here, choose the route below, and l
 
 ## Choose the route first
 
-**Default for a video about a topic: code-first.** Write a `video.tsx` (the `ove-react-video` skill, and `mr guide layout`) so the layout, colours and type are made for this content. MotionRender makes custom films: there are no ready-made scenes, blocks or templates to assemble one from.
+**Default for a video about a topic: code-first.** Write a `video.tsx` (the `ove-react-video` skill, and `mr guide layout`) so the layout, colours and type are made for this content. MotionRender makes custom films: there are no ready-made scenes, blocks or templates to assemble one from. Read `mr guide film` first: how to build one around a single object, with words that are part of the picture.
 
 
 Before composing anything, decide *how* this video gets made, in one step: run `ove ai capabilities` (machine-readable with `--json`) and pick the route that fits the brief. Write a full composition, or React code when the brief needs motion graphics.

@@ -40,23 +40,23 @@ describe('VercelAiProvider', () => {
     expect(provider.driver).toBe('openai');
   });
 
-  it('initializes Google Gemini with gemini-2.0-flash default', () => {
+  it('initializes Google Gemini with gemini-4-carbon default', () => {
     const provider = new VercelAiProvider({
       provider: 'google',
       apiKey: 'gemini-key',
     });
     expect(provider.id).toBe('google');
-    expect(provider.model).toBe('gemini-2.0-flash');
+    expect(provider.model).toBe('gemini-4-carbon');
     expect(provider.driver).toBe('google');
   });
 
-  it('initializes Anthropic with claude-3-7-sonnet default', () => {
+  it('initializes Anthropic with claude-opus-5-6 default', () => {
     const provider = new VercelAiProvider({
       provider: 'anthropic',
       apiKey: 'sk-ant-test',
     });
     expect(provider.id).toBe('anthropic');
-    expect(provider.model).toBe('claude-3-7-sonnet-20250219');
+    expect(provider.model).toBe('claude-opus-5-6');
     expect(provider.driver).toBe('anthropic');
   });
 
@@ -80,7 +80,7 @@ describe('VercelAiProvider', () => {
   });
 
   it('createProvider automatically infers provider from model or baseUrl', () => {
-    const fromGeminiModel = createProvider({ model: 'gemini-2.0-flash', apiKey: 'g-key' });
+    const fromGeminiModel = createProvider({ model: 'gemini-4-carbon', apiKey: 'g-key' });
     expect(fromGeminiModel).toBeInstanceOf(VercelAiProvider);
     expect(fromGeminiModel.id).toBe('gemini');
 

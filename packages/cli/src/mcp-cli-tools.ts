@@ -9,7 +9,7 @@ export const CLI_TOOLS = [
   {
     name: 'motionrender_guide',
     description: 'Reads one of the house guides. Without a name it lists them. "floor" is what every video is held to; others: design, layout, motion, narration, pictures, reel, libraries. Read the relevant one before writing a video.',
-    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Guide name, e.g. floor, design, layout, motion, reel. Omit to list them.' } } },
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Guide name, e.g. film (how to make one that is not a template), floor, design, layout, motion, reel. Omit to list them.' } } },
   },
   {
     name: 'motionrender_palette',

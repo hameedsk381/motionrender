@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { request } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -81,5 +81,33 @@ describe('each person connects their own AI', () => {
     expect((await ann.post('/api/compose', { brief: 'A launch video', kind: 'reel', provider: 'openai', apiKey: 'x', baseUrl: 'http://10.0.0.1' })).status).toBe(202);
     await ann.post('/api/ai-settings/clear');
     expect((await ann.get('/api/ai-settings')).json.settings).toBeNull();
+  });
+
+  it('says whether a connection is good enough for films, and lists its models, without ever showing the key', async () => {
+    const eve = new Client(); await eve.post('/api/auth/signup', { email: 'eve@example.com', password });
+    const providers = (await eve.get('/api/ai-settings')).json.providers;
+    for (const provider of providers) if (provider.films.length) expect(provider.films, provider.id).toContain(provider.model);
+    let headers: Record<string, string> = {};
+    const key = 'gsk_live_secret1234', reply = (content: string) => new Response(JSON.stringify({ id: 'x', object: 'chat.completion', created: 1, model: 'm', choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }), { headers: { 'content-type': 'application/json', ...headers } });
+    let small = true, colour = 'Red';
+    vi.stubGlobal('fetch', async (url: any, init: any) => {
+      if (String(url).endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'openai/gpt-oss-120b' }, { id: 'whisper-large-v3' }] }));
+      const body = JSON.parse(init.body); if (JSON.stringify(body.messages).includes('image_url')) return reply(colour);
+      return small && (body.max_tokens ?? body.max_completion_tokens) > 8000 ? new Response(JSON.stringify({ error: { message: 'Request too large: Limit 8000, Requested 12010' } }), { status: 413, headers: { 'content-type': 'application/json' } }) : reply('OK');
+    });
+    try {
+      const body = { provider: 'groq', model: 'openai/gpt-oss-120b', apiKey: key };
+      expect((await eve.post('/api/ai-settings/test', body)).json).toEqual({ ok: true, sees: true, limit: 8000 });
+      small = false; headers = { 'x-ratelimit-limit-tokens': '8000' };                     // Groq answers, and only its headers say how small the plan is
+      expect((await eve.post('/api/ai-settings/test', body)).json).toEqual({ ok: true, sees: true, limit: 8000 });
+      headers = { 'x-ratelimit-limit-tokens': '300000' }; colour = 'I cannot see pictures';
+      expect((await eve.post('/api/ai-settings/test', body)).json).toEqual({ ok: true, sees: false });
+      expect((await eve.post('/api/ai-settings/models', { provider: 'groq', apiKey: key })).json).toEqual({ models: ['openai/gpt-oss-120b'] });
+      vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: { message: `Bad key ${key}` } }), { status: 401, headers: { 'content-type': 'application/json' } }));
+      const refused = await eve.post('/api/ai-settings/test', body); expect(refused.json.ok).toBe(false); expect(refused.text).not.toContain('secret1234');
+    } finally { vi.unstubAllGlobals(); }
+    // A saved key is not sent to an address it was not saved with.
+    await eve.post('/api/ai-settings', { provider: 'groq', model: 'openai/gpt-oss-120b', apiKey: key });
+    expect((await eve.post('/api/ai-settings/models', { provider: 'groq', baseUrl: 'https://example.com/v1' })).json.error).toMatch(/Enter your API key/);
   });
 });

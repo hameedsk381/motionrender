@@ -25,6 +25,8 @@ export type ChatOptions = {
   model?: string;
   /** How many times the SDK retries a failed request (default 2). Rotation sets 0 so a spent model is left at once. */
   maxRetries?: number;
+  /** Told the plan's allowance of tokens a minute, when the provider says what it is (in a refusal, or in the reply's headers). */
+  onLimit?: (tokensPerMinute: number) => void;
 };
 export type ImageOptions = { size?: string; signal?: AbortSignal };
 export type ImageResult = { data: Uint8Array; extension: string };
@@ -41,6 +43,8 @@ export type AiProvider = {
   baseUrl: string;
   /** The credential this provider sends with each request, when one is needed: present to check, never to display. */
   apiKey?: string;
+  /** The key was handed in for this provider (a person's own), not read from the operator's environment. */
+  ownKey?: boolean;
   chat(messages: ChatMessage[], options?: ChatOptions): Promise<string>;
   image?(prompt: string, options?: ImageOptions): Promise<ImageResult>;
   speak?(text: string, options?: SpeakOptions): Promise<AudioResult>;
@@ -75,8 +79,8 @@ export function providerVision(provider: AiProvider): boolean {
   // The gateway routes by task and its vision preferences are image models, so image content is safe to send.
   if (provider.id === 'freellmapi') return true;
   if (provider.id === 'anthropic' || provider.id === 'claude' || provider.id === 'google' || provider.id === 'gemini') return true;
-  if (provider.id === 'openai') return /gpt-4|gpt-5|o1|o3|o4/i.test(provider.model);
-  if (provider.id === 'groq') return /vision|-vl|llama-4|maverick|scout/i.test(provider.model);
+  if (provider.id === 'openai') return /gpt-[4-9]|\bo[134]\b/i.test(provider.model);
+  if (provider.id === 'groq') return /vision|-vl|llama-4|maverick|scout|qwen3\.8/i.test(provider.model);
   if (provider.id === 'nvidia' || provider.id === 'nim') return /vision|-vl|llava|vila|pixstral/i.test(provider.model);
   // A provider this file does not know (a caller's fake, a private gateway) is tried with images: only the vendors whose
   // text-only models were actually seen rejecting image content are refused here.
@@ -89,9 +93,59 @@ export function providerVision(provider: AiProvider): boolean {
  */
 export function visionProvider(provider: AiProvider): AiProvider | undefined {
   if (providerVision(provider)) return provider;
-  const gatewayKey = process.env.FREELLMAPI_API_KEY || process.env.FREELLMAPI_KEY;
-  if (!gatewayKey || provider.id === 'freellmapi') return undefined;
-  return createProvider({ provider: 'freellmapi', model: 'auto' });
+  const eyes: AiProvider[] = [];
+  // A person who brought their own key chose where their work goes: their frames are never sent to the operator's gateway.
+  if (!provider.ownKey && (process.env.FREELLMAPI_API_KEY || process.env.FREELLMAPI_KEY) && provider.id !== 'freellmapi') eyes.push(createProvider({ provider: 'freellmapi', model: 'auto' }));
+  // Groq's own model that reads pictures, on the key the build already uses.
+  if (provider.id === 'groq') eyes.push(createProvider({ provider: 'groq', model: GROQ_VISION, apiKey: (provider as { apiKey?: string }).apiKey, baseUrl: provider.baseUrl || undefined }));
+  return eyes.length > 1 ? firstToAnswer(eyes) : eyes[0];
+}
+
+/** Asks each provider in turn until one answers: a gateway that is down must not leave the art director blind. */
+function firstToAnswer(providers: AiProvider[]): AiProvider {
+  return new Proxy(providers[0]!, {
+    get(target, key, receiver) {
+      if (key !== 'chat') return Reflect.get(target, key, receiver);
+      return async (messages: ChatMessage[], options?: ChatOptions) => {
+        let last: unknown;
+        for (const provider of providers) {
+          try { return await provider.chat(messages, options); }
+          catch (error) { if (options?.signal?.aborted) throw error; last = error; }
+        }
+        throw last;
+      };
+    },
+  });
+}
+
+/** What went wrong, in words. The SDK leaves the message empty when a provider's error is not in the shape it expects, which used to show people nothing. */
+export function errorText(error: unknown): string {
+  const { message, responseBody, statusCode } = (error ?? {}) as { message?: string; responseBody?: string; statusCode?: number };
+  if (message?.trim()) return message;
+  let inner = '';
+  try { const body = JSON.parse(responseBody ?? '') as { error?: { message?: unknown } | string; message?: unknown }; inner = String((typeof body.error === 'object' ? body.error?.message : body.error) ?? body.message ?? ''); } catch { inner = (responseBody ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); }
+  return inner.slice(0, 500) || (statusCode ? `The provider answered with error ${statusCode}` : 'The provider did not say what went wrong');
+}
+
+/** False for the model families that answer a request with a temperature in it with an error. */
+export const takesTemperature = (provider: string, model: string): boolean =>
+  !(provider === 'anthropic' || provider === 'claude' || /(^|\/)claude-/i.test(model) || /(^|\/)(gpt-[5-9]|o\d)/i.test(model));
+
+/** Speech, picture, embedding and moderation models, which a provider lists beside the ones that write. */
+const notForWriting = /embed|whisper|tts|speech|orpheus|transcri|audio|realtime|live|image|imagen|banana|dall-e|sora|veo|lyria|moderation|guard|safety|safeguard|rerank|computer-use|robotics|:batch$|-batch$/i;
+/** The models a key can use, as its provider lists them now. A name typed into a list here would be out of date in months. */
+export async function listModels(config: { provider: string; apiKey: string; baseUrl?: string; signal?: AbortSignal }): Promise<string[]> {
+  const { baseUrl } = new VercelAiProvider({ provider: config.provider, apiKey: config.apiKey, baseUrl: config.baseUrl, model: '-' });
+  const google = config.provider === 'google', base = baseUrl || 'https://generativelanguage.googleapis.com/v1beta';
+  const headers: Record<string, string> = config.provider === 'anthropic' ? { 'x-api-key': config.apiKey, 'anthropic-version': '2023-06-01' } : google ? { 'x-goog-api-key': config.apiKey } : { authorization: `Bearer ${config.apiKey}` };
+  // No redirects: a custom address was checked before this, and where it points to was not.
+  const reply = await fetch(`${base}/models${google ? '?pageSize=1000' : config.provider === 'anthropic' ? '?limit=1000' : ''}`, { headers, redirect: 'error', signal: config.signal ?? AbortSignal.timeout(20_000) });
+  if (!reply.ok) throw new Error(reply.status === 401 || reply.status === 403 || /api.?key/i.test(await reply.text().catch(() => '')) ? 'The provider did not accept this API key' : `The provider could not list its models (it answered ${reply.status})`);
+  const body = await reply.json() as { data?: { id?: unknown }[]; models?: { name?: unknown; supportedGenerationMethods?: string[] }[] };
+  const names = google
+    ? (body.models ?? []).filter(model => model.supportedGenerationMethods?.includes('generateContent')).map(model => String(model.name ?? '').replace(/^models\//, ''))
+    : (body.data ?? []).map(model => String(model.id ?? ''));
+  return [...new Set(names.filter(name => name && name.length <= 200 && !notForWriting.test(name)))].sort();
 }
 
 const trimSlash = (url: string) => url.replace(/\/+$/, '');
@@ -313,20 +367,22 @@ export class VercelAiProvider implements AiProvider {
   driver: 'openai' | 'anthropic' | 'google' | 'groq';
   imageModel: string;
   transcriptionModel: string;
+  ownKey: boolean;
 
   constructor(config: ProviderConfig = {}) {
+    this.ownKey = Boolean(config.apiKey);
     const rawId = (config.provider || process.env.OVE_AI_PROVIDER || defaultProviderId()).toLowerCase();
     this.id = rawId;
 
     if (rawId === 'anthropic' || rawId === 'claude') {
       this.driver = 'anthropic';
       this.apiKey = config.apiKey || process.env.OVE_AI_API_KEY || process.env.ANTHROPIC_API_KEY || '';
-      this.model = config.model || process.env.OVE_AI_MODEL || 'claude-3-7-sonnet-20250219';
+      this.model = config.model || process.env.OVE_AI_MODEL || 'claude-opus-5-6';
       this.baseUrl = trimSlash((config.baseUrl ?? process.env.OVE_AI_BASE_URL) || 'https://api.anthropic.com/v1');
     } else if (rawId === 'google' || rawId === 'gemini') {
       this.driver = 'google';
       this.apiKey = config.apiKey || process.env.OVE_AI_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || '';
-      this.model = config.model || process.env.OVE_AI_MODEL || 'gemini-2.0-flash';
+      this.model = config.model || process.env.OVE_AI_MODEL || 'gemini-4-carbon';
       this.baseUrl = trimSlash(config.baseUrl ?? process.env.OVE_AI_BASE_URL ?? '');
     } else if (rawId === 'groq') {
       this.driver = 'groq';
@@ -352,12 +408,12 @@ export class VercelAiProvider implements AiProvider {
       if (rawId === 'openrouter') {
         this.apiKey = this.apiKey || process.env.OPENROUTER_API_KEY || '';
         this.baseUrl = this.baseUrl || 'https://openrouter.ai/api/v1';
-        this.model = config.model || process.env.OVE_AI_MODEL || 'anthropic/claude-3.7-sonnet';
+        this.model = config.model || process.env.OVE_AI_MODEL || 'anthropic/claude-opus-5.6';
       } else if (rawId === 'litellm') {
         this.baseUrl = this.baseUrl || process.env.LITELLM_BASE_URL || 'http://localhost:4000/v1';
-        this.model = config.model || process.env.OVE_AI_MODEL || 'claude-3-7-sonnet';
+        this.model = config.model || process.env.OVE_AI_MODEL || 'claude-opus-5-6';
       } else {
-        this.model = config.model || process.env.OVE_AI_MODEL || 'gpt-4o';
+        this.model = config.model || process.env.OVE_AI_MODEL || 'gpt-6.3-astra';
         if (!this.baseUrl) this.baseUrl = 'https://api.openai.com/v1';
       }
     }
@@ -460,15 +516,25 @@ export class VercelAiProvider implements AiProvider {
       coreMessages.push({ role: 'user', content: 'Generate the JSON now.' });
     }
 
-    const run = (maxOutputTokens: number) => generateText({
+    // Current Claude and GPT models refuse a request that sets the temperature. One this file does not know is asked again without it.
+    let warm = takesTemperature(this.id, model);
+    const ask = (maxOutputTokens: number) => generateText({
       model: this.resolveModelInstance(model),
       system: system || undefined,
       messages: coreMessages,
-      temperature: options.temperature ?? 0.4,
+      ...(warm ? { temperature: options.temperature ?? 0.4 } : {}),
       maxOutputTokens,
       abortSignal: timeoutSignal(options.signal),
       maxRetries: options.maxRetries ?? 2,
     });
+    const run = async (maxOutputTokens: number) => {
+      try { return await ask(maxOutputTokens); }
+      catch (error) {
+        if (!warm || !/temperature/i.test(errorText(error))) throw error;
+        warm = false;
+        return ask(maxOutputTokens);
+      }
+    };
     // A reply cut off by the output limit is never usable JSON. Models that reason before they answer spend part of the limit
     // thinking, so a cap that suits a plain model truncates them mid-answer: most of this pipeline's failures on one model were
     // exactly that. When the model reports it ran out of room, ask again with twice as much, up to a ceiling.
@@ -480,15 +546,18 @@ export class VercelAiProvider implements AiProvider {
     const call = async (wanted: number) => {
       try { return { result: await run(wanted), used: wanted }; }
       catch (error) {
-        const found = /Limit (\d+), Requested (\d+)/.exec(String((error as Error)?.message ?? ''));
+        const found = /Limit (\d+), Requested (\d+)/.exec(errorText(error));
         if (!found) throw error;
+        options.onLimit?.(Number(found[1]));
         const prompt = Number(found[2]) - wanted, room = Math.floor((Number(found[1]) - prompt) * 0.95);
-        if (room < 1000) throw new Error(`${String((error as Error).message).split('\n')[0]} The prompt alone is about ${prompt} tokens, which leaves too little room to answer: send less, or use a plan with a higher limit.`);
+        if (room < 1000) throw new Error(`${errorText(error).split('\n')[0]} The prompt alone is about ${prompt} tokens, which leaves too little room to answer: send less, or use a plan with a higher limit.`);
         if (room >= wanted) throw error;
         return { result: await run(room), used: room };
       }
     };
     let { result, used } = await call(budget);
+    const allowance = Number(result.response?.headers?.['x-ratelimit-limit-tokens']);
+    if (allowance > 0) options.onLimit?.(allowance);
     const capped = used < budget;                                // the provider named a limit: asking for more would be refused again
     for (let retry = 1; result.finishReason === 'length' && !capped && retry <= 2 && used < maxOutputCeiling; retry++) {
       const next = Math.min(used * 2, maxOutputCeiling);
@@ -663,6 +732,8 @@ export function defaultProviderId(): 'groq' | 'freellmapi' {
 /** True for a rate or quota limit: waiting a few seconds, which the SDK already does, will not clear it. */
 export const isRateLimit = (error: unknown) => /rate.?limit|\b429\b|too many requests|quota|tokens per (day|minute)/i.test(error instanceof Error ? error.message : String(error));
 
+/** The Groq model that reads pictures. */
+export const GROQ_VISION = 'qwen/qwen3.8-27b';
 /** Groq chat models, best first. Each has its own token allowance, so one running out leaves the others. OVE_AI_GROQ_MODELS (comma separated) replaces the list; "off" turns rotation off. */
 export const GROQ_ROTATION = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b'];
 
@@ -717,6 +788,8 @@ export function withModelRotation(primary: AiProvider, models: string[], { waits
                 console.warn(`${model} cannot take a request this large on this plan; ${next}.`);
                 continue;
               }
+              // A small model can spend its whole allowance thinking and answer nothing: ask the next one, or the same one again.
+              if (/returned no text/i.test(text)) { last = error; soonest = Math.min(soonest, 20_000); console.warn(`${model} gave an empty answer; ${next}.`); continue; }
               if (!isRateLimit(error) && !unusable) throw error;
               last = error;
               if (unusable) resting.set(model, Date.now() + 24 * 3600_000);
@@ -727,7 +800,7 @@ export function withModelRotation(primary: AiProvider, models: string[], { waits
           }
           if (isTooLarge(last)) throw new Error(`This request is too large for every model this key can use on its plan. Use a plan with a higher limit, or another provider (--provider). The last answer was: ${(last as Error).message}`);
           if (round >= waits || soonest > longestWait) throw last;
-          console.warn(`Every model is at its limit for this minute; waiting ${Math.ceil(soonest / 1000) + 1} s and trying again.`);
+          console.warn(`No model could answer just now; waiting ${Math.ceil(soonest / 1000) + 1} s and trying again.`);
           await sleep(soonest + 1000, options?.signal);
         }
       };

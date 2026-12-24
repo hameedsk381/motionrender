@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { endsEarly, inventedClaims, runVideoAgent, writeDirection, type AiProvider, type ChatMessage } from '@ove/ai';
+import { codeSlips, endsEarly, withModelRotation, inventedClaims, runVideoAgent, writeDirection, type AiProvider, type ChatMessage } from '@ove/ai';
 
 const fake = (replies: string[]) => {
   const seen: ChatMessage[][] = [];
@@ -51,5 +51,54 @@ describe('figures nobody gave', () => {
     expect(stubborn.direction!.structure[0]!.idea).not.toContain('19.99');
     const given = await writeDirection(fake([priced]).provider, { brief, known: 'It costs $19.99', width: 1920, height: 1080, fps: 30, durationSeconds: 15 });
     expect(given.direction!.structure[0]!.idea).toContain('$19.99');
+  });
+});
+
+// A second real run (2026-12-24): twelve sounds at once, an offer nobody made, and small drawings on an empty ground that nobody told the model about.
+describe('mistakes that build without a word', () => {
+  it('names a sound cue timed with a prop that does not exist', () => {
+    expect(codeSlips('<Audio key={i} src={s.src} frame={s.frame} volume={0.5} />', brief)).toMatch(/no "frame" prop.*Sequence from/);
+    expect(codeSlips('<Sequence from={48} durationInFrames={30}><Audio src="sfx:thump" volume={0.6} /></Sequence>', brief)).toBeUndefined();
+  });
+
+  it('finds offers without a number, and leaves the ones the brief makes', () => {
+    expect(codeSlips("const words = \"first cup's on us\";", brief)).toContain('on us');
+    expect(inventedClaims('Cancel anytime, free delivery', brief)).toEqual(['Cancel anytime', 'free delivery']);
+    expect(inventedClaims('Free delivery', 'Coffee with free delivery')).toEqual([]);
+    expect(inventedClaims('The light falls on us and the free hand pours', brief)).toEqual([]);
+  });
+
+  it('sends the review\'s advice back for a rewrite even when no critic can look', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ove-advice-'));
+    try {
+      const { seen, provider } = fake(['```tsx\n// small\n```', '```tsx\n// large\n```']); let checks = 0;
+      const blind: AiProvider = { ...provider, chat: async () => { throw new Error('down'); } };
+      const result = await runVideoAgent(provider, { brief, dir, direction: false, critiqueProvider: blind, critiqueFrames: async () => [{ label: '1', png: Buffer.from('x') }],
+        visualCheck: async () => ({ passed: true, report: '', ...(checks++ ? {} : { advice: ['The picture fills only about 34% of the usable height'] }) }) }, async (_source, output) => {
+        const { writeFile } = await import('node:fs/promises');
+        await writeFile(output, JSON.stringify({ version: '1.0', id: 'v', name: 'v', width: 64, height: 36, fps: 30, durationFrames: 30, scenes: [{ id: 's', name: 's', startFrame: 0, durationFrames: 30, layers: [] }] }));
+      });
+      expect(JSON.stringify(seen[1])).toContain('fills only about 34%');
+      expect(result.code).toContain('large'); expect(result.polished).toBe(1);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it('keeps the finished film when the rewrite cannot be asked for', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ove-keep-'));
+    try {
+      let calls = 0; const provider: AiProvider = { id: 'fake', model: 'm', baseUrl: '', chat: async () => { if (calls++) throw new Error('Request too large'); return '```tsx\n// first\n```'; } };
+      const result = await runVideoAgent(provider, { brief, dir, direction: false, critiqueFrames: async () => [{ label: '1', png: Buffer.from('x') }], critiqueProvider: { ...provider, chat: async () => { throw new Error('down'); } },
+        visualCheck: async () => ({ passed: true, report: '', advice: ['Too small'] }) }, async (_source, output) => {
+        const { writeFile } = await import('node:fs/promises');
+        await writeFile(output, JSON.stringify({ version: '1.0', id: 'v', name: 'v', width: 64, height: 36, fps: 30, durationFrames: 30, scenes: [{ id: 's', name: 's', startFrame: 0, durationFrames: 30, layers: [] }] }));
+      });
+      expect(result.code).toContain('first'); expect(result.polished).toBeUndefined();
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it('asks the next model when one answers with nothing', async () => {
+    const asked: unknown[] = []; const primary: AiProvider = { id: 'groq', model: 'a', baseUrl: '', chat: async (_messages, options) => { asked.push(options?.model); if (options?.model === 'a') throw new Error('groq via Vercel AI SDK returned no text'); return 'yes'; } };
+    expect(await withModelRotation(primary, ['a', 'b'], { sleep: async () => {} }).chat([{ role: 'user', content: 'x' }])).toBe('yes');
+    expect(asked).toEqual(['a', 'b']);
   });
 });

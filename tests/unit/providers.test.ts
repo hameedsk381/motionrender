@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { audioCacheKey, clearFreeLlmModelCache, concatWav, createProvider, inferChatTask, MockProvider, providerVision, VercelAiProvider, visionProvider, type AiProvider } from '@ove/ai';
+import { listModels, takesTemperature, audioCacheKey, clearFreeLlmModelCache, concatWav, createProvider, inferChatTask, MockProvider, providerVision, VercelAiProvider, visionProvider, type AiProvider } from '@ove/ai';
 
 // One integration layer: every network provider is VercelAiProvider (the Vercel AI SDK) with per-vendor driver and
 // defaults; the FreeLLMAPI task-aware routing is policy on top of it; the mock stays offline. Speech is the pluggable
@@ -51,13 +51,31 @@ describe('seeing images', () => {
     expect(providerVision(new MockProvider())).toBe(true);
   });
 
-  it('lends the operator gateway to a build model that cannot see, and only when the gateway has a key', () => {
-    const groq = createProvider({ provider: 'groq', apiKey: 'k', model: 'openai/gpt-oss-120b' });
-    expect(visionProvider(groq)).toBeUndefined();
+  it('looks with the operator gateway first, then with Groq\'s own model that reads pictures, so a gateway that is down does not leave it blind', async () => {
+    vi.stubEnv('GROQ_API_KEY', 'operator-key');
+    const groq = createProvider({ provider: 'groq', model: 'openai/gpt-oss-120b' });
+    expect(visionProvider(groq)).toMatchObject({ id: 'groq', model: 'qwen/qwen3.8-27b' });
     vi.stubEnv('FREELLMAPI_API_KEY', 'gateway-key');
     expect(visionProvider(groq)?.id).toBe('freellmapi');
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: any) => { asked.push(String(url?.url ?? url)); return String(url?.url ?? url).includes('groq.com') ? replyEnding('seen', 'stop') : new Response('404 page not found', { status: 404 }); });
+    expect(await visionProvider(groq)!.chat([{ role: 'user', content: 'look' }], { task: 'vision' })).toBe('seen');
+    expect(asked.at(-1)).toContain('groq.com'); expect(asked.length).toBeGreaterThan(1);
+    vi.unstubAllGlobals();
     const anthropic = createProvider({ provider: 'anthropic', apiKey: 'k' });
     expect(visionProvider(anthropic)).toBe(anthropic);
+  });
+
+  it('never sends the pictures of a person who brought their own key to the operator\'s gateway', async () => {
+    vi.stubEnv('FREELLMAPI_API_KEY', 'gateway-key');
+    const theirs = createProvider({ provider: 'groq', apiKey: 'their-key', model: 'openai/gpt-oss-120b' }), eyes = visionProvider(theirs)!;
+    expect(eyes).toMatchObject({ id: 'groq', apiKey: 'their-key' });
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: any) => { asked.push(new URL(String(url?.url ?? url)).host); return new Response('down', { status: 404 }); });
+    await expect(eyes.chat([{ role: 'user', content: 'look' }], { task: 'vision', maxRetries: 0 })).rejects.toThrow();
+    expect([...new Set(asked)]).toEqual(['api.groq.com']);
+    vi.unstubAllGlobals();
+    expect(visionProvider(createProvider({ provider: 'nvidia', apiKey: 'their-key', model: 'text-only' }))).toBeUndefined();
   });
 });
 
@@ -103,12 +121,12 @@ describe('createProvider routing', () => {
   it('routes every network id through the Vercel AI SDK with per-vendor defaults', () => {
     const cases: { config: Record<string, string>; id: string; model: string; baseUrl: string; driver: VercelAiProvider['driver'] }[] = [
       { config: { provider: 'groq', apiKey: 'gsk' }, id: 'groq', model: 'openai/gpt-oss-120b', baseUrl: 'https://api.groq.com/openai/v1', driver: 'groq' },
-      { config: { provider: 'anthropic', apiKey: 'sk-ant' }, id: 'anthropic', model: 'claude-3-7-sonnet-20250219', baseUrl: 'https://api.anthropic.com/v1', driver: 'anthropic' },
+      { config: { provider: 'anthropic', apiKey: 'sk-ant' }, id: 'anthropic', model: 'claude-opus-5-6', baseUrl: 'https://api.anthropic.com/v1', driver: 'anthropic' },
       { config: { provider: 'nvidia', apiKey: 'nvapi' }, id: 'nvidia', model: 'nvidia/nemotron-3.5-bolt-e4b', baseUrl: 'https://integrate.api.nvidia.com/v1', driver: 'openai' },
       { config: { provider: 'freellmapi', apiKey: 'k', baseUrl: 'http://localhost:3001/v1' }, id: 'freellmapi', model: 'auto', baseUrl: 'http://localhost:3001/v1', driver: 'openai' },
-      { config: { provider: 'openai', apiKey: 'sk' }, id: 'openai', model: 'gpt-4o', baseUrl: 'https://api.openai.com/v1', driver: 'openai' },
-      { config: { provider: 'openrouter', apiKey: 'sk-or' }, id: 'openrouter', model: 'anthropic/claude-3.7-sonnet', baseUrl: 'https://openrouter.ai/api/v1', driver: 'openai' },
-      { config: { provider: 'litellm', apiKey: 'sk' }, id: 'litellm', model: 'claude-3-7-sonnet', baseUrl: 'http://localhost:4000/v1', driver: 'openai' },
+      { config: { provider: 'openai', apiKey: 'sk' }, id: 'openai', model: 'gpt-6.3-astra', baseUrl: 'https://api.openai.com/v1', driver: 'openai' },
+      { config: { provider: 'openrouter', apiKey: 'sk-or' }, id: 'openrouter', model: 'anthropic/claude-opus-5.6', baseUrl: 'https://openrouter.ai/api/v1', driver: 'openai' },
+      { config: { provider: 'litellm', apiKey: 'sk' }, id: 'litellm', model: 'claude-opus-5-6', baseUrl: 'http://localhost:4000/v1', driver: 'openai' },
     ];
     for (const { config, id, model, baseUrl, driver } of cases) {
       const provider = createProvider(config as any) as VercelAiProvider;
@@ -123,7 +141,7 @@ describe('createProvider routing', () => {
   it('keeps the mock offline and the inference rules working', () => {
     expect(createProvider({ provider: 'mock' })).toBeInstanceOf(MockProvider);
     expect(createProvider({ baseUrl: 'https://my-vllm.internal/v1', apiKey: 'k', model: 'qwen-2.5-coder' }).id).toBe('custom');
-    expect(createProvider({ model: 'gemini-2.0-flash', apiKey: 'g' }).id).toBe('gemini');
+    expect(createProvider({ model: 'gemini-4-carbon', apiKey: 'g' }).id).toBe('gemini');
     expect(createProvider({ baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'k' }).id).toBe('openrouter');
   });
 
@@ -327,5 +345,34 @@ describe('WAV joining', () => {
     expect(view.getUint32(40, true)).toBe(8);
     expect(view.getUint32(4, true)).toBe(44);
     expect(() => concatWav([wav([1]), wav([1], 48000)])).toThrow(/different audio formats/);
+  });
+});
+
+describe('models a person connects with their own key', () => {
+  it('leaves the temperature out for the families that refuse it, and drops it when a model it does not know does', async () => {
+    for (const [provider, model] of [['anthropic', 'claude-opus-5-6'], ['openai', 'gpt-6.3-astra'], ['openrouter', 'anthropic/claude-opus-5.6'], ['openrouter', 'openai/gpt-6.2-sol']] as const) expect(takesTemperature(provider, model), model).toBe(false);
+    for (const [provider, model] of [['groq', 'openai/gpt-oss-120b'], ['google', 'gemini-4-carbon'], ['openai', 'gpt-4o']] as const) expect(takesTemperature(provider, model), model).toBe(true);
+    const sent: any[] = [];
+    vi.stubGlobal('fetch', async (_url: any, init: any) => { const body = JSON.parse(init.body); sent.push(body); return 'temperature' in body ? new Response(JSON.stringify({ error: { message: 'Unsupported parameter: temperature' } }), { status: 400, headers: { 'content-type': 'application/json' } }) : replyEnding('OK', 'stop'); });
+    expect(await createProvider({ provider: 'custom', apiKey: 'k', baseUrl: 'https://models.example.com/v1', model: 'new-thing' }).chat([{ role: 'user', content: 'hi' }], { maxRetries: 0 })).toBe('OK');
+    expect(sent.map(body => 'temperature' in body)).toEqual([true, false]);
+    vi.unstubAllGlobals();
+  });
+
+  it('lists what the key can use, without the models that do not write', async () => {
+    const asked: { url: string; headers: any; redirect: string }[] = [];
+    const answer = (body: unknown) => vi.stubGlobal('fetch', async (url: any, init: any) => { asked.push({ url: String(url), headers: init.headers, redirect: init.redirect }); return new Response(JSON.stringify(body), { status: 200 }); });
+    answer({ data: [{ id: 'whisper-large-v3' }, { id: 'openai/gpt-oss-120b' }, { id: 'text-embedding-3' }, { id: 'openai/gpt-oss-20b' }, { id: 'openai/gpt-oss-20b' }] });
+    expect(await listModels({ provider: 'groq', apiKey: 'k' })).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
+    answer({ models: [{ name: 'models/gemini-4-carbon', supportedGenerationMethods: ['generateContent'] }, { name: 'models/veo-9', supportedGenerationMethods: ['predictLongRunning'] }] });
+    expect(await listModels({ provider: 'google', apiKey: 'g' })).toEqual(['gemini-4-carbon']);
+    answer({ data: [{ id: 'claude-opus-5-6' }] });
+    expect(await listModels({ provider: 'anthropic', apiKey: 'a' })).toEqual(['claude-opus-5-6']);
+    expect(asked.map(call => new URL(call.url).host)).toEqual(['api.groq.com', 'generativelanguage.googleapis.com', 'api.anthropic.com']);
+    expect(asked[1]!.headers).toEqual({ 'x-goog-api-key': 'g' }); expect(asked[1]!.url).not.toContain('g='); expect(asked[2]!.headers['x-api-key']).toBe('a');
+    expect(asked.every(call => call.redirect === 'error')).toBe(true);
+    vi.stubGlobal('fetch', async () => new Response('no', { status: 401 }));
+    await expect(listModels({ provider: 'openai', apiKey: 'bad' })).rejects.toThrow(/did not accept this API key/);
+    vi.unstubAllGlobals();
   });
 });

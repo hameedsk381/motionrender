@@ -177,7 +177,7 @@ export function Settings() {
 
   // A custom AI service, for the rare person who brings their own key.
   const [modelPreset, setModelPreset] = useState(() => {
-    try { return (localStorage.getItem('ove-model-preset') || 'auto').replace('qwen2.5-72b', 'qwen3.8-27b'); } catch { return 'auto'; }
+    try { return localStorage.getItem('ove-model-preset') === 'custom' ? 'custom' : 'auto'; } catch { return 'auto'; }
   });
   const [customModel, setCustomModel] = useState(() => {
     try { return localStorage.getItem('ove-custom-model') || ''; } catch { return ''; }
@@ -243,10 +243,6 @@ export function Settings() {
               onChange={e => setModelPreset(e.target.value)}
             >
               <option value="auto">Automatic (recommended)</option>
-              <option value="claude-3-7-sonnet">Claude 3.7 Sonnet (Anthropic)</option>
-              <option value="deepseek-r1">DeepSeek-R1 (DeepSeek)</option>
-              <option value="qwen3.8-27b">Qwen 3.8 27B</option>
-              <option value="gpt-4o">GPT-4o (OpenAI)</option>
               <option value="custom">My own service (advanced)</option>
             </select>
           </div>
@@ -267,7 +263,7 @@ export function Settings() {
                 <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Model name</label>
                 <input
                   className="input"
-                  placeholder="anthropic/claude-3.7-sonnet, deepseek/deepseek-r1, or any model ID"
+                  placeholder="anthropic/claude-opus-5.6, or any model ID"
                   value={customModel}
                   onChange={e => setCustomModel(e.target.value)}
                 />

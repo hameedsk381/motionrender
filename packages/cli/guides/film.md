@@ -1,0 +1,70 @@
+# film: how to make one that could only be about this subject
+
+A template changes the name and stays the same film. A film starts from the subject. This page is what worked in MotionRender's own launch film (`showcase/launch-film` in the repository): a template falls apart, and its placeholder circle becomes a harbour lamp, a rising loaf, a bicycle wheel, and the dot of the i in the name. Take the method, never the pictures.
+
+## Before any code, write these five lines
+
+1. **The turn.** What does the viewer believe at the start, and what do they see at the end? ("A name is all that changes" → "each subject has its own film".) No turn, no film.
+2. **The object.** One thing that is on screen from the first frame to the last, and what it *is* in each beat. Choose it from the subject: a drop, a ticket, a key, a full stop.
+3. **The words.** For each line of copy, how it belongs to the picture (below).
+4. **The beat.** A tempo, and the frame each picture lands on.
+5. **The one frame** people will remember. Give it the most time to build.
+
+## Words are part of the picture
+
+Type set beside a drawing is a caption. Look for the physical way the words can be in the scene:
+
+- **An object is a letter.** The dough is the o of "Slow", and as it rises it pushes the other letters apart.
+- **The light shows them.** The lighthouse beam passes, and the line it crosses lights up.
+- **They lie on something.** "Made for your hill" is printed along the hill the bicycle climbs (`<textPath>` on the same curve as the ground).
+- **They are moved by what happens:** thrown aside, covered, weighed down, washed off.
+
+One such idea a beat. A line still has to be read: hold it still, whole and uncovered, for a second and a half or more.
+
+## Change scenes with the object, on the beat
+
+- Let the object fill the frame, change everything behind it while nothing can be seen, and let it shrink into the next picture. Or keep it still at the same place and size and change what it is: loaf to wheel.
+- Give the change a cause in the story: the lamp turns to face us and its light is the whole frame; the loaf spins until it is a wheel.
+- At 120 beats a minute a beat is 15 frames at 30 fps. Put `const BEAT = 15` at the top and time landings and changes in beats, not in frames that feel right. Sounds go on the same numbers.
+- Vary the pace: a quick run, then one thing alone and nearly still. Loud needs quiet.
+
+## Light, camera, blur
+
+- **One light.** Decide where it comes from; every shadow and highlight agrees with it. If it moves, they move.
+- **One camera.** Put the world in one group and move the group: `translate(screenX screenY) scale(zoom) translate(-worldX -worldY)`. Zoom by multiplying (`Math.exp(mix(Math.log(a), Math.log(b), p))`), or the end of a pull-back crawls. Start close on a detail and pull back to say where we are.
+- **Motion blur** is `motionBlur: { samples: 6, shutter: 180 }` in `config`. Turn it on when something travels fast (about 40 px a frame or more), spins or is thrown. Leave it off for calm films, charts, pixel art, stepped or paper-cut motion. It draws each frame several times, so a final render takes a few times longer; drafts and stills are always sharp.
+- **It needs true motion.** Blur looks between frames, so compute positions from the frame as a number. `Math.floor(frame / 3)` and similar steps do not blur.
+
+## The method, small enough to read
+
+One object, a beat clock, a hidden change, words that are part of the picture:
+
+```tsx
+import { AbsoluteFill, springValue, useCurrentFrame } from 'motionrender/react';
+
+export const config = { id: 'stop-go', width: 1920, height: 1080, fps: 30, durationInFrames: 120, background: '#0d1b2a', motionBlur: { samples: 6, shutter: 180 } };
+
+const BEAT = 15, mix = (a: number, b: number, p: number) => a + (b - a) * p;
+const ease = (v: number) => { const p = Math.min(1, Math.max(0, v)); return p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2; };
+
+// The object's whole life: a full stop, then everything, then the o of Go. Each move starts on a beat.
+const life = [{ at: 0, dur: 1, x: 1236, y: 648, r: 34 }, { at: BEAT * 3, dur: BEAT, x: 960, y: 540, r: 1200 }, { at: BEAT * 4, dur: BEAT, x: 1130, y: 540, r: 180 }];
+const object = (f: number) => life.slice(1).reduce((o, k) => { const p = ease((f - k.at) / k.dur); return { x: mix(o.x, k.x, p), y: mix(o.y, k.y, p), r: mix(o.r, k.r, p) }; }, life[0]!);
+
+export default function StopGo() {
+  const f = useCurrentFrame(), dot = object(f), covered = f >= BEAT * 4;   // the frame is all gold here, so the words can change unseen
+  const drop = 1 - springValue({ frame: f + 6, preset: 'bouncy' });
+  const type = { fontFamily: 'Manrope, sans-serif', fontWeight: 800, letterSpacing: -14, fill: '#f4f1ea', textAnchor: 'end' as const };
+  return <AbsoluteFill><svg width={1920} height={1080} viewBox="0 0 1920 1080">
+    {covered ? <text {...type} x={940} y={720} fontSize={560}>G</text> : <text {...type} x={1200} y={682} fontSize={320}>Stop</text>}
+    <circle cx={dot.x} cy={dot.y - drop * 300} r={dot.r} fill="#e0b13b" />
+  </svg></AbsoluteFill>;
+}
+```
+
+## Before you call it done
+
+- Cover the words. Can you still tell what it is about?
+- Swap in a competitor's name. If the film still works, it is a template: go back to the object.
+- Look at the frames between scenes, not only at the scenes: `mr make` draws a strip around each named cut.
+- Is every line whole and still for long enough, and does nothing pass over a name or a label?

@@ -557,6 +557,8 @@ input[type=range] { accent-color: var(--indigo); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .badge {
+  white-space: nowrap;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;

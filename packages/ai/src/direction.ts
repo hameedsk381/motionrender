@@ -142,17 +142,26 @@ function readTreatment(raw: unknown): DirectionTreatment | undefined {
 }
 
 const claims = /(?:[$€£₹]\s?\d[\d,.]*\d|[$€£₹]\s?\d)|\b\d[\d,.]*\s?%\s(?:off|discount|more|less|faster|cheaper|of (?:customers|users|people|teams))|\b\d[\d,.]*\s?(?:k|m|million|thousand)?\+?\s(?:happy\s)?(?:customers|users|subscribers|members|reviews|teams|companies)\b/gi;
+const promises = /\b(?:is|are|\w+['’]s)\s+on us\b|\bon the house\b|\bfree (?:delivery|shipping|returns|trial|sample|cup|bag|box|month|week|gift)\b|\bno (?:commitment|contract|strings)\b|\bcancel any\s?time\b|\bmoney[- ]back\b|\bguaranteed?\b/gi;
 const digits = (text: string) => (text.match(/\d[\d,.]*/g) ?? []).map(found => found.replace(/,/g, '').replace(/\.$/, ''));
 
-/** Prices, discounts and customer counts that neither the brief nor the known material gives: a model writes them as if they were true. */
+/** Offers and promises that the given material does not make ("first cup's on us", "cancel anytime"). */
+export const madeUpPromises = (text: string, known: string): string[] => {
+  const said = known.toLowerCase().replace(/\s+/g, ' ');
+  return [...new Set((text.match(promises) ?? []).map(found => found.trim()).filter(found => !said.includes(found.toLowerCase().replace(/\s+/g, ' '))))];
+};
+/** Prices, discounts, customer counts and offers that neither the brief nor the known material gives: a model writes them as if they were true. */
 export function inventedClaims(text: string, known: string): string[] {
   const given = new Set(digits(known));
-  return [...new Set((text.match(claims) ?? []).map(found => found.trim()).filter(found => !digits(found).every(number => given.has(number))))];
+  return [...new Set([
+    ...(text.match(claims) ?? []).map(found => found.trim()).filter(found => !digits(found).every(number => given.has(number))),
+    ...madeUpPromises(text, known),
+  ])];
 }
 const spoken = (direction: CreativeDirection) => [direction.concept, direction.treatment?.logline, direction.treatment?.signature, ...direction.structure.map(beat => beat.idea)].filter(Boolean).join('\n');
 /** The direction with every invented claim taken out, for when the model keeps one after being told. */
 function withoutClaims(direction: CreativeDirection, found: string[]): CreativeDirection {
-  const clean = (text: string) => found.reduce((out, claim) => out.split(claim).join('[a figure nobody gave: leave it out]'), text);
+  const clean = (text: string) => found.reduce((out, claim) => out.split(claim).join('[a claim nobody gave: leave it out]'), text);
   const t = direction.treatment;
   return { ...direction, concept: clean(direction.concept), structure: direction.structure.map(beat => ({ ...beat, idea: clean(beat.idea) })),
     ...(t ? { treatment: { ...t, ...(t.logline ? { logline: clean(t.logline) } : {}), ...(t.signature ? { signature: clean(t.signature) } : {}) } } : {}) };
@@ -235,8 +244,9 @@ ${describeStyleFamilies(options.brief)}
 - Through-line: name one thing that stays on screen from the first frame to the last and what it becomes in each beat (a full stop that turns into a sun, then a pupil, then the full stop again). Put it in "concept" and show its role in every beat's "idea".
 - Story fact: look for one true, concrete number or fact that creates the problem or the turn, and build the beats on it (a 250 g bag at 14 g a cup is 18 mornings, so the film is about day 19). Take it from the brief, from simple arithmetic on it, or from common knowledge about the subject. Never make up a price, an offer, a promise ("no commitment", "free delivery") or a figure about the product, the company or its customers; if nothing true fits, tell the story without a number.
 - Changes: say in each beat's "idea" how its picture becomes the next one, by an object turning into something (the flaps of a box open until they are the table), not by a cut, a fade or a wipe between unrelated pictures. A hard cut is a choice to use once, for a shock.
+- Words in the picture: say in each beat's "idea" how its words belong to the scene (an object stands in for a letter, a light passes and shows them, they are printed on the road, something pushes them apart), not set beside it as a caption.
 - Structure: 1 to 8 beats whose seconds add up to ${duration}; each beat is a concrete picture that shows the point without words, not a topic and not a card with a caption on it.
-- Sound: say what supports the cut — music, a specific effect, or silence.
+- Sound: say what supports the cut — music, a specific effect, or silence. Give a tempo in "motion" and let pictures land and change on its beats, with one quiet stretch between the busy ones.
 - "avoid": name the clichés this brief would most easily fall into, so the developer can steer clear.
 The video is ${options.width}x${options.height} at ${options.fps} fps, ${duration} s. It is built in React with CSS, SVG and canvas and rendered frame by frame, deterministically: design what that runtime can actually draw.
 ${brand}
@@ -275,7 +285,7 @@ export async function writeDirection(provider: AiProvider, options: DirectionOpt
     let { direction, problems } = readDirection(reply, options.durationSeconds);
     if (direction) {
       const invented = inventedClaims(spoken(direction), `${options.brief}\n${options.known ?? ''}`);
-      if (invented.length && attempt < maxAttempts) { last = `These figures are not in the brief, so they are made up: ${invented.join(', ')}. Take them out, and do not replace them with other prices, offers or numbers about the product.`; prior = { text, feedback: last }; continue; }
+      if (invented.length && attempt < maxAttempts) { last = `These claims are not in the brief, so they are made up: ${invented.join(', ')}. Take them out, and do not replace them with other prices, offers, promises or numbers about the product.`; prior = { text, feedback: last }; continue; }
       if (invented.length) direction = withoutClaims(direction, invented);
       const repeated = options.avoidShapes?.includes(directionShape(direction));
       if (!repeated) return { direction, problems: [] };
