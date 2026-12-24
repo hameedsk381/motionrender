@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { loadComposition, safeZoneBands, type Composition } from '@ove/core';
 import type { VideoContent } from '@ove/schema';
@@ -115,7 +115,7 @@ function scriptSection(content: VideoContent): string {
   return `\n## Script\nThis video's copy is fixed. Set these beats, in this order, with this timing and this wording: do not rewrite the on-screen lines, do not paraphrase the spoken narration, and never invent a figure, date, name or claim.\n${beats.join('\n')}\n`;
 }
 
-const agentSystemPrompt = (format: VideoFormat, width: number, height: number, durationFrames: number, fps: number, reelSafeZone?: boolean, brand?: BrandPack, direction?: CreativeDirection, content?: VideoContent) => {
+const agentSystemPrompt = (format: VideoFormat, width: number, height: number, durationFrames: number, fps: number, reelSafeZone?: boolean, brand?: BrandPack, direction?: CreativeDirection, content?: VideoContent, models: string[] = []) => {
   // The same insets the design review measures against, rather than percentages retyped here.
   const reelBands = reelSafeZone ? safeZoneBands(width, height) : [];
   const reelNote = reelBands.length
@@ -126,6 +126,8 @@ const agentSystemPrompt = (format: VideoFormat, width: number, height: number, d
     ? `\n## Creative direction\n${directionSection(direction)}\nRealize this direction. Where a specific detail cannot be built in this runtime, keep the concept and choose the closest buildable technique.\n`
     : '';
   const scriptNote = content ? scriptSection(content) : '';
+
+  const modelNote = models.length ? `\n## 3D objects in this project\n${models.map(model => `- ${model}`).join('\n')}\nMake one the film's main object if it is what the brief is about: \`import { Model } from 'motionrender/react'\`, then \`<Model src="${models[0]}" layer="front" studio={1} yaw={…} tilt={12} zoom={1.2} />\`. \`yaw\` (turn), \`tilt\` (look down on it, 90 is from above), \`zoom\`, \`light\`, \`left\`, \`top\`, \`width\` and \`height\` may be computed from the frame: turn it on the beat, tip it over, let it stand in for a letter. The default box is the whole video. It is drawn over your elements (\`layer="back"\`: under them, so leave the background off). Never name a model that is not in this list.\n` : '';
 
   return `You are a motion designer and creative developer. You own how this video's idea becomes pixels: composition, type, colour, motion, sound and pacing.
 ${directionNote}${scriptNote}
@@ -180,7 +182,7 @@ Write one complete, standalone, production-ready React video component file (\`v
    - Type is designed, not defaulted: set size, weight, tracking, line length and alignment deliberately, and let the type carry meaning where it can.
    - Keep the video recognisably one piece: one palette, one type system, one motion language, even as scenes change.
    - A scene must earn its place. If it shows nothing but decoration, cut it or make it say something.
-${reelNote}${brandNote}
+${reelNote}${brandNote}${modelNote}
 ## Output format
    - Output ONLY the clean TypeScript React source code.
    - Do NOT wrap it in conversational filler. Fenced code blocks (\`\`\`tsx ... \`\`\`) are accepted.`;
@@ -298,8 +300,10 @@ export async function runVideoAgent(
 
   // A long folder path used to eat the whole message: show the project's files by name, and enough of the error to act on.
   const readable = (text: string, max = 360) => text.split(dir).join('.').split(dir.split('\\').join('/')).join('.').replace(/\s+/g, ' ').trim().slice(0, max);
+  // A .glb someone put in the project's assets folder is there to be used; the model cannot make one itself.
+  const models = (await readdir(join(dir, 'assets')).catch(() => [] as string[])).filter(name => /^[\w. -]+\.glb$/i.test(name)).slice(0, 8).map(name => `assets/${name}`);
   const messages: ChatMessage[] = [
-    { role: 'system', content: agentSystemPrompt(format, width, height, durationFrames, fps, reelSafeZone, activeBrand, direction, options.content) },
+    { role: 'system', content: agentSystemPrompt(format, width, height, durationFrames, fps, reelSafeZone, activeBrand, direction, options.content, models) },
     {
       role: 'user',
       content: `Brief: "${activeBrief}"\n\n${direction ? 'Build the video the direction describes.' : 'Design the video this brief calls for.'}${options.content ? ' Its copy is the script above: use it as written.' : ''} Write the complete video.tsx file now.`

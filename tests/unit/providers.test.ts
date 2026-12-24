@@ -66,6 +66,16 @@ describe('seeing images', () => {
     expect(visionProvider(anthropic)).toBe(anthropic);
   });
 
+  it('looks with another model when the one named on the gateway only reads text', async () => {
+    vi.stubEnv('GROQ_API_KEY', 'operator-key'); vi.stubEnv('FREELLMAPI_API_KEY', 'gateway-key');
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: any, init: any) => { const host = new URL(String(url?.url ?? url)).host; asked.push(`${host} ${JSON.parse(init?.body ?? '{}').model ?? 'list'}`); return host === 'api.groq.com' ? replyEnding('seen', 'stop') : new Response('{"error":{"message":"1 model lacks vision"}}', { status: 400 }); });
+    const eyes = visionProvider(createProvider({ provider: 'freellmapi', model: 'text-only', baseUrl: 'https://gateway.example.com/v1' }))!;
+    expect(await eyes.chat([{ role: 'user', content: 'look' }], { task: 'vision', maxRetries: 0 })).toBe('seen');
+    expect(asked.at(-1)).toBe('api.groq.com qwen/qwen3.8-27b');
+    vi.unstubAllGlobals();
+  });
+
   it('never sends the pictures of a person who brought their own key to the operator\'s gateway', async () => {
     vi.stubEnv('FREELLMAPI_API_KEY', 'gateway-key');
     const theirs = createProvider({ provider: 'groq', apiKey: 'their-key', model: 'openai/gpt-oss-120b' }), eyes = visionProvider(theirs)!;

@@ -35,6 +35,10 @@ One such idea a beat. A line still has to be read: hold it still, whole and unco
 - **Motion blur** is `motionBlur: { samples: 6, shutter: 180 }` in `config`. Turn it on when something travels fast (about 40 px a frame or more), spins or is thrown. Leave it off for calm films, charts, pixel art, stepped or paper-cut motion. It draws each frame several times, so a final render takes a few times longer; drafts and stills are always sharp.
 - **It needs true motion.** Blur looks between frames, so compute positions from the frame as a number. `Math.floor(frame / 3)` and similar steps do not blur.
 
+## When the object should be solid
+
+A product, a package, a part or a gadget that is worth seeing from more than one side can be a real 3D object: a few lines of script make the `.glb` (the `ove-3d-models` skill), and `<Model src="assets/pot.glb" studio={1} yaw={…} tilt={…} zoom={…} />` is turned, tipped and moved by the frame like anything else, with motion blur. `layer="front"` puts it over your type, so it can stand in for a letter. People, scenery and soft shapes are better drawn.
+
 ## The method, small enough to read
 
 One object, a beat clock, a hidden change, words that are part of the picture:

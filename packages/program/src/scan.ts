@@ -35,7 +35,30 @@ export function clipOf(marker: MediaMarker, defaults: Defaults, from: number, to
 /** Keyframes for a value that changes over a clip: the first and last frames and every frame where it turns, counted from the clip's start. */
 const keyframes = (values: number[]) => values.map((value, i) => ({ frame: i, value })).filter((k, i) => i === 0 || i === values.length - 1 || k.value !== values[i - 1] || k.value !== values[i + 1]);
 
-type Run = { marker: MediaMarker; start: number; last: number; boxes: NonNullable<MediaClip['box']>[] };
+type Run = { marker: MediaMarker; start: number; last: number; boxes: NonNullable<MediaClip['box']>[]; engines: string[] };
+
+const turns = ['yaw', 'pitch', 'roll', 'tilt'], numbers = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+/**
+ * The values an engine layer is drawn with that follow the frame, as the variables the engine animates: a model's angles and field of view are added to the ones
+ * it starts with, its zoom and light multiply them, and a shader's or sketch's own `vars` are the values themselves.
+ */
+function engineMotion(engines: string[]): NonNullable<MediaClip['motion']> {
+  if (engines.every(value => value === engines[0])) return [];
+  let specs: Record<string, any>[];
+  try { specs = engines.map(value => JSON.parse(value)); } catch { return []; }
+  const first = specs[0]!, motion: NonNullable<MediaClip['motion']> = [];
+  const add = (property: string, values: number[]) => { if (values.some(value => value !== values[0])) motion.push({ property, keyframes: keyframes(values) }); };
+  if (first.type === 'model') {
+    for (const field of [...turns, 'fov']) {
+      const rest = field === 'fov' ? 35 : 0, base = numbers(first[field]) ?? rest; let last = base;
+      // An angle kept between 0 and 360 jumps back at the end of a turn; the model keeps turning the same way.
+      add(`--${field}`, specs.map(spec => { let value = numbers(spec[field]) ?? rest; if (field !== 'fov') value += 360 * Math.round((last - value) / 360); last = value; return value - base; }));
+    }
+    for (const field of ['zoom', 'light']) { const base = numbers(first[field]) ?? 1; if (base > 0) add(`--${field}`, specs.map(spec => (numbers(spec[field]) ?? 1) / base)); }
+  }
+  for (const name of Object.keys(first.vars ?? {})) if (name.startsWith('--') && specs.every(spec => numbers(spec.vars?.[name]) !== undefined)) add(name, specs.map(spec => spec.vars[name]));
+  return motion;
+}
 
 /** Renders every frame (`render(frame)` gives its markup) and makes a clip of each run of frames where a sound or clip is shown. `failed` says why a render threw; the clips are then empty. */
 export function scanMedia(render: (frame: number) => string, total: number, defaults: Defaults): { clips: MediaClip[]; failed?: string } {
@@ -52,7 +75,7 @@ export function scanMedia(render: (frame: number) => string, total: number, defa
       const runs = seen.get(`${base}|${n}`) ?? []; seen.set(`${base}|${n}`, runs);
       const box = { x: Number(a.left) || 0, y: Number(a.top) || 0, width: Number(a.width) || defaults.width, height: Number(a.height) || defaults.height };
       const run = runs[runs.length - 1];
-      if (run && run.last === frame - 1) { run.last = frame; run.boxes.push(box); } else runs.push({ marker, start: frame, last: frame, boxes: [box] });
+      if (run && run.last === frame - 1) { run.last = frame; run.boxes.push(box); run.engines.push(a.engine ?? ''); } else runs.push({ marker, start: frame, last: frame, boxes: [box], engines: [a.engine ?? ''] });
     }
   }
   if (failed) return { clips: [], failed };
@@ -61,7 +84,8 @@ export function scanMedia(render: (frame: number) => string, total: number, defa
     const clip = clipOf(run.marker, defaults, run.start, run.last + 1);
     if (run.marker.kind === 'video') {
       const first = run.boxes[0]!, moving = (['x', 'y', 'width', 'height'] as const).filter(key => run.boxes.some(box => box[key] !== first[key]));
-      if (moving.length) clip.motion = moving.map(property => ({ property, keyframes: keyframes(run.boxes.map(box => box[property])) }));
+      const motion = [...moving.map(property => ({ property: property as string, keyframes: keyframes(run.boxes.map(box => box[property])) })), ...(clip.engine ? engineMotion(run.engines) : [])];
+      if (motion.length) clip.motion = motion;
     }
     clips.push(clip);
   }

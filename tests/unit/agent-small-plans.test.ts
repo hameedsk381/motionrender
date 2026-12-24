@@ -101,4 +101,14 @@ describe('mistakes that build without a word', () => {
     expect(await withModelRotation(primary, ['a', 'b'], { sleep: async () => {} }).chat([{ role: 'user', content: 'x' }])).toBe('yes');
     expect(asked).toEqual(['a', 'b']);
   });
+
+  it('is told of the 3D models in the project, and of none when there are none', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ove-glb-'));
+    try {
+      const { mkdir, writeFile } = await import('node:fs/promises'); const ask = async (folder: string) => { const { seen, provider } = fake(['```tsx\n// film\n```']); await runVideoAgent(provider, { brief, dir: folder, direction: false, polishRounds: 0 }, async () => {}); return String(seen[0]![0]!.content); };
+      await mkdir(join(dir, 'with', 'assets'), { recursive: true }); await writeFile(join(dir, 'with', 'assets', 'pot.glb'), 'x'); await writeFile(join(dir, 'with', 'assets', 'notes.txt'), 'x');
+      const told = await ask(join(dir, 'with')); expect(told).toContain('<Model src="assets/pot.glb"'); expect(told).not.toContain('notes.txt');
+      expect(await ask(join(dir, 'without'))).not.toContain('<Model');
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
 });

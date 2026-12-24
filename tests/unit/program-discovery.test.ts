@@ -100,3 +100,34 @@ describe('what discovery finds beside sound and footage', () => {
     expect(captionCues(manifest, 30)).toEqual([{ text: 'Short links.', start: 1, end: 1.9 }, { text: 'Next one', start: 2, end: 3 }]);
   });
 });
+
+describe('an engine layer drawn with values from the frame', () => {
+  const Turning = () => { const f = useCurrentFrame(); return h(Model, { src: 'pot.glb', yaw: 20 + (f * 6) % 360, pitch: f < 60 ? 0 : 30, zoom: f < 60 ? 2 : 1, light: 1, left: f }); };
+  const clip = () => scanned(h(Turning))[0]!, of = (property: string) => clip().motion!.find(m => m.property === property);
+  const value = (property: string, frame: number) => { const keys = of(property)!.keyframes, after = keys.find(k => k.frame >= frame)!, before = [...keys].reverse().find(k => k.frame <= frame)!; return before === after ? after.value : before.value + (after.value - before.value) * (frame - before.frame) / (after.frame - before.frame); };
+
+  it('records a model\'s angles as an addition to where it starts, and its zoom as a multiple', () => {
+    expect(clip().engine).toMatchObject({ type: 'model', yaw: 20, zoom: 2 });
+    expect(value('--yaw', 30)).toBeCloseTo(180); expect(value('--pitch', 59)).toBe(0); expect(value('--pitch', 60)).toBe(30);
+    expect(value('--zoom', 0)).toBe(1); expect(value('--zoom', 60)).toBe(0.5);
+    expect(of('--light')).toBeUndefined(); expect(value('x', 40)).toBe(40);
+  });
+
+  it('keeps turning the same way when the angle starts again from 0', () => { expect(value('--yaw', 61)).toBeCloseTo(366); expect(value('--yaw', 119)).toBeCloseTo(714); });
+
+  it('hands the changes to the layer, beside keyframes the layer already has', () => {
+    const [layer] = clipsToLayers([{ ...clip(), engine: { type: 'model', animations: [{ property: 'opacity', keyframes: [{ frame: 0, value: 0 }, { frame: 9, value: 1 }] }] } }]).video as any[];
+    expect(layer.animations.map((a: any) => a.property)).toEqual(['opacity', 'x', '--yaw', '--pitch', '--zoom']);
+  });
+
+  it('follows a shader\'s own numbers, and leaves a still model without keyframes', () => {
+    const Shade = () => h(EngineLayer, { type: 'shader', fragment: 'void main(){}', vars: { '--heat': useCurrentFrame() / 10, '--tint': '#ff0000' } });
+    expect(scanned(h(Shade))[0]!.motion!.map(m => m.property)).toEqual(['--heat']);
+    expect(scanned(h(Model, { src: 'pot.glb', yaw: 30, spin: 10 }))[0]!.motion).toBeUndefined();
+  });
+
+  it('is found by the build, which cannot see it in one render', () => {
+    const found = buildManifest(source(h(Turning)), TOTAL, defaults);
+    expect(found.mode).toBe('scan'); expect(found.manifest.media[0]!.motion!.length).toBeGreaterThan(3);
+  });
+});

@@ -54,4 +54,21 @@ export default function V() { return <AbsoluteFill><Shader left={40} top={20} wi
       expect(red).toBeLessThan(160 * 120 * 1.2);
     } finally { await renderer.close(); }
   }, 240_000);
+
+  it('follows a turn, a tilt and a place computed from the frame, blurs it, and has softboxes to reflect', async () => {
+    const page = (config: string, props: string) => `import { AbsoluteFill, Model, useCurrentFrame } from '@ove/react';
+export const config = { id: 'm', width: 320, height: 180, fps: 30, durationInFrames: 30, background: '#101820'${config} };
+export default function V() { const f = useCurrentFrame(); return <AbsoluteFill><Model src="box.glb" ${props} /></AbsoluteFill>; }
+`;
+    const draw = async (name: string, text: string, frames: number[]) => { await writeFile(join(dir, `${name}.tsx`), text); const built = await buildVideoSource(join(dir, `${name}.tsx`)); const renderer = await createRenderer(loadComposition(built.raw), { baseDir: dir, concurrency: 1, allowCode: true });
+      try { const out: Buffer[] = []; for (const frame of frames) out.push(await renderer.renderFrame(frame)); return out; } finally { await renderer.close(); } };
+    const moving = 'yaw={f * 9} tilt={f * 3} zoom={1 + f / 30} left={f * 2}';
+    const [start, ten] = await draw('moving', page('', moving), [0, 10]), [there] = await draw('there', page('', 'yaw={90} tilt={30} zoom={1 + 10 / 30} left={20}'), [10]);
+    expect(start!.equals(ten!)).toBe(false);
+    expect(ten!.equals(there!)).toBe(true);                                   // a moving model at a frame is the still model with that frame's values
+    const [blurred] = await draw('blurred', page(', motionBlur: { samples: 4, shutter: 180 }', moving), [10]);
+    expect(blurred!.equals(ten!)).toBe(false);
+    const [plain, studio] = [(await draw('plain', page('', 'yaw={30}'), [0]))[0]!, (await draw('studio', page('', 'yaw={30} studio={1}'), [0]))[0]!];
+    expect(studio.equals(plain)).toBe(false);
+  }, 240_000);
 });

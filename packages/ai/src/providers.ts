@@ -92,8 +92,16 @@ export function providerVision(provider: AiProvider): boolean {
  * vision-capable gateway. Undefined means no configured model can see, so the caller skips the pass and says so.
  */
 export function visionProvider(provider: AiProvider): AiProvider | undefined {
-  if (providerVision(provider)) return provider;
+  const named = provider.id === 'freellmapi' && provider.model !== 'auto' && provider.model !== 'smart';
+  if (providerVision(provider) && !named) return provider;
   const eyes: AiProvider[] = [];
+  if (named) {
+    // One model named on the gateway may only read text: try it, then Groq's model that sees (the operator's key only), then whatever the gateway picks.
+    eyes.push(provider);
+    if (!provider.ownKey && process.env.GROQ_API_KEY) eyes.push(createProvider({ provider: 'groq', model: GROQ_VISION }));
+    eyes.push(createProvider({ provider: 'freellmapi', model: 'auto', apiKey: provider.apiKey, baseUrl: provider.baseUrl }));
+    return firstToAnswer(eyes);
+  }
   // A person who brought their own key chose where their work goes: their frames are never sent to the operator's gateway.
   if (!provider.ownKey && (process.env.FREELLMAPI_API_KEY || process.env.FREELLMAPI_KEY) && provider.id !== 'freellmapi') eyes.push(createProvider({ provider: 'freellmapi', model: 'auto' }));
   // Groq's own model that reads pictures, on the key the build already uses.

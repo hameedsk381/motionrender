@@ -1,0 +1,20 @@
+# An eight-sided stovetop coffee pot. The brand in the film is made up.
+units("mm")
+def oct(r) = [(r*cos((22.5+45*i)*pi/180), r*sin((22.5+45*i)*pi/180)) for i in range(8)]
+
+base = loft([(0, oct(50)), (6, oct(53)), (62, oct(43)), (68, oct(41))])
+  | flat()
+  | mat("steel", color=(0.80, 0.82, 0.85), metallic=0.85, roughness=0.28)
+band = cyl(42, 9, segs=64, at=(0,0,70))
+  | mat("band", color=(0.62, 0.64, 0.68), metallic=0.9, roughness=0.35)
+top = loft([(75, oct(40)), (82, oct(42)), (140, oct(52)), (146, oct(52))])
+  | add(loft([(118, [(44,-9),(56,-7),(56,7),(44,9)]), (146, [(44,-13),(70,-3),(70,3),(44,13)])]))
+  | flat()
+  | mat("steel2", color=(0.80, 0.82, 0.85), metallic=0.85, roughness=0.28)
+lid = loft([(146, oct(53)), (150, oct(53)), (162, oct(16)), (164, oct(12))])
+  | flat()
+  | mat("steel3", color=(0.86, 0.87, 0.90), metallic=0.8, roughness=0.25)
+knob = loft([(163, oct(6)), (170, oct(7)), (180, oct(12)), (188, oct(10)), (190, oct(7))])
+  | mat("black", color=(0.05, 0.05, 0.06), metallic=0, roughness=0.45)
+handle = box(34, 15, 13, at=(-66,0,136)) | add(box(14, 15, 82, at=(-86,0,102), rot=(0,-9,0))) | bevel(all, 2)
+  | mat("black2", color=(0.05, 0.05, 0.06), metallic=0, roughness=0.45)

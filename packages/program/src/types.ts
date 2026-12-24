@@ -27,7 +27,7 @@ export type MediaClip = {
   fit?: string;
   radius?: number;
   /** Where the footage sits, in pixels. */ box?: { x: number; y: number; width: number; height: number };
-  /** Footage that moves or resizes: keyframes counted from the clip's first frame. */ motion?: { property: 'x' | 'y' | 'width' | 'height'; keyframes: { frame: number; value: number }[] }[];
+  /** What changes while it is on screen: a clip's place and size, and for an engine layer the values it is drawn with (`--yaw`, a shader's `--speed`). Keyframes counted from the clip's first frame. */ motion?: { property: string; keyframes: { frame: number; value: number }[] }[];
 };
 
 /** Spoken words shown by a <Captions> component. Word times are seconds counted from `clockStart`. */

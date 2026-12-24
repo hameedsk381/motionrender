@@ -126,7 +126,7 @@ type EngineBox = { /** Where it sits, in pixels (default: the whole video). */ l
  * A layer the engine draws itself instead of the page: `type` is 'model' (a .glb), 'shader' (GLSL), 'lottie', 'p5', 'physics' or 'code' (a canvas function), and the other props are that layer's own
  * fields, as in the composition schema (`mr schema --layer shader`). It is found like footage, so it sits under the component (or over it with layer="front") in the box left/top/width/height give
  * (default: the whole video). Nothing is installed and the page runs none of it: a shader or a Lottie is drawn by the engine; 'p5' and 'code' run their own JavaScript and need --allow-code.
- * It does not follow a value computed from the frame: it is placed once, and moves by its own time (a shader's clock, a model's `spin`) or by `animations` keyframes on its fields.
+ * Its place and size, a model's angles (with `tilt`), zoom, fov and light, and the numbers in a shader's or sketch's `vars` may be computed from the frame. Its other fields are read once, when it appears.
  */
 export function EngineLayer(props: { type: 'model' | 'shader' | 'lottie' | 'p5' | 'physics' | 'code'; src?: string; [field: string]: unknown } & EngineBox): ReactElement {
   const start = useContext(mediaStart), window = useContext(frameWindow);
@@ -135,8 +135,8 @@ export function EngineLayer(props: { type: 'model' | 'shader' | 'lottie' | 'p5' 
   shared.discover?.clips.push({ kind: 'video', props: { src: src ?? '', name, left, top, width, height, layer, muted: true, engine }, window, start });
   return mediaMarker('video', { src: src ?? '', name }, { 'data-radius': 0, 'data-left': left ?? 0, 'data-top': top ?? 0, 'data-width': width ?? 0, 'data-height': height ?? 0, 'data-fit': 'cover', 'data-layer': layer ?? 'back', 'data-muted': 1, 'data-engine': JSON.stringify(engine) });
 }
-/** A 3D model (a .glb beside the video: made by Sculta, Blender, anything), turned and lit like the composition's `model` layer: `spin` is degrees a second added to `yaw`, `zoom` 1 fits the whole model, `fov`, `light`, `animation`. */
-export function Model(props: { src: string; yaw?: number; pitch?: number; roll?: number; spin?: number; zoom?: number; fov?: number; light?: number; animation?: string | number; animationSpeed?: number; resolution?: number } & EngineBox): ReactElement { return EngineLayer({ type: 'model', ...props }); }
+/** A 3D model (a .glb beside the video: made by Sculta, Blender, anything), turned and lit like the composition's `model` layer. `yaw`, `pitch`, `roll`, `tilt`, `zoom`, `fov` and `light` may be computed from the frame; `spin` is degrees a second added to `yaw`, `zoom` 1 fits the whole model, `fov`, `light`, `animation`. */
+export function Model(props: { src: string; yaw?: number; pitch?: number; roll?: number; /** Look down on it, in degrees: 90 is straight down. Unlike `pitch`, a turning model stays upright. */ tilt?: number; /** Softboxes for metal and gloss to reflect: 1 is a normal product shot, 0 (default) none. */ studio?: number; spin?: number; zoom?: number; fov?: number; light?: number; animation?: string | number; animationSpeed?: number; resolution?: number } & EngineBox): ReactElement { return EngineLayer({ type: 'model', ...props }); }
 /** A GLSL fragment shader filling its box (a main() writing gl_FragColor, or a Shadertoy mainImage); `vars` are its uniforms: { '--speed': 1 }. Time, resolution and frame are provided. */
 export function Shader(props: { fragment: string; vars?: Record<string, number | string> } & EngineBox): ReactElement { return EngineLayer({ type: 'shader', ...props }); }
 /** A Lottie animation (a .json file beside the video) fitted in its box; `loop` starts it again when it ends, otherwise it holds its last frame. */
