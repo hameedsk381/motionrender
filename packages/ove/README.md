@@ -74,6 +74,6 @@ Plays a composition live in any page with sound, drawn by the same code as the r
 
 ## For coding agents
 
-`mr init` and `mr setup` write AGENTS.md, the MCP config and 25 skills. `npx motionrender mcp` starts the MCP server; `npx motionrender mcp --config all` prints the config for each client.
+`mr init` and `mr setup` write AGENTS.md, the MCP config and 26 skills. `npx motionrender mcp` starts the MCP server; `npx motionrender mcp --config all` prints the config for each client.
 
 MIT licensed.

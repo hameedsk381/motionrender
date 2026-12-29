@@ -36,6 +36,7 @@ export const commandSpecs: Record<string, Spec> = {
   production: { values: ['--output'], flags: ['--json'], positionals: 2 },
   plan: { values: ['--output', '--edits', '--provider', '--model', '--base-url', '--duration', '--format', '--fps', '--audience', '--goal', '--max-attempts', '--beat', '--channel', '--avoid'], flags: ['--draft', '--final', '--no-final-approval', '--constrained', '--react'], positionals: 3 },
   make: { values: ['--output', '--sheet', '--voice', '--every', '--safe-zone'], flags: ['--draft', '--final', '--no-voice', '--react', '--no-react', '--allow-code', '--json'], positionals: 1 },
+  character: { values: ['--name', '--dir', '--gap'], flags: ['--json'], positionals: 1 },
   voice: { values: ['--voice', '--rate', '--output', '--dir', '--fps'], flags: ['--json'], positionals: 1 },
   guide: { values: [], flags: ['--json'], positionals: 1 },
   palette: { values: ['--brand', '--accent', '--mode', '--harmony'], flags: ['--json'], positionals: 1 },

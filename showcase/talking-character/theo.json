@@ -1,0 +1,65 @@
+{
+  "name": "theo",
+  "width": 1920,
+  "height": 1080,
+  "poses": {
+    "talk": {
+      "src": "assets/theo/talk.png",
+      "eyes": [
+        {
+          "x": 516,
+          "y": 259,
+          "w": 19,
+          "h": 55
+        },
+        {
+          "x": 625.5,
+          "y": 247.5,
+          "w": 20,
+          "h": 56
+        }
+      ],
+      "skin": "#fdfdfd",
+      "ink": "#010101",
+      "mouth": {
+        "x": 585.5,
+        "y": 321,
+        "w": 78,
+        "h": 43
+      },
+      "bare": "assets/theo/talk-bare.png"
+    },
+    "dip": {
+      "src": "assets/theo/dip.png"
+    },
+    "halfway": {
+      "src": "assets/theo/halfway.png"
+    },
+    "up": {
+      "src": "assets/theo/up.png",
+      "eyes": [
+        {
+          "x": 528,
+          "y": 262,
+          "w": 19,
+          "h": 55
+        },
+        {
+          "x": 637.5,
+          "y": 256.5,
+          "w": 20,
+          "h": 54
+        }
+      ],
+      "skin": "#ffffff",
+      "ink": "#000000",
+      "mouth": {
+        "x": 598,
+        "y": 318,
+        "w": 83,
+        "h": 31
+      },
+      "bare": "assets/theo/up-bare.png"
+    }
+  }
+}

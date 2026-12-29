@@ -10,6 +10,7 @@ Usage:
 
 Commands:
   mr voice "<what is said>" [--voice en-US-AriaNeural] [--rate 0] [--dir .]   a spoken line for a code-first video: audio plus word timings in assets/ (free, needs internet)
+  mr character <folder of drawings> [--name theo] [--gap pose:x,y]   a drawn character that talks and blinks: cuts out one drawing per pose and finds the face, for <Character>
   mr reel init <dir> [--voice te-IN-ShrutiNeural] | voice <dir> | build <dir> [--draft|--final]   a faceless short: reel.json is the script, a picture or clip per spoken line, word-timed pop captions
   mr palette [name | --brand "#hex" --accent "#hex" --mode dark|light]   designed colour: presets, or a full palette (ground, surfaces, text, accent, ramps) from your colours
   mr guide [film|floor|layout|pictures|narration|motion|libraries|design|reel]   the craft guides: what every video is held to, and how to lay one out, picture it, narrate it, move it, and use npm libraries in it
@@ -217,6 +218,7 @@ Press Ctrl+C to stop.`);
   else if (command === 'palette') await (await import('./palette-command')).runPalette(argv);
   else if (command === 'reel') await (await import('./reel-command')).runReel(argv);
   else if (command === 'voice') await (await import('./voice-command')).runVoice(argv);
+  else if (command === 'character') await (await import('./character-command')).runCharacter(argv);
   else if (command === 'make') await (await import('./make-command')).runMake(argv);
   else { if (!command || !file) throw new Error(usage);
     // A React video source (video.tsx) is built first, into a hidden folder beside it. Running your own source is trusting it, as the build already ran it.
