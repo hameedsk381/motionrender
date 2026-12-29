@@ -11,8 +11,8 @@ Every video is its own code. There are no ready-made blocks: write `video.tsx` f
 
 1. Pick the shape: `9:16` reel or story, `1:1` square post, `16:9` landscape, `4:5` feed. Read the user's wording for length; short videos run 15 to 30 seconds.
 2. Decide the film before any code, in a few lines:
-   - **One idea**, in one sentence.
-   - **A through-line:** one thing that is on screen from the first frame to the last, and what it becomes in each beat (a full stop that turns into a sun, a pupil, then the full stop again).
+   - **Three ideas of different kinds, then one** (`mr guide film` lists the kinds), in one sentence each. Keep the one that would stop working with a competitor's name on it.
+   - **What holds it together:** a place, a character, one unbroken action, a rule, or an object that changes. An object that turns into other things is only one of these, and the most used: choose it when this subject really has such an object.
    - **A story fact:** one true number or fact that creates the problem or the turn (a 250 g bag at 14 g a cup is 18 mornings, so the film is about day 19). From the user, simple arithmetic, or common knowledge about the subject; never a made-up figure about the product. If nothing true fits, leave it out.
    - **How each picture becomes the next:** one object turns into another (the flaps of a box open until they are the table), not a fade or a wipe between unrelated pictures.
    - **A picture for each beat** that shows the point with the sound off and the words covered.

@@ -20,7 +20,7 @@ describe('the direction treatment', () => {
     const system = String(seen[0]![0]!.content);
     expect(system).toContain('Treatment first');
     expect(system).toContain('"treatment"');
-    expect(system).toMatch(/three genuinely different shapes/);
+    expect(system).toMatch(/three genuinely different kinds/);
     expect(system.indexOf('"treatment"')).toBeLessThan(system.indexOf('"concept"'));
   });
 

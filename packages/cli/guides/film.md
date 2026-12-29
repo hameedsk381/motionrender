@@ -1,11 +1,27 @@
 # film: how to make one that could only be about this subject
 
-A template changes the name and stays the same film. A film starts from the subject. This page is what worked in MotionRender's own launch film (`showcase/launch-film` in the repository): a template falls apart, and its placeholder circle becomes a harbour lamp, a rising loaf, a bicycle wheel, and the dot of the i in the name. Take the method, never the pictures.
+A template changes the name and stays the same film. A film starts from the subject. First choose what kind of film it is; the rest of the page is how to make it well.
+
+## Find three ideas, then keep one
+
+The first idea is the one everybody has. Write three, of **different kinds**, one sentence each:
+
+- **One real task**, followed from start to finish, with real content.
+- **One place, one take.** The camera stays and things happen in front of it.
+- **A joke with a character** who wants something. A drawn one can act and talk: the `ove-character` skill.
+- **Only type.** The words do what they say.
+- **Many true examples**, cut fast: what it made, who used it, where it went.
+- **Stillness that breaks.** Almost nothing moves, then one thing does.
+- **An object that turns into other things.** MotionRender's launch film is one (`showcase/launch-film`): a circle is a lamp, a loaf, a wheel, the dot of the i. It is also the kind agents reach for every time, so at most one of your three may be this, and never a dot that becomes the logo by default.
+
+Look for them in what the subject already owns: its shape, its main control, its material, the sound it makes, the moment it works. Not in the first thing its name suggests (stars for a name with "star" in it).
+
+Keep the one that stops working when you put a competitor's name on it, and say why in one sentence. If all three survive the swap, write three more.
 
 ## Before any code, write these five lines
 
 1. **The turn.** What does the viewer believe at the start, and what do they see at the end? ("A name is all that changes" → "each subject has its own film".) No turn, no film.
-2. **The object.** One thing that is on screen from the first frame to the last, and what it *is* in each beat. Choose it from the subject: a drop, a ticket, a key, a full stop.
+2. **What holds it together.** The place, the character, the action, the rule or the object, and what it is doing in each beat.
 3. **The words.** For each line of copy, how it belongs to the picture (below).
 4. **The beat.** A tempo, and the frame each picture lands on.
 5. **The one frame** people will remember. Give it the most time to build.
@@ -21,9 +37,10 @@ Type set beside a drawing is a caption. Look for the physical way the words can 
 
 One such idea a beat. A line still has to be read: hold it still, whole and uncovered, for a second and a half or more.
 
-## Change scenes with the object, on the beat
+## Let each picture cause the next, on the beat
 
-- Let the object fill the frame, change everything behind it while nothing can be seen, and let it shrink into the next picture. Or keep it still at the same place and size and change what it is: loaf to wheel.
+- Leave a scene while something is moving and arrive in the next already moving. A press, a fall, a turn of the head or a closing door is a reason to go; a fade is not.
+- If your film has an object that changes, let the object fill the frame, change everything behind it while nothing can be seen, and let it shrink into the next picture. Or keep it still at the same place and size and change what it is: loaf to wheel.
 - Give the change a cause in the story: the lamp turns to face us and its light is the whole frame; the loaf spins until it is a wheel.
 - At 120 beats a minute a beat is 15 frames at 30 fps. Put `const BEAT = 15` at the top and time landings and changes in beats, not in frames that feel right. Sounds go on the same numbers.
 - Vary the pace: a quick run, then one thing alone and nearly still. Loud needs quiet.
@@ -39,9 +56,9 @@ One such idea a beat. A line still has to be read: hold it still, whole and unco
 
 A product, a package, a part or a gadget that is worth seeing from more than one side can be a real 3D object: a few lines of script make the `.glb` (the `ove-3d-models` skill), and `<Model src="assets/pot.glb" studio={1} yaw={…} tilt={…} zoom={…} />` is turned, tipped and moved by the frame like anything else, with motion blur. `layer="front"` puts it over your type, so it can stand in for a letter. People, scenery and soft shapes are better drawn.
 
-## The method, small enough to read
+## One of the kinds, small enough to read
 
-One object, a beat clock, a hidden change, words that are part of the picture:
+An object that changes, a beat clock, a hidden change, words that are part of the picture. Copy how it is built, not the dot:
 
 ```tsx
 import { AbsoluteFill, springValue, useCurrentFrame } from 'motionrender/react';
@@ -69,6 +86,8 @@ export default function StopGo() {
 ## Before you call it done
 
 - Cover the words. Can you still tell what it is about?
-- Swap in a competitor's name. If the film still works, it is a template: go back to the object.
+- Swap in a competitor's name. If the film still works, it is a template: go back to the three ideas.
+- Take away the slide furniture: counters ("02 / 05"), scene names, corner labels, progress bars, a small line in capitals above a headline.
+- End once. Hold the last picture until its line has been read, about a second or two, and stop.
 - Look at the frames between scenes, not only at the scenes: `mr make` draws a strip around each named cut.
 - Is every line whole and still for long enough, and does nothing pass over a name or a label?

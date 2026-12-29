@@ -94,8 +94,9 @@ Judge, in this order:
 5. Type: legible, not clipped, set with intent.
 6. Consistency: the frames read as one piece.
 7. Does each frame show what its beat says? A card that only prints the words is a slide, not a film: say what should be drawn instead. Words that only sit beside a drawing are a caption: say how they could be part of it.
-8. Is something carried through? Look for one element that stays from the first frame to the last and changes its role. Unrelated scenes one after another are a problem.
-9. Is anything meant to be whole cut off by the edge of the frame, or on top of something it should not cover? Check words made of shapes or dots too: the automatic checks cannot read those.
+8. Does it hold together? Something should run through it: a place, a character, one action, a rule, or an object that changes. Unrelated scenes one after another are a problem. So is a dot or shape that only travels from beat to beat and means nothing to this subject.
+9. Is there slide furniture: counters ("02 / 05"), scene names, corner labels, progress bars, a small line in capitals above a headline? Say to delete it.
+10. Is anything meant to be whole cut off by the edge of the frame, or on top of something it should not cover? Check words made of shapes or dots too: the automatic checks cannot read those.
 Rules: ready is true only when the score is ${readyScore} or more and no problem matters. Give at most ${maxProblems} problems, most important first. Each fix must name something to change (a size, a colour, a layout, an element, a move), never "improve it". Do not praise. A blank or unreadable frame is a problem.`;
 
 function userContent(options: CritiqueOptions): any[] {

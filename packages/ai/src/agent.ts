@@ -162,7 +162,8 @@ Write one complete, standalone, production-ready React video component file (\`v
 
 5. Make a film, not a set of cards:
    - Show it, do not caption it. When the script says "a sea", the picture is a sea; a card with the words on it is a slide. Aim for a drawn picture in every beat, with type supporting it.
-   - Carry something through. One element (a shape, a colour, a line, an object) stays on screen from the first frame to the last and changes its role as the story moves, so that beats grow out of each other instead of being cut together.
+   - Hold it together with what the direction chose (a place, a character, one action, a rule, or an object that changes), so that each beat grows out of the one before. Do not add a dot or a shape that travels through every beat if the direction does not ask for one.
+   - No slide furniture: no counters ("02 / 05"), scene names, corner labels, progress bars or small capitals above a headline. End soon after the last line can be read, not on a long still card.
    - Change scenes by turning one object into the next: a lid opens until it is the floor, a cup fills until it is the night. Do not fade, wipe or slide between unrelated pictures. While it changes, everything it touches changes with it: shadows and text take the colours of the new ground as it reaches them.
    - Fill the frame. In every beat the main drawing is at least half as tall as the frame, or runs off its edge on purpose, and the words that matter are at least a tenth of its height. Small objects in a row on an empty ground are a diagram.
    - Put the words in the picture: a drawn object is one of the letters, a light passes over them, they follow the curve of the ground (\`<textPath>\`), or what happens pushes them aside. Then hold each line whole, still and uncovered for 1.5 s or more.
