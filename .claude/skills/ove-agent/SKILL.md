@@ -157,10 +157,9 @@ ove agent "Modern SaaS product demo showing 10x speed improvements" ./saas-demo 
 After generation, preview and render manually:
 
 ```sh
-ove still ./saas-demo/composition.json --allow-code --frame 30 --output preview.png
-ove review ./saas-demo/composition.json --output review.png
-ove render ./saas-demo/composition.json --allow-code --output out.mp4
-ove build ./saas-demo/video.tsx --output ./saas-demo/video.bundle.js
+mr make ./saas-demo/video.tsx                                  # build, design review, contact sheet
+mr still ./saas-demo/video.tsx --frame 30 --output preview.png
+mr render ./saas-demo/video.tsx --output out.mp4
 ```
 
 ## Valid `ove` Commands Reference
@@ -168,9 +167,9 @@ ove build ./saas-demo/video.tsx --output ./saas-demo/video.bundle.js
 The following commands are available in the MotionRender CLI:
 
 - `ove agent` — Autonomous AI video agent (this skill)
-- `ove render` — Render a composition to MP4/WebM/GIF
+- `ove make` — Build, review and draw one contact sheet; `--draft` or `--final` also renders
+- `ove render` — Render a `video.tsx` to MP4/WebM/GIF
 - `ove review` — Sample frames and check for design issues; produces a contact sheet
-- `ove build` — Compile a React video component with esbuild
 - `ove still` — Render a single frame as PNG
 
 ## Notes

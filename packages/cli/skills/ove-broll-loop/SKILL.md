@@ -17,27 +17,17 @@ $$f(0) \equiv f(N)$$
 
 ### Seamless Motion Patterns in MotionRender:
 1. **Breathing Pulse (Scale/Opacity)**:
-   ```json
-   "keyframes": [
-     { "frame": 0, "value": 1.0, "easing": "easeInOut" },
-     { "frame": 75, "value": 1.12, "easeInOut" },
-     { "frame": 150, "value": 1.0 }
-   ]
+   ```tsx
+   const turn = (useCurrentFrame() / 150) * Math.PI * 2;   // one cycle is 150 frames
+   const scale = 1.06 - 0.06 * Math.cos(turn);            // 1 -> 1.12 -> 1
    ```
 2. **Harmonic Float / Bob (Position)**:
-   ```json
-   "keyframes": [
-     { "frame": 0, "value": 900, "easing": "easeInOut" },
-     { "frame": 75, "value": 880, "easing": "easeInOut" },
-     { "frame": 150, "value": 900 }
-   ]
+   ```tsx
+   const y = 890 + 10 * Math.cos(turn);                   // 900 -> 880 -> 900
    ```
 3. **Continuous Orbital Drift (Rotation)**:
-   ```json
-   "keyframes": [
-     { "frame": 0, "value": 0, "easing": "linear" },
-     { "frame": 150, "value": 360 }
-   ]
+   ```tsx
+   const degrees = (useCurrentFrame() / 150) * 360;       // no easing: a turn must not slow at the seam
    ```
 
 ---
@@ -46,10 +36,10 @@ $$f(0) \equiv f(N)$$
 
 B-roll scenes are choreographed to spoken cadence:
 - **Pacing**: Speech phrasing naturally clusters into 2.5 to 5.0 second thought beats (75 to 150 frames at 30 fps).
-- **Scene Cutting**: Leave out a scene's `startFrame` or align scenes to subtitle cue bounds:
+- **Scene Cutting**: Start and end each `<Sequence>` on the bounds of a subtitle cue. To get the word timings:
   ```bash
   # Transcribe audio and generate word-level timings
-  mr ai transcribe voice.wav --composition video.json --start 0
+  mr ai transcribe voice.wav --composition video.tsx --start 0
   ```
 - **Word Highlight Safety**: Ensure floating hero plates keep away from the lower third captions band (the bottom 18% of a 9:16 frame).
 
@@ -57,18 +47,12 @@ B-roll scenes are choreographed to spoken cadence:
 
 ## 3. Shotcraft Camera Choreography
 
-Add continuous depth to 2D graphic layers using the scene `camera`:
-```json
-"camera": {
-  "zoom": 1.0,
-  "keyframes": [
-    { "frame": 0, "zoom": 1.0, "easing": "easeInOut" },
-    { "frame": 75, "zoom": 1.04, "easing": "easeInOut" },
-    { "frame": 150, "zoom": 1.0 }
-  ]
-}
+Put the world in one group and move the group, so everything in it drifts together:
+```tsx
+const zoom = 1.02 - 0.02 * Math.cos(turn);   // 1 -> 1.04 -> 1 over the cycle
+<AbsoluteFill style={{ transform: `scale(${zoom})` }}>{/* background and hero plates */}</AbsoluteFill>
+{/* captions go here, outside the group, so they stay steady */}
 ```
-Layers with `"fixed": true` (such as brand watermarks and captions) remain steady while the background and hero plates drift smoothly.
 
 ---
 
@@ -78,13 +62,12 @@ Layers with `"fixed": true` (such as brand watermarks and captions) remain stead
 ```bash
 mr init my-loop
 cd my-loop
-mr dev composition.json
+mr dev video.tsx
 ```
 
-### Remotion / React Dual-Engine Syntax:
-Using `@ove/react`, loops can also be expressed as React components:
+### Repeat a piece with `<Loop>`:
 ```tsx
-import { Loop, interpolate, useCurrentFrame } from 'remotion';
+import { Loop } from 'motionrender/react';
 
 export const BrollLoop = () => {
   return (

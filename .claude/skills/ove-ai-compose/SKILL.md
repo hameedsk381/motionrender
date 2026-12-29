@@ -18,18 +18,18 @@ AI runs before rendering; the video is still deterministic. Check the provider w
 
 ## Refine
 
-`ove ai refine <composition.json> --instruction "make the title bigger and the accent gold"`. Be specific. New files must be passed with `--asset`; refine keeps what the composition already uses.
+`ove ai refine <video.tsx or its folder> --instruction "make the title bigger and the accent gold"`. Be specific. New files must be passed with `--asset`; refine keeps what the video already uses.
 
 ## History: every AI change is kept
 
-- `ove ai history <composition.json>` lists the revisions: what produced each, and what changed (scenes, length, values).
-- `ove ai restore <composition.json> <n>` brings revision n back. The restore is itself a revision, so nothing is lost.
+- `ove ai history <video.tsx or its folder>` lists the revisions: what produced each, and what changed (scenes, length, values).
+- `ove ai restore <video.tsx or its folder> <n>` brings revision n back. The restore is itself a revision, so nothing is lost.
 - Revisions are plain files in `history/composition/` beside the composition. The first AI change keeps the file as it was as revision 1.
 
 ## After any AI change
 
-1. `ove validate`, then `ove review <file> --output review.png` and look at the sheet.
-2. Read the copy: names, numbers and claims must match the brief. Fix wrong text by editing the composition or refining.
+1. `mr make video.tsx`, then look at the contact sheet it draws.
+2. Read the copy: names, numbers and claims must match the brief. Fix wrong text by editing `video.tsx` or `props.json`, or refining.
 3. If the result is worse, `ove ai restore` rather than refining again.
 
 ## Studio

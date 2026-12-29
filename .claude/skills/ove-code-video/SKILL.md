@@ -24,7 +24,7 @@ v.scene('intro', { seconds: 4 }, scene => {
 export default v;
 ```
 
-- `ove build video.mjs` (or `.ts` on Node 22.18+) writes `composition.json` beside the file, checked against the schema. Then `ove validate`, `ove review`, `ove render` as usual.
+- `ove build video.mjs` (or `.ts` on Node 22.18+) writes `composition.json` beside the file, checked against the schema. That file is not rendered as it is: run `mr convert composition.json` once, which writes `video.tsx` + `props.json` beside it, then `mr make video.tsx` and `mr render video.tsx --output out.mp4`. For a new video, write the `video.tsx` directly (section 2).
 - It runs only at build time, so the video stays frame-exact. Use ordinary loops and functions to make scenes: `features.map((f, i) => ...)`, `for` loops, data from a file.
 - `sample(property, from, to, fn)` turns any function of the frame into keyframes (springs, noise, sine waves, physics). `spring`, `interpolate`, `tween`, `keyframes`, `fadeIn`, `riseIn(y, distance, frames, delay)` are helpers. Animated values are absolute, so give `riseIn` the layer's own `y`; for a child of a group with a `layout`, use `0`.
 - Layers without an `id` get one (`text-1`); a repeated explicit id is an error. `v.variable`, `v.component`, `v.asset`, `v.export` set the other parts. `use('component', { values }, { x, y })` places a component.
@@ -51,7 +51,7 @@ export default function Promo({ title }) {
 }
 ```
 
-- A React video is its `.tsx`: `mr make promo.tsx`, `mr render promo.tsx --output out.mp4`, `mr still` and `mr review` take it directly (needs `react`, `react-dom`, `esbuild` installed). The build keeps its work in a hidden `.motionrender/` folder, so there is no composition.json to edit or rebuild. (`ove build promo.tsx` still writes one next to the file.)
+- A React video is its `.tsx`: `mr make promo.tsx`, `mr render promo.tsx --output out.mp4`, `mr still` and `mr review` take it directly (needs `react`, `react-dom`, `esbuild` installed). The build keeps its work in a hidden `.motionrender/` folder, so there is no composition.json to edit or rebuild.
 - Audio and video: `<Audio src="sfx:whoosh" />` and `<Video src="..." />` are automatically scanned and promoted to native audio/video layers.
 - For complete guide, component library, and spring presets, read the **`ove-react-video`** skill.
 

@@ -15,8 +15,8 @@ import { applyNarration, contentOf, keepContent, loadProject, readProps, refineV
 const usage = `Usage:
   ove ai doctor                                     show the provider, model and capabilities
   ove ai capabilities [--json]     list every registered capability the AI may use
-  ove ai history <composition.json>   list the kept revisions of an AI-made video
-  ove ai restore <composition.json> <n>   bring revision n back (nothing is lost: the restore is a revision too)
+  ove ai history <video.tsx|folder>   list the kept revisions of an AI-made video
+  ove ai restore <video.tsx|folder> <n>   bring revision n back (nothing is lost: the restore is a revision too)
   ove script <composition.json> [--output script.md|script.json]   the script behind a video (see "mr script")
   ove ai compose <dir> --brief "..." [--kind reel|product|promo|project] [--aspect 9:16] [--duration 20] [--fps 30] [--full]
       [--source notes.md|data.csv]...   files the script may quote; the brief itself is always a source
@@ -28,7 +28,7 @@ const usage = `Usage:
       [--no-react]  make a canvas of layers (scenes as editable data) instead of custom React code
       [--strict]    refuse an answer that only works because we repaired it (invented animation properties, unusable
                     keyframes); by default those repairs are made and listed as notes
-  ove ai refine <composition.json> --instruction "..." [--review] [--dry-run]
+  ove ai refine <video.tsx|folder> --instruction "..." [--review] [--dry-run]
   ove ai narrate <script.txt> [--composition video.json] [--out dir] [--voice en-US-AvaNeural] [--language en] [--tail 0.8]
       Speaks a written script with Edge and writes word timings. Internet access required. No AI key.
   ove ai narrate --composition video.json            speak the composition's existing content script
@@ -171,7 +171,7 @@ async function historyCommand(argv: string[]): Promise<number> {
 
 async function restoreCommand(argv: string[]): Promise<number> {
   const file = compositionFileOf(argv[2]), n = Number(argv[3]);
-  if (!Number.isInteger(n) || n < 1) throw new Error('Usage: ove ai restore <composition.json> <revision number>; ove ai history shows them');
+  if (!Number.isInteger(n) || n < 1) throw new Error('Usage: ove ai restore <video.tsx|folder> <revision number>; ove ai history shows them');
   const revision = await restoreRevision(file, n);
   console.log(`Restored revision ${n} into ${file} (kept as revision ${revision.n})`);
   return 0;

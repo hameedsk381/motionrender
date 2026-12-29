@@ -1,6 +1,6 @@
 ---
 name: motionrender
-description: Create and edit videos with MotionRender (mr/motionrender) by writing a video.tsx (the default) or a JSON composition, then checking, previewing stills and rendering MP4. Use whenever the user asks to make, change, animate or render a video in a project with MotionRender composition.json.
+description: Create and edit videos with MotionRender (mr/motionrender) by writing a video.tsx, then checking it, previewing stills and rendering MP4. Use whenever the user asks to make, change, animate or render a video in a project that uses MotionRender.
 ---
 
 # Making videos with MotionRender
@@ -11,20 +11,20 @@ This is the entry-point skill for OVE: start here, choose the route below, and l
 
 ## Choose the route first
 
-**Default for a video about a topic: code-first.** Write a `video.tsx` (the `ove-react-video` skill, and `mr guide layout`) so the layout, colours and type are made for this content. MotionRender makes custom films: there are no ready-made scenes, blocks or templates to assemble one from. Read `mr guide film` first: how to build one around a single object, with words that are part of the picture.
+**Default for a video about a topic: code-first.** Write a `video.tsx` (the `ove-react-video` skill, and `mr guide layout`) so the layout, colours and type are made for this content. MotionRender makes custom films: there are no ready-made scenes, blocks or templates to assemble one from. Read `mr guide film` first: how to choose between three different ideas, and how to put the words in the picture.
 
 
 Before composing anything, decide *how* this video gets made, in one step: run `ove ai capabilities` (machine-readable with `--json`) and pick the route that fits the brief. Write a full composition, or React code when the brief needs motion graphics.
 
-- **JSON route** — `ove ai compose --brief "…"` writes a full composition, or you write `composition.json` by hand from the fields below. Length, layout and motion are all yours; the registry lists every effect, move and sound you can name. This route carries structured, typographic and data-led videos well.
-- **React route** — when the brief needs spring physics, interlocking layouts, 3D, canvas or generated visuals: `ove ai compose` on your machine can have the planner write the component and build it, or you load `ove-react-video` (or `ove-code-video` for scene logic as code) and use a `type: "react"` layer inside an otherwise ordinary composition. Hosted workers never write React code from a prompt.
+- **Scenes-as-data route** — `ove ai compose <dir> --brief "…"` writes a `video.tsx` that draws the scenes in the `props.json` beside it; edit those scenes with the fields below. Length, layout and motion are all yours; the registry lists every effect, move and sound you can name. This route carries structured, typographic and data-led videos well.
+- **React route** — when the brief needs spring physics, interlocking layouts, 3D, canvas or generated visuals: `ove ai compose` on your machine can have the planner write the component and build it, or you load `ove-react-video` (or `ove-code-video` for scene logic as code) and write the `video.tsx` yourself. Hosted workers never write React code from a prompt.
 - **Batch or narration** — many rows of fields → `ove-batch-videos`; voiceover or captions → `ove-voiceover-captions`.
 - **Raw footage** — a recorded clip to clean up (talking head, demo, vlog) → `ove ai edit` (below): transcribe, cut silences and fillers, caption, and write an edited project. A long recording to split up (podcast, stream, webinar) → `ove ai shorts` (below): one transcription, the strongest runs scored and written as separate vertical reel projects. No brief needed; the clip is the input. For footage work beyond that (HDR to SDR tone mapping, stabilising, multicam switching, loudness to a platform target, frame-accurate lossless cuts, platform spec checks), the companion [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) (MIT, local, no key; needs Python and FFmpeg) covers it: the user installs it with `npx ffmpeg-skill` (it writes to their `~/.claude/skills`, so ask first), then hand the finished project's clips to it, or use it to prepare clips before they go into a composition.
 - **Motion and timing** — before choosing easing, durations, staggers or an animation style, read the `motion-design` skill (personality archetypes, easing and duration tables, choreography, a quality checklist; it has a short section on using it in frames).
 
-If the brief also carries batch fields (`--fields metric,value`), it goes to the JSON route: React videos take neither batch fields nor data-driven lists. The chosen route is a real routing contract, not a suggestion — the AI planner makes the same decision (`json` or, where the host can run the code, `react`) before generating. `--no-plan` opts out; `--no-react` keeps it off the React route.
+If the brief also carries batch fields (`--fields metric,value`), it goes to the scenes-as-data route: React videos take neither batch fields nor data-driven lists. The chosen route is a real routing contract, not a suggestion — the AI planner makes the same decision (`json` or, where the host can run the code, `react`) before generating. `--no-plan` opts out; `--no-react` keeps it off the React route.
 
-The registry the planner reads is the same list you just saw: `ove ai capabilities --json` is the machine-readable menu of every component, effect, move and sound, one entry per capability with its kind and name. Third-party agents and skills should compose *on* OVE — read that registry, write a `composition.json`, and use the validate → still → review loop here — rather than re-implementing rendering. Whatever generates the JSON (planner, model, or you), it stays outside the render path: the renderer only ever reads a validated schema-compliant composition.
+The registry the planner reads is the same list you just saw: `ove ai capabilities --json` is the machine-readable menu of every component, effect, move and sound, one entry per capability with its kind and name. Third-party agents and skills should compose *on* OVE — read that registry, write a `video.tsx`, and use the make → still → render loop here — rather than re-implementing rendering.
 
 ## Loop
 
@@ -36,9 +36,9 @@ The registry the planner reads is the same list you just saw: `ove ai capabiliti
 
 `ove review` samples a frame every half second and reports, with frame numbers and layer ids: text cut short with "…", running off the frame, under 2% of the frame's short side, overlapping other text or sitting under the captions (when that lasts a second or more); text sitting where a platform's own UI covers the picture (on a 9:16 canvas the bottom 18% and right 11% — Instagram Reels, TikTok and YouTube Shorts all draw their caption, audio and action controls there; a wider tall canvas such as 4:5 or square is letterboxed in the player, so the bands shrink to where the chrome actually lands — flagging any text whose area is more than a quarter inside a band); more than 40 words on screen; text on screen too briefly to read its words (about a quarter of a second a word, plus half a second); more than two headline-size texts competing (a headline set one word per line counts once); caption lines on screen under 0.7 s or faster than about 20 characters a second; sounds cut off mid-phrase by the end of their scene or `endFrame`; nearly equal font sizes or more than 8 steps of size; more than 5 text colours; 4 seconds or more where nothing moves; scenes all the same length; three or more transition styles; text teleporting to a new place across a hard cut; and sound quieter than -20 LUFS, louder than -11 LUFS or peaking above -1 dBTP. It exits with an error when it finds errors, `--json` prints the findings as JSON, `--every n` samples every n frames, `--sheet-frames n` sets how many frames the sheet shows. It is a check, not a verdict on taste: a clean review still needs your eye on the sheet.
 
-`mr inspect video.tsx` prints duration, scenes and what the video contains (sounds, footage, captions, named scenes). A person working alongside you can run `mr dev video.tsx` for a live preview that reloads on every save. (The paragraph that follows is about the older composition file.) Its Studio can also edit `composition.json` (layer timing and properties), so re-read the file before changing it rather than relying on an earlier copy. `ove doctor` checks FFmpeg, its encoders and the browser when a render fails for setup reasons. `ove schema` prints the JSON Schema. Every command checks its options: a misspelt or misplaced option stops it with a suggestion, and `--name=value` works as well as `--name value`. Inside the OVE repository itself, run the CLI as `npm run ove -- <command>`; paths are then relative to the repository root.
+`mr inspect video.tsx` prints duration, scenes and what the video contains (sounds, footage, captions, named scenes). A person working alongside you can run `mr dev video.tsx` for a live preview that reloads on every save. Someone may have edited the video in the studio, so re-read `video.tsx` and `props.json` before changing them. `ove doctor` checks FFmpeg, its encoders and the browser when a render fails for setup reasons. `ove schema` prints the JSON Schema. Every command checks its options: a misspelt or misplaced option stops it with a suggestion, and `--name=value` works as well as `--name value`. Inside the OVE repository itself, run the CLI as `npm run ove -- <command>`; paths are then relative to the repository root.
 
-What you leave behind in the project folder, every time: the final `composition.json`, `out.mp4`, the contact sheet (`review.png`), and one still per scene or beat (`still-<frame>.png`). Another agent, a person, or a CI run must be able to audit the video from those files alone — validation output is ephemeral, the artifacts are not. `ove review`'s contact sheet doubles as the storyboard for a first rough build (see Planning a video).
+What you leave behind in the project folder, every time: the final `video.tsx` (and `props.json`, if it has one), `out.mp4`, the contact sheet (`review.png`), and one still per scene or beat (`still-<frame>.png`). Another agent, a person, or a CI run must be able to audit the video from those files alone — validation output is ephemeral, the artifacts are not. `ove review`'s contact sheet doubles as the storyboard for a first rough build (see Planning a video).
 
 ## Time
 
@@ -112,7 +112,7 @@ What you leave behind in the project folder, every time: the final `composition.
 
 ## Rich layouts: react layers
 
-There is no html layer. When a layout is easier to say as markup and CSS than with positioned layers (a card with an icon beside wrapping text, a table, a chart drawn as inline SVG, a UI mock-up, mixed typography, a live counter), write it as a React component and draw it with a `react` layer. The `ove-react-video` skill covers writing the component; `ove build video.tsx` bundles it. To put one inside a JSON composition, point a layer at a bundle:
+There is no html layer. When a layout is easier to say as markup and CSS than with positioned layers (a card with an icon beside wrapping text, a table, a chart drawn as inline SVG, a UI mock-up, mixed typography, a live counter), write it as a React component and draw it with a `react` layer. The `ove-react-video` skill covers writing the component; in a `video.tsx` it is simply part of the component. The older layer form points at a bundle:
 
 ```json
 { "id": "card", "type": "react", "src": "card.bundle.js", "x": 190, "y": 160, "width": 900, "height": 400, "durationInFrames": 120,
@@ -221,7 +221,7 @@ Every audio and video asset is measured when a composition mentions `media`, so 
 ```
 
 - Times inside a scene are scene frames, so add the voice layer's own `startFrame` (18 above) to clip positions.
-- Run `ove inspect composition.json` to see the measured `media` (lengths and segments) and the scene timings it produces; use it to pick segment indices.
+- Run `mr inspect video.tsx` to see the measured `media` (lengths and segments) and the scene timings it produces; use it to pick segment indices.
 
 ## Captions
 
@@ -235,7 +235,7 @@ Every audio and video asset is measured when a composition mentions `media`, so 
 - On a 9:16 canvas, keep the caption block above the bottom UI band (the bottom 18% is where Instagram/TikTok draw their controls) and inside the side bands: a top around y 77% of the height and a `maxWidth` of about 76% of the width clears both. A 4:5 or square canvas is letterboxed in the player, so the band lands lower and the check accounts for it. `ove review`'s `safe-zone` check flags text that sits in a band.
 - Filler words (um, uh, erm, ah, hmm…) and words said twice in a row are left out of captions by default (`dropFillers: false` keeps them), in the video and in exported subtitles.
 - `emphasis: ["agent", "goal"]` draws those words (any case, punctuation ignored) in `emphasisColor` (default `highlightColor`) once they are said: two or three key words per video, not one per line.
-- `ove captions composition.json --output captions.srt` (or `.vtt`) writes every captions layer as a subtitle file for uploads.
+- `mr captions video.tsx --output captions.srt` (or `.vtt`) writes the video's captions as a subtitle file for uploads.
 
 ## Editing raw footage
 
@@ -259,7 +259,7 @@ ove ai shorts ./raw/podcast.mp4 --out shorts --count 5 --min 15 --max 60
 
 ## Media
 
-- Declare files in `assets` with an `id`, then reference that id from an image or video layer's `src`. A `src` may also be a path relative to `composition.json` or an `https://` URL.
+- Declare files in `assets` with an `id`, then reference that id from an image or video layer's `src`. A `src` may also be a path relative to the project folder or an `https://` URL.
 - Images: PNG, JPEG, WebP, GIF and SVG. `objectFit` is `cover` (fill and crop, the default), `contain` (letterbox) or `fill` (stretch). SVG files need `width` and `height` attributes.
 - Video: a `video` layer takes `src`, `width`, `height` and `objectFit` like an image. `trimStart` skips that many frames of the source (counted at the composition fps), `playbackRate` speeds it up (2) or slows it down (0.5), and past the end of the source it holds the last frame unless `loop` is true. The layer's own `startFrame` is when the clip starts playing. Any format FFmpeg can read works (MP4, MOV, WebM, …); the first render of a clip decodes it into a cache, later renders and stills reuse it. A video's own sound plays while the layer is on screen; set `volume` (1 = unchanged) or `muted: true`.
 - Sound effects, voice-over and music go in `audio` layers: `{ "id": "vo", "type": "audio", "src": "voice", "startFrame": 30 }`. They have no position and are never drawn. Timing works like any layer: the sound plays from the layer's `startFrame` until its `endFrame`, its scene or group ends, or the source runs out (then silence, or `loop: true` to repeat). Options: `volume` (0–4, 1 = unchanged), `trimStart` (source frames to skip), `playbackRate` (changes speed, keeps pitch), `fadeInFrames`, `fadeOutFrames`. Overlapping sounds are added together, so lower `volume` on music under voice-over.
@@ -319,7 +319,7 @@ These work in `layers`, group `children`, `scenes` and repeat bodies:
 - Inside a component's layers, only its `params` and the composition's own variables are visible. Pass loop values in through `with`, e.g. `"with": { "label": "{{p.name}}" }`. Components can use other components, but not themselves.
 - Any string can use them: text, colours, image/video/audio `src`, the composition `name`.
 - Give values with `--var customer=Priya` (repeatable; `\n` makes a line break) or `--vars values.json`. They work with `validate`, `inspect`, `still` and `render`.
-- One video per row: `ove render composition.json --batch rows.json --output "out/{{customer}}.mp4"`, where `rows.json` is an array of `{ "customer": "Priya", ... }` objects. Every row is checked before anything renders, and two rows may not write the same file.
+- One video per row: `mr render video.tsx --batch rows.json --output "out/{{customer}}.mp4"`, where `rows.json` is an array of `{ "customer": "Priya", ... }` objects. Every row is checked before anything renders, and two rows may not write the same file.
 - Mistakes are reported all at once, each with its location: unknown names and fields, values of the wrong type, bad expressions, unknown components and missing params.
 - Editors validating against `composition.schema.json` will flag `"{{left}}"` in a number field and `repeat`/`use` entries in layer lists; that is expected. `ove validate` is the real check.
 

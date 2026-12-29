@@ -9,20 +9,20 @@ Needs an AI provider for speech and transcription (`ove ai doctor` shows what is
 
 ## Narrate a video
 
-- Generate and add the voiceover: `ove ai narrate --brief "what the video says" --composition video.json`.
-- Use your own script: `ove ai narrate script.txt --composition video.json --voice <name>`.
+- Generate and add the voiceover: `ove ai narrate --brief "what the video says" --composition video.tsx`.
+- Use your own script: `ove ai narrate script.txt --composition video.tsx --voice <name>`.
 - A video made by `ove ai compose --narration` gets one script over the whole video.
 - The video gets a loudness target of -16 LUFS unless `export.loudness` is already set.
 
 ## Caption existing audio
 
-`ove ai transcribe voice.wav --composition video.json --start 1.2` makes word timings and adds a captions layer. `--start` is the second the audio begins.
+`ove ai transcribe voice.wav --composition video.tsx --start 1.2` makes word timings and adds a captions layer. `--start` is the second the audio begins.
 
 ## Check the result
 
-1. `ove review video.json --output review.png`: look for captions on screen under 0.7 s, text under the captions, and loudness outside -20 to -11 LUFS.
-2. `ove still video.json --frame <n>` at a spoken word to confirm captions and the scene agree.
-3. `ove captions video.json --output captions.srt` exports a subtitle file.
+1. `mr review video.tsx --output review.png`: look for captions on screen under 0.7 s, text under the captions, and loudness outside -20 to -11 LUFS.
+2. `mr still video.tsx --frame <n>` at a spoken word to confirm captions and the scene agree.
+3. `mr captions video.tsx --output captions.srt` exports a subtitle file.
 
 ## Rules
 

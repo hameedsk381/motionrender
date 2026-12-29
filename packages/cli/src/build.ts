@@ -297,6 +297,6 @@ export async function runBuild(argv: string[]): Promise<void> {
   await writeFile(schema, JSON.stringify(compositionJsonSchema, null, 2) + '\n');
   const code = JSON.stringify(raw).includes('"type":"code"');
   console.log(`Wrote ${output}\n  ${composition.width}x${composition.height}, ${(composition.durationFrames / composition.fps).toFixed(1)} s, ${composition.scenes.length} scene${composition.scenes.length === 1 ? '' : 's'}`);
-  console.log(`\nNext:\n  ove review ${output}${code ? ' --allow-code' : ''} --output review.png\n  ove render ${output}${code ? ' --allow-code' : ''} --output out.mp4`);
+  console.log(`\nNext:\n  mr convert ${output}\n  mr make ${resolve(dirname(output), 'video.tsx')}`);
   if (code) console.log('\nThis video has code layers, which run your JavaScript while rendering: render only files you trust.');
 }
