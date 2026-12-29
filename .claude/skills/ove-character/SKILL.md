@@ -7,7 +7,7 @@ description: Put a drawn 2D character that acts, talks with lip sync and blinks 
 
 A few whole drawings of one figure, one per pose, are shown one at a time. MotionRender draws the mouth and the eyelids over them. No video model and no key: the drawings come from the user, from you as SVG exported to PNG, or from any image tool the user already has.
 
-The method follows [claude-2D-animation](https://github.com/sanskarprajapati/claude-2D-animation) (MIT). A complete example is `showcase/talking-character` in the MotionRender repository.
+The method follows [claude-2D-animation](https://github.com/sanskarprajapati/claude-2D-animation) (MIT). Two complete examples in the MotionRender repository: `showcase/stagehand` (Bo, drawn as code, free) and `showcase/talking-character` (drawings from an image tool).
 
 ## 1. Plan before drawing
 
@@ -24,6 +24,15 @@ One file per pose in a folder, named for the pose: `drawings/talk.png`, `drawing
 - **On flat green** (`#00ff00`), so the gaps between an arm and the body are cut out too. On white works, but you must name a point in each gap.
 - Flat colours, a dark outline all the way round, and **plain dark oval eyes**: those are what the tool can find, blink and speak with.
 - Look at every drawing at full size. Throw it out if it has wrong fingers, another head size, or changed hair or clothes.
+
+**Drawing the character yourself, as code**, costs nothing and never changes a face between poses. Write one component, `bo.tsx`, with a `pose` prop and a flat green `background` in its `config`; the head, body and clothes are drawn once, and a pose only says where the hands and elbows are and how far the body leans and sinks. Arms as thick round strokes from shoulder to hand bend well. Give the figure one big shape to know it by (hair, a hat, a coat). Then make a still per pose:
+
+```bash
+mr still bo.tsx --var pose=talk --output drawings/talk.png
+mr still bo.tsx --var pose=pull --output drawings/pull.png
+```
+
+Then cut the drawings out, wherever they came from:
 
 ```bash
 mr character drawings --name theo

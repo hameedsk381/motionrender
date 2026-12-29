@@ -199,13 +199,13 @@
           <figcaption><b>Harbour Light.</b> The words light up as the lamp swings past them.</figcaption>
         </figure>
         <figure class="w4 tall">
-          <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-rain.jpg" aria-label="A blue raindrop with a cross face falls past clouds to a city street, explaining that he is shaped like a burger bun and not like a teardrop"><source src="media/clip-rain.mp4" type="video/mp4"></video><button class="snd" type="button" aria-pressed="false">Hear him</button></div>
+          <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-rain.jpg" aria-label="A blue raindrop with a cross face falls past clouds to a city street, explaining that he is shaped like a burger bun and not like a teardrop"><source src="media/clip-rain.mp4" type="video/mp4"></video><button class="snd" type="button" data-label="Hear him" aria-pressed="false">Hear him</button></div>
           <figcaption><b>Not a teardrop.</b> A Short, start to finish: a voice, captions on each word, and a drop who is tired of being drawn wrong. <a href="https://www.usgs.gov/water-science-school/science/are-raindrops-shaped-teardrops" target="_blank" rel="noopener">He is right</a>.</figcaption>
         </figure>
         <div class="w8 side">
         <figure>
-          <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-theo.jpg" aria-label="A drawn man in a red shirt says: All my groceries come inside in one trip, and raises a finger on the word one"><source src="media/clip-theo.mp4" type="video/mp4"></video><button class="snd" type="button" aria-pressed="false">Hear him</button></div>
-          <figcaption><b>One trip.</b> Four drawings and a recorded line. He blinks, and his mouth follows the words.</figcaption>
+          <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-bo.jpg" aria-label="Bo, a stagehand in blue overalls, hauls on a rope and three painted sets fly up one after another, until only a bare brick wall is left"><source src="media/clip-bo.mp4" type="video/mp4"></video><button class="snd" type="button" data-label="Hear Bo" aria-pressed="false">Hear Bo</button></div>
+          <figcaption><b>Same overalls.</b> Bo, our stagehand, is four drawings and a voice. Every pull on the rope is another world.</figcaption>
         </figure>
         <div class="jobs">
           <h3>What to ask for</h3>
@@ -219,7 +219,7 @@
         </div>
         </div>
       </div>
-      <p class="fine">The brands are made up. Theo, the man with the groceries, was drawn by the <a href="https://github.com/sanskarprajapati/claude-2D-animation" target="_blank" rel="noopener">claude-2D-animation</a> project and is used under its MIT licence.</p>
+      <p class="fine">The brands are made up. These six films are code in <a href="https://github.com/hameedsk381/motionrender/tree/main/showcase" target="_blank" rel="noopener">the repository</a>, Bo included.</p>
     </div>
   </section>
 
@@ -307,7 +307,7 @@
     // the films play only while they can be seen, and all stop with one button; with reduced motion they wait to be asked
     var reels = all('.reel video'), pause = $('#pause'), hears = all('.reel .snd'), seen = [], playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     function roll() { pause.textContent = playing ? 'Pause the films' : 'Play the films'; reels.forEach(function (v) { if (playing && seen.indexOf(v) >= 0) { var p = v.play(); if (p) p.catch(function () {}); } else v.pause(); }); }
-    function listen(chosen) { hears.forEach(function (b) { var on = b === chosen; b.previousElementSibling.muted = !on; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Sound off' : 'Hear him'; }); }   // one voice at a time
+    function listen(chosen) { hears.forEach(function (b) { var on = b === chosen; b.previousElementSibling.muted = !on; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Sound off' : b.getAttribute('data-label'); }); }   // one voice at a time
     var watch = new IntersectionObserver(function (list) { list.forEach(function (e) { var i = seen.indexOf(e.target); if (e.isIntersecting && i < 0) seen.push(e.target); if (!e.isIntersecting && i >= 0) { seen.splice(i, 1); if (!e.target.muted) listen(null); } }); roll(); }, { threshold: .35 });
     reels.forEach(function (v) { watch.observe(v); });
     pause.addEventListener('click', function () { playing = !playing; if (!playing) listen(null); roll(); });

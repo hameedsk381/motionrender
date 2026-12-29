@@ -1,0 +1,88 @@
+{
+  "name": "bo",
+  "width": 1200,
+  "height": 1400,
+  "poses": {
+    "pull": {
+      "src": "assets/bo/pull.png"
+    },
+    "reach": {
+      "src": "assets/bo/reach.png",
+      "eyes": [
+        {
+          "x": 531.5,
+          "y": 493.5,
+          "w": 28,
+          "h": 56
+        },
+        {
+          "x": 663.5,
+          "y": 498.5,
+          "w": 28,
+          "h": 56
+        }
+      ],
+      "skin": "#bd7748",
+      "ink": "#0b1622",
+      "mouth": {
+        "x": 596,
+        "y": 591.5,
+        "w": 83,
+        "h": 18
+      },
+      "bare": "assets/bo/reach-bare.png"
+    },
+    "shrug": {
+      "src": "assets/bo/shrug.png",
+      "eyes": [
+        {
+          "x": 564,
+          "y": 488,
+          "w": 29,
+          "h": 55
+        },
+        {
+          "x": 695,
+          "y": 506,
+          "w": 29,
+          "h": 55
+        }
+      ],
+      "skin": "#bd7748",
+      "ink": "#0b1622",
+      "mouth": {
+        "x": 618,
+        "y": 592.5,
+        "w": 83,
+        "h": 20
+      },
+      "bare": "assets/bo/shrug-bare.png"
+    },
+    "talk": {
+      "src": "assets/bo/talk.png",
+      "eyes": [
+        {
+          "x": 536,
+          "y": 499,
+          "w": 27,
+          "h": 55
+        },
+        {
+          "x": 668,
+          "y": 492.5,
+          "w": 27,
+          "h": 56
+        }
+      ],
+      "skin": "#bd7748",
+      "ink": "#0b1622",
+      "mouth": {
+        "x": 609,
+        "y": 590,
+        "w": 83,
+        "h": 29
+      },
+      "bare": "assets/bo/talk-bare.png"
+    }
+  }
+}
