@@ -2,13 +2,13 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
-## Unreleased
+## 0.16.0 (2026-12-29)
 
 - **Drawn characters that act and talk.** `mr character <folder>` cuts out one drawing per pose and finds the eyes and mouth; `<Character>` shows a pose and draws the blink and the mouth for each frame, and `mouthAt` takes the mouth from the word times `mr voice` writes. New `ove-character` skill, and an example in `showcase/talking-character`. The method follows [claude-2D-animation](https://github.com/sanskarprajapati/claude-2D-animation) (MIT); its Theo drawings are in the example with their licence.
-
 - **`mr guide film` starts with the idea.** It asks for three ideas of different kinds before you keep one, and no longer teaches one object that changes through every beat as the way to make a film. `mr agent`, its critic and the reel skill follow the same rule.
 - **Four new checks.** The review warns about small counters and scene names at the edge of the frame ("02 / 05", "Scene 3"), and about words set side by side that run together. `mr make --draft` and `--final` warn when the last picture stands still for more than 2.5 s, and note when hardly any scene change lands on a sound.
 - **Fixed: skills that taught commands MotionRender refuses.** Eight skills still ran a `composition.json`; they now work on a `video.tsx`, and a test keeps it that way. `mr build` also suggested two of those commands, and now suggests `mr convert`.
+- **New example:** `showcase/raindrop`, a 22-second vertical film with a voice, word-timed captions and a talking raindrop drawn in SVG. The landing page of the hosted studio shows six films.
 - The three-ideas method and the end-of-film and sound checks were prompted by reading [motionmaxxing](https://github.com/Tejashmakwana/motionmaxxing) (Apache-2.0). No code or text was copied.
 
 ## 0.15.3 (2026-12-24)
