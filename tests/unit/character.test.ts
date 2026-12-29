@@ -82,6 +82,10 @@ describe('cutting a drawing out', () => {
     const bare = withoutMouth(picture, found.face, found.mouthCells);
     expect(bare.data[(135 * W + 100) * 4]).toBeGreaterThan(240);
     expect(picture.data[(135 * W + 100) * 4]).toBeLessThan(20);   // the drawing itself is not changed
+    // A nose between the eyes, in another colour, is not taken for the skin.
+    const nosed = figure([0, 255, 0]); keyOut(nosed, [0, 255, 0]);
+    for (let y = 85; y < 110; y++) for (let x = 97; x < 104; x++) nosed.data.set([160, 96, 58], (y * W + x) * 4);
+    expect(findFace(nosed)!.face.skin).toBe('#fafbfa');
     expect(findFace({ data: new Uint8Array(W * H * 4).fill(255), width: W, height: H })).toBeUndefined();
   });
 });

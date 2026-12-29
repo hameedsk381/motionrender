@@ -82,7 +82,10 @@ export function findFace(picture: Picture): { face: Face; mouthCells: number[] }
   const [a, b] = eyes, gap = b.x - a.x, cx = (a.x + b.x) / 2, ey = (a.y + b.y) / 2, eh = Math.max(a.h, b.h);
   const found = pieces(picture, 115, Math.max(0, Math.round(ey)), Math.min(h, Math.round(ey + gap * 1.8))).filter(p => p !== a && p !== b && p.cells.length > a.cells.length * 0.04
     && Math.abs(p.x - cx) < gap * 0.8 && p.y > ey + eh * 0.52 && p.y < ey + gap * 1.5 && p.w < gap * 1.5 && p.h < gap * 1.2);
-  const bridge = Math.round(ey) * w + Math.round(cx), face: Face = { eyes: [spot(a), spot(b)], skin: hex(data, bridge), ink: hex(data, Math.round(a.y) * w + Math.round(a.x)) };
+  // The skin is what lies around both eyes, by majority: a nose, a cheek or a brow under one of the points does not decide it.
+  const around = eyes.flatMap(eye => [[-1.1, 0], [1.1, 0], [-0.8, 0.5], [0.8, 0.5], [0, 0.75], [-0.9, -0.3], [0.9, -0.3]].map(([dx, dy]) => Math.min(h - 1, Math.round(eye.y + dy! * eye.h)) * w + Math.max(0, Math.min(w - 1, Math.round(eye.x + dx! * eye.w)))));
+  const near = (i: number, j: number) => [0, 1, 2].every(k => Math.abs(data[i * 4 + k]! - data[j * 4 + k]!) < 14), votes = around.map(i => around.filter(j => near(i, j)).length);
+  const face: Face = { eyes: [spot(a), spot(b)], skin: hex(data, around[votes.indexOf(Math.max(...votes))]!), ink: hex(data, Math.round(a.y) * w + Math.round(a.x)) };
   if (found.length) {
     const l = Math.min(...found.map(p => p.x - p.w / 2)), r = Math.max(...found.map(p => p.x + p.w / 2)), t = Math.min(...found.map(p => p.y - p.h / 2)), u = Math.max(...found.map(p => p.y + p.h / 2));
     face.mouth = { x: (l + r) / 2, y: (t + u) / 2, w: r - l, h: u - t };
