@@ -2,6 +2,7 @@
 // reads the file, so a video that rendered to the wrong size or length, with no sound where there should be some, or with a black or frozen stretch, says so.
 import { spawn } from 'node:child_process';
 import { ensureFfmpeg, ffmpegPath, ffprobePath } from '@ove/ffmpeg';
+import { cutsOnSound, readSamples, soundOnsets } from './cut-sound';
 
 export type VideoCheck = { severity: 'error' | 'warning' | 'info'; code: string; message: string };
 export type VideoExpectation = {
@@ -9,6 +10,7 @@ export type VideoExpectation = {
   /** Whether the video should have sound at all (it names a voice, music or a sound effect). */ audio: boolean;
   /** The loudness the video was set to (LUFS), if any. */ loudness?: number;
   /** A draft is drawn at half size: its dimensions are checked against that. */ scale?: number;
+  /** Where the picture changes scene (seconds), to hear whether those changes land on a sound. */ cuts?: number[];
 };
 
 const run = (bin: string, args: string[]): Promise<{ stdout: string; stderr: string }> => new Promise((resolve, reject) => {
@@ -47,10 +49,20 @@ export async function verifyVideo(file: string, expected: VideoExpectation): Pro
   let frozen = durations.reduce((sum, duration) => sum + duration, 0);
   if (starts.length > durations.length) frozen += Math.max(0, length - starts[starts.length - 1]!);
   if (length > 0 && frozen / length >= 0.4) checks.push({ severity: 'warning', code: 'video-frozen', message: `The picture does not change for ${frozen.toFixed(1)} s of ${length.toFixed(1)} s: add motion, or shorten the hold` });
+  else {
+    // A last picture that stands still is wanted for as long as its line takes to read, and no longer. (freezedetect only logs stretches of 2.5 s or more.)
+    const last = starts[starts.length - 1], end = last === undefined ? 0 : starts.length > durations.length ? length : last + durations[durations.length - 1]!;
+    if (last !== undefined && end >= length - 0.15) checks.push({ severity: 'warning', code: 'video-end-hold', message: `The last picture stands still for ${(end - last).toFixed(1)} s: end about a second or two after its line can be read, or keep something in it moving` });
+  }
   if (audio) {
     const summary = stderr.slice(stderr.lastIndexOf('Summary:')), integrated = number(summary, /I:\s+(-?[\d.]+) LUFS/);
     if (integrated === undefined || integrated < -50) checks.push({ severity: 'error', code: 'video-silent', message: 'The sound in the file is silent' });
     else if (expected.loudness !== undefined && Math.abs(integrated - expected.loudness) > 3) checks.push({ severity: 'warning', code: 'video-loudness', message: `The sound measures ${integrated.toFixed(1)} LUFS, not the ${expected.loudness} LUFS it was set to` });
+    const cuts = expected.cuts ?? [];
+    if (cuts.length >= 4 && integrated !== undefined && integrated >= -50) {
+      const landed = cutsOnSound(cuts, soundOnsets(await readSamples(file)));
+      if (landed / cuts.length < 0.2) checks.push({ severity: 'info', code: 'video-cuts-off-beat', message: `${landed} of ${cuts.length} scene changes land on a sound: start the picture's change and a beat or an effect on the same frame, at least at the turn` });
+    }
   }
   return checks;
 }

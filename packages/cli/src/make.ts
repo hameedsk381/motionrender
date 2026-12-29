@@ -79,7 +79,7 @@ export async function makeVideo(options: MakeOptions): Promise<MakeResult> {
     timings.render = seconds(started);
     // Read the file that was written: the review checks the plan, this checks the result.
     const exp = composition.export as { loudness?: number; audio?: unknown } | undefined;
-    const checks = await verifyVideo(rendered.output, { width: composition.width, height: composition.height, seconds: composition.durationFrames / composition.fps, audio: JSON.stringify(composition).includes('"type":"audio"') || !!exp?.audio, loudness: typeof exp?.loudness === 'number' ? exp.loudness : undefined, scale: draft ? draftSettings.scale : 1 }).catch((error: Error) => [{ severity: 'warning' as const, code: 'video-unchecked', message: `The finished file could not be checked: ${error.message}` }]);
+    const checks = await verifyVideo(rendered.output, { width: composition.width, height: composition.height, seconds: composition.durationFrames / composition.fps, audio: JSON.stringify(composition).includes('"type":"audio"') || !!exp?.audio, loudness: typeof exp?.loudness === 'number' ? exp.loudness : undefined, scale: draft ? draftSettings.scale : 1, cuts: (programManifest ? sceneCuts(programManifest) : composition.scenes.map(scene => scene.startFrame).filter(frame => frame > 0)).map(frame => frame / composition.fps) }).catch((error: Error) => [{ severity: 'warning' as const, code: 'video-unchecked', message: `The finished file could not be checked: ${error.message}` }]);
     video = { output: rendered.output, draft, seconds: rendered.durationSeconds, frames: rendered.frames, renderSeconds: timings.render, checks };
   } else if (options.render) notes.push('Not rendered: the review found errors. Fix them first.');
 

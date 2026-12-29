@@ -4,7 +4,7 @@
 // cut; text on screen too briefly to read; several headlines competing; caption lines too fast to read; sounds cut off mid-phrase; and, when
 // there is sound, loudness. It also makes a contact sheet. The checks are leads for a person or agent looking at the sheet, not a verdict on taste.
 import { storyboardSchema, type Storyboard, type Composition } from '@ove/schema'; import { createRenderer, defaultConcurrency } from '@ove/renderer'; import { hasReactLayers, type FrameReport, type TextNote } from '@ove/graphics'; import { toOklch } from '@ove/schema/palette'; import { measureLoudness, sourceOf } from './audio'; import { captionTrack, measureSource } from './media'; import { layerWindows } from '@ove/timeline'; import { checkMotionAssertions, motionFrames, type MotionAssertion } from './motion-assertions';
-import { paceOf, type Pace } from './pace';
+import { paceOf, type Pace } from './pace'; import { slideFurniture } from './slide-furniture';
 export type ReviewIssue = { severity: 'error' | 'warning' | 'info'; code: string; message: string; frame?: number; layer?: string; suggestion?: Record<string, unknown> };
 export type ReviewResult = { checkpoints?: (Storyboard & { scene: string; frame: number; motionFrames: number[] })[]; scope?: 'composition-technical'; creativeQuality?: 'unassessed'; issues: ReviewIssue[]; sheet: Buffer; /** One row of four frames per scene cut (0.2 s before, the last frame before, the first frame after, 0.2 s after), when `seams` is asked for. */ seamSheet?: Buffer; seamFrames?: number[]; sheetFrames: number[]; sampledFrames: number; loudness?: { integrated: number; truePeak: number }; /** How much the picture changes over the video: where it is quiet, where it is busiest, and whether it never varies. */ pace?: Pace };
 export type ReviewRepairTask = { id: string; severity: ReviewIssue['severity']; target: { sceneId?: string; beatId?: string; layer?: string; frame?: number }; category: 'layout' | 'copy' | 'motion' | 'audio' | 'continuity' | 'style'; instruction: string; issues: ReviewIssue[] };
@@ -52,7 +52,7 @@ export function safeZoneBands(width: number, height: number, override?: SafeZone
 export function reviewRepairTasks(composition: Composition, issues: ReviewIssue[]): ReviewRepairTask[] {
   const category = (code: string): ReviewRepairTask['category'] => {
     if (['off-frame', 'overlap', 'safe-zone', 'text-cut'].includes(code)) return 'layout';
-    if (['small-text', 'busy', 'read-time', 'headlines', 'caption-flash', 'caption-speed'].includes(code)) return 'copy';
+    if (['small-text', 'busy', 'read-time', 'headlines', 'slide-label', 'words-touch', 'caption-flash', 'caption-speed'].includes(code)) return 'copy';
     if (['frozen', 'uniform-scenes', 'mixed-transitions'].includes(code)) return 'motion';
     if (['quiet', 'loud', 'peaks', 'sound-cut'].includes(code)) return 'audio';
     if (code === 'continuity') return 'continuity';
@@ -132,6 +132,9 @@ export async function reviewComposition(composition: Composition, options: Revie
   persistent('small-text', hold, t => visible(t) && t.size < smallest ? `"${t.text}" is ${Math.round(t.size)} px, too small for ${web ? 'web playback' : 'phone viewing'} (labels ${Math.ceil(smallest)}+ px, body ${Math.round(bodySize)}+ px)` : undefined, 'warning');
   persistent('overlap', hold, (t, report) => { if (!visible(t)) return; const other=report.texts.find(o => o !== t && o.id !== t.id && !(t.group && t.group === o.group) && visible(o) && overlap(t, o) > 0.15*Math.min(area(t), area(o)) && (t.kind === 'captions' || o.kind === 'captions' || t.id < o.id));
     return other ? (t.kind === 'captions' || other.kind === 'captions' ? `"${(t.kind === 'captions' ? other : t).text}" sits under the captions: keep content out of the captions band` : `"${t.text}" overlaps "${other.text}"`) : undefined; }, 'error');
+  // Words set side by side by hand (each its own element) with less than a seventh of their size between them read as one word.
+  persistent('words-touch', hold, (t, report) => { if (!visible(t) || t.kind !== 'text' || t.text.length < 3) return; const next=report.texts.find(o => o !== t && o.kind === 'text' && o.text.length >= 3 && visible(o) && !(t.group && t.group === o.group) && Math.max(t.size, o.size) < 1.15*Math.min(t.size, o.size)
+    && Math.min(t.y1, o.y1)-Math.max(t.y0, o.y0) > 0.7*Math.min(t.y1-t.y0, o.y1-o.y0) && o.x0-t.x1 < 0.14*t.size && o.x0-t.x1 > -0.2*t.size); return next ? `"${t.text}" and "${next.text}" run together: leave at least a quarter of the type size between them, or set them in one text` : undefined; }, 'warning');
   // Platform UI bands: on a vertical canvas the app's own chrome covers the bottom and right of the frame, so text there is
   // hidden behind the caption, audio tag and action buttons in the feed. Flagged as a warning — the text is still readable
   // when the video is played full-screen, it just loses the fight with the app UI.
@@ -199,6 +202,8 @@ export async function reviewComposition(composition: Composition, options: Revie
   }
   // Motion assertions the video declares about itself: judged on the same frames, each failure an error.
   if (options.motion?.length) for (const issue of checkMotionAssertions(options.motion, reports, frames, change, fps, width, height)) issues.push(issue);
+  const furniture=new Map<string, number>(); reports.forEach((report, i) => { for (const t of report.texts) { if (t.kind !== 'text' || !visible(t)) continue; const label=slideFurniture(t, width, height); if (label && !furniture.has(label)) furniture.set(label, frames[i]!); } });
+  if (furniture.size) issues.push({ severity: 'warning', code: 'slide-label', message: `${[...furniture.keys()].slice(0, 3).map(t => `"${t}"`).join(', ')} at the edge of the frame ${furniture.size === 1 ? 'reads as a slide label' : 'read as slide labels'}: a film does not number or name its scenes, so delete ${furniture.size === 1 ? 'it' : 'them'}`, frame: [...furniture.values()][0] });
   // The first frame is often the thumbnail (feeds and players show it before anything plays): if it is only the background, the video is advertised by an empty picture.
   if (firstFrame) {
     const { width: w, height: h, pixels } = firstFrame.thumb, corners = [pixels[0]!, pixels[w - 1]!, pixels[(h - 1) * w]!, pixels[h * w - 1]!].sort((a, b) => a - b), ground = (corners[1]! + corners[2]!) / 2;

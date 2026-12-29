@@ -48,4 +48,16 @@ describe('verifyVideo', () => {
     expect(codes(await verifyVideo(make('black', 'color=c=black:size=320x240:rate=15', 'sine=frequency=440'), want))).toContain('video-black');
     expect(codes(await verifyVideo(make('frozen', 'color=c=white:size=320x240:rate=15', 'sine=frequency=440', 4), { ...want, seconds: 4 }))).toContain('video-frozen');
   }, 120_000);
+  it('reports a last picture that stands still too long, and not one that keeps moving', async () => {
+    const still = join(dir, 'still-end.mp4');
+    const run = spawnSync(ffmpegPath(), ['-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=15:duration=8,tpad=stop_mode=clone:stop_duration=3.5', '-pix_fmt', 'yuv420p', still], { stdio: 'ignore' });
+    expect(run.status).toBe(0);
+    expect(codes(await verifyVideo(still, { ...want, seconds: 11.5, audio: false }))).toEqual(['video-end-hold']);
+  }, 60_000);
+
+  it('notes scene changes that no sound marks, and nothing when they land on one', async () => {
+    const cuts = [1, 2, 3, 4], beeps = (offset: number) => `aevalsrc='if(lt(mod(t+${offset},1),0.1),0.5*sin(2760*t),0)'`;
+    expect(codes(await verifyVideo(make('on-beat', 'testsrc=size=320x240:rate=15', beeps(0), 5), { ...want, seconds: 5, cuts }))).toEqual([]);
+    expect(codes(await verifyVideo(make('off-beat', 'testsrc=size=320x240:rate=15', beeps(0.5), 5), { ...want, seconds: 5, cuts }))).toEqual(['video-cuts-off-beat']);
+  }, 60_000);
 });
