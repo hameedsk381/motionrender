@@ -5,7 +5,7 @@ import readline from 'node:readline';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { appendFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
-import { createProvider, createTranscriber, launchBrief, refineVideo, saveRevision, planBatch, renderBatch, captionAudio, type ComposeOptions } from '@ove/ai';
+import { createProvider, tinyAsrProvider, launchBrief, refineVideo, saveRevision, planBatch, renderBatch, captionAudio, type ComposeOptions } from '@ove/ai';
 import { loadComposition, renderMedia, renderStill, reviewComposition, reviewRepairTasks, measureMedia, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, compileProduction } from '@ove/core';
 import { composeSmart } from './compose-source';
 import { buildVideoSource, isVideoSource } from './build';
@@ -148,7 +148,7 @@ const TOOLS = [
   },
   {
     name: 'motionrender_transcribe_audio',
-    description: 'Transcribe an audio file to extract word-level timestamps and subtitle cues for kinetic captions. Needs no AI key: without one it runs on this computer (the first use of a language downloads about 40 MB).',
+    description: 'Transcribe an audio file to extract word-level timestamps and subtitle cues for kinetic captions. Runs on this computer and needs no AI key (the first use of a language downloads about 40 MB).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -708,7 +708,7 @@ ${res.outputs.map((out, idx) => `[${idx + 1}] ${out}`).join('\n')}`
 
     case 'motionrender_transcribe_audio': {
       const audio = resolve(String(args.audio || ''));
-      const provider = createTranscriber({});
+      const provider = tinyAsrProvider();
       const outDir = dirname(audio);
       const res = await captionAudio(provider, {
         audio,

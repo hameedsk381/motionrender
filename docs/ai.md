@@ -77,21 +77,20 @@ With Groq and no model chosen, a rate-limited call moves on to the next Groq cha
 
 ### Speech to text
 
-`mr ai transcribe`, `mr ai edit`, `mr ai shorts`, the studio's captions on your own computer and the MCP transcribe tool need no AI key. `--transcriber` on the
-three commands chooses what listens:
+`mr ai transcribe`, `mr ai edit`, `mr ai shorts`, the studio's captions on your own computer and the MCP transcribe tool run on your computer with
+[TinyASR](https://github.com/dkaraush/tinyasr): no AI key, and the recording is not uploaded. `--transcriber` on the three commands picks another:
 
 | `--transcriber` | What it uses |
 |---|---|
-| `auto` (default) | Your Groq, OpenAI or gateway key. With no key, a key whose provider has no transcription (Claude, Gemini, NVIDIA), or one that is refused, TinyASR |
-| `tinyasr` | [TinyASR](https://github.com/dkaraush/tinyasr) on this computer: nothing is uploaded |
+| `tinyasr` (default) | TinyASR on this computer |
 | `whisper` | A cached faster-whisper model (below); the same as `--local-transcription` |
-| `cloud` | The provider only, never this computer |
+| `cloud` | Your AI provider's model (Groq, OpenAI or a gateway); the audio is sent to it |
 
 TinyASR's engine and one model per language group (about 40 MB together) are downloaded on first use from a pinned version, checked against
 their hashes and kept in `~/.motionrender/speech` (`OVE_SPEECH_DIR` moves it; copy that folder to work offline). It covers 73 languages.
 Without `--language` the first minute decides the language; pass it when you know it. One recording is read in one language.
 
-- **It leaves out most "um"s and "uh"s**, so `mr ai edit` cannot cut them. Use Whisper or a key for that.
+- **It leaves out most "um"s and "uh"s**, so `mr ai edit` cannot cut them. Use `--transcriber whisper` for that.
 - **Word starts were about 0.1 s from the truth, 0.35 s at worst,** on a few clips of synthetic speech in English, Hindi and Telugu. Fine for captions;
   check a cut that has to be tight.
 - **Read the words before publishing.** Accuracy varies by language: its authors publish word error rates of 7.8% for English, 10.4% for
@@ -398,7 +397,7 @@ list, and the edited reel is written as an ordinary project — one `video` laye
 skips the removed source, the clip's own sound plays, hard jump cuts between stretches) plus a word-timed captions
 layer above the platform UI band. `--width`/`--height` set the canvas (default 1080×1920, the clip centre-cropped
 with `objectFit: cover`). The output is plain composition JSON: review it, delete or retune a `clip-N` scene by
-hand, then render. Transcription uses your key or TinyASR (see "Speech to text"); everything
+hand, then render. Transcription is TinyASR (see "Speech to text"); everything
 else is local, and the planning itself is pure (`planCuts`/`editComposition` in `@ove/ai` are unit-tested without
 a provider).
 

@@ -3,40 +3,15 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AiProvider } from '../../packages/ai/src/providers';
-import { matchesAsset, recordingTranscriber, tinyAsrLanguage, tinyAsrTranscript, transcribeLocally, transcribesRecordings } from '../../packages/ai/src/tinyasr';
+import { matchesAsset, tinyAsrLanguage, tinyAsrProvider, tinyAsrTranscript, transcribeLocally } from '../../packages/ai/src/tinyasr';
 
-const heard = { text: 'Hi', words: [{ text: 'Hi', start: 0, end: 0.3 }], cues: [] };
-const provider = (id: string, extra: Partial<AiProvider> = {}): AiProvider => ({ id, model: 'm', baseUrl: '', chat: async () => '', transcribe: async () => heard, ...extra });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-describe('who transcribes a recording', () => {
-  it('uses a key that can, and TinyASR for one that cannot', () => {
-    expect(transcribesRecordings(provider('groq', { apiKey: 'k' }))).toBe(true);
-    expect(transcribesRecordings(provider('custom'))).toBe(true);
-    for (const id of ['anthropic', 'claude', 'google', 'gemini', 'nvidia', 'mock']) expect(recordingTranscriber(provider(id, { apiKey: 'k' })).id, id).toBe('tinyasr');
-    expect(recordingTranscriber(provider('groq', { apiKey: '' })).id).toBe('tinyasr');
-    expect(recordingTranscriber(provider('custom', { transcribe: undefined })).id).toBe('tinyasr');
-  });
-
-  it('keeps the answer of a working key', async () => {
-    const chosen = recordingTranscriber(provider('groq', { apiKey: 'k' }));
-    await expect(chosen.transcribe!(new Uint8Array(), 'a.wav')).resolves.toEqual(heard);
-    expect(chosen.id).toBe('groq');
-  });
-
-  it('says why and falls back when the key is refused', async () => {
-    const said: string[] = [];
-    const chosen = recordingTranscriber(provider('groq', { apiKey: 'k', transcribe: async () => { throw new Error('Organization has been restricted'); } }), message => said.push(message));
-    await expect(chosen.transcribe!(new Uint8Array(), 'a.wav', { language: 'xx' })).rejects.toThrow(/no model for the language "xx"/);
-    expect(said.join()).toMatch(/groq could not transcribe \(Organization has been restricted\)/);
-    expect(chosen.id).toBe('tinyasr');
-  });
-
-  it('does not fall back when the person cancelled', async () => {
-    const chosen = recordingTranscriber(provider('groq', { apiKey: 'k', transcribe: async () => { throw new Error('stopped'); } }));
-    await expect(chosen.transcribe!(new Uint8Array(), 'a.wav', { signal: AbortSignal.abort() })).rejects.toThrow('stopped');
-  });
+it('only transcribes', async () => {
+  const provider = tinyAsrProvider();
+  expect(provider.id).toBe('tinyasr');
+  await expect(provider.chat([])).rejects.toThrow(/only turns speech into text/);
+  await expect(provider.transcribe!(new Uint8Array(), 'a.wav', { language: 'xx' })).rejects.toThrow(/no model for the language "xx"/);
 });
 
 describe('languages', () => {

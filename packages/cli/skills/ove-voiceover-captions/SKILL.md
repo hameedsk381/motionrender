@@ -16,7 +16,7 @@ Speaking a written script and captioning a recording need no AI key; writing the
 
 ## Caption existing audio
 
-`ove ai transcribe voice.wav --composition video.tsx --start 1.2` makes word timings and adds a captions layer. `--start` is the second the audio begins. Without a key that can transcribe, TinyASR does it on this computer (about 40 MB downloaded once per language group). Pass `--language` when you know it, and read the words before rendering: names and similar-sounding words go wrong.
+`ove ai transcribe voice.wav --composition video.tsx --start 1.2` makes word timings and adds a captions layer. `--start` is the second the audio begins. TinyASR does it on this computer, with no key and no upload (about 40 MB downloaded once per language group). Pass `--language` when you know it, and read the words before rendering: names and similar-sounding words go wrong.
 
 ## Check the result
 

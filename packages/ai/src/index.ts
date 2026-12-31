@@ -24,7 +24,7 @@ export * from './scenes';
 export * from './content';
 export * from './registry';
 export * from './edge-tts';
-export { createTranscriber, recordingTranscriber, speechDir, tinyAsrLanguage, tinyAsrLanguages, tinyAsrProvider, transcribesRecordings } from './tinyasr';
+export { speechDir, tinyAsrLanguage, tinyAsrLanguages, tinyAsrProvider } from './tinyasr';
 export * from './plan';
 export * from './copy';
 export * from './smart';

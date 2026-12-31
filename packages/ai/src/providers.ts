@@ -61,8 +61,6 @@ export type ProviderConfig = {
   /** The model used for images and transcription; chat uses `model`. */
   imageModel?: string;
   transcriptionModel?: string;
-  /** Do not print a warning when no provider is configured (the caller has another way). */
-  quiet?: boolean;
 };
 
 export const providerCapabilities = (provider: AiProvider) => ({
@@ -878,7 +876,7 @@ function createBaseProvider(config: ProviderConfig = {}): AiProvider {
   // Nothing configured and nothing but the gateway default to choose: a request here would carry no credential, so
   // say so and hand back the offline provider rather than failing at the endpoint minutes into a render.
   if ((id === 'groq' || id === 'freellmapi') && !explicit && !configured.apiKey) {
-    if (!config.quiet) console.warn('No AI provider is configured (set GROQ_API_KEY or FREELLMAPI_API_KEY, or pass --provider). The offline mock can generate JSON placeholders.');
+    console.warn('No AI provider is configured (set GROQ_API_KEY or FREELLMAPI_API_KEY, or pass --provider). The offline mock can generate JSON placeholders.');
     return new MockProvider();
   }
   return configured;

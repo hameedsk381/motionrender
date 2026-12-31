@@ -3,7 +3,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { mergeNarration, ensureBaseline, listRevisions, restoreRevision, saveRevision, type RevisionMeta } from '@ove/ai';
-import { captionAudio, composeVideo, compositionRelative, createProvider, createTranscriber, describeProvider, editVideo, fieldsFromRows, generateImage, narrate, planBatch, providerCapabilities,
+import { captionAudio, composeVideo, compositionRelative, createProvider, describeProvider, editVideo, fieldsFromRows, generateImage, narrate, planBatch, providerCapabilities,
   refineVideo, renderBatch, shortsFrom, writeCompositionProject, type BatchSettings, type ComposeOptions, type ProviderConfig, tinyAsrProvider } from '@ove/ai';
 import { describeError, renderMedia, type Composition } from '@ove/core';
 import { narrationText } from '@ove/schema';
@@ -48,9 +48,9 @@ const usage = `Usage:
       [--duration 18] [--fps 30] [render options]
   ove ai studio [--port 3100] [--out ai-videos]   open a local page for the AI commands in a browser
 
-Speech to text (transcribe, edit, shorts): --transcriber auto|tinyasr|whisper|cloud (default: auto)
-      auto uses your Groq, OpenAI or gateway key, and without one that works TinyASR on this computer (downloads about 40 MB once per
-      language group); whisper is the cached faster-whisper model; cloud never falls back
+Speech to text (transcribe, edit, shorts): --transcriber tinyasr|whisper|cloud (default: tinyasr)
+      tinyasr runs on this computer with no key and uploads nothing (downloads about 40 MB once per language group);
+      whisper is the cached faster-whisper model; cloud sends the audio to your AI provider
 Provider options: --provider groq|freellmapi|openai|anthropic|google|openrouter|mock (default: groq), --model name, --base-url URL
 Environment: OVE_AI_PROVIDER, OVE_AI_MODEL, OVE_AI_API_KEY, GROQ_API_KEY, FREELLMAPI_API_KEY, FREELLMAPI_BASE_URL.
 Render options: --crf, --bitrate, --audio-bitrate, --scale, --loudness, --concurrency, --preset, --codec, --format`;
@@ -69,15 +69,13 @@ function providerFrom(argv: string[]) {
   return createProvider(config);
 }
 
-/** What turns a recording into words: the AI key when it can, otherwise TinyASR on this computer. */
+/** What turns a recording into words: TinyASR on this computer, unless another is asked for. Recordings are never uploaded without `cloud`. */
 async function transcriberFrom(argv: string[]) {
-  const choice = option(argv, '--transcriber') ?? (flag(argv, '--local-transcription') ? 'whisper' : 'auto');
-  const say = (message: string) => console.log(message);
+  const choice = option(argv, '--transcriber') ?? (flag(argv, '--local-transcription') ? 'whisper' : 'tinyasr');
   if (choice === 'whisper') return (await import('./local-transcription')).localTranscriptionProvider();
-  if (choice === 'tinyasr') return tinyAsrProvider(say);
+  if (choice === 'tinyasr') return tinyAsrProvider(message => console.log(message));
   if (choice === 'cloud') return providerFrom(argv);
-  if (choice !== 'auto') throw new Error('--transcriber must be auto, tinyasr, whisper or cloud');
-  return createTranscriber({ provider: option(argv, '--provider'), model: option(argv, '--model'), baseUrl: option(argv, '--base-url') }, say);
+  throw new Error('--transcriber must be tinyasr, whisper or cloud');
 }
 
 function numberOption(argv: string[], name: string, fallback: number): number {
@@ -443,7 +441,7 @@ async function editCommand(argv: string[]): Promise<number> {
   console.log(`\n${result.segments} clips, ${result.fillers} filler words cut, ${saved.toFixed(1)} s shorter (${result.sourceSeconds.toFixed(1)} s → ${result.durationSeconds.toFixed(1)} s)`);
   console.log(`Project: ${result.composition}`);
   if (result.captions) console.log(`Captions: ${result.captions} (${result.words} words)`);
-  if (provider?.id === 'tinyasr' && !flag(argv, '--keep-fillers')) console.log('Note: TinyASR leaves most "um"s and "uh"s out of the transcript, so they are only cut where they fall in a long pause. To cut them, use --transcriber whisper or a working Groq or OpenAI key.');
+  if (provider?.id === 'tinyasr' && !flag(argv, '--keep-fillers')) console.log('Note: TinyASR leaves most "um"s and "uh"s out of the transcript, so they are only cut where they fall in a long pause. To cut them, use --transcriber whisper.');
   console.log(`Next: ove review ${result.composition} --output review.png, then ove render ${result.composition} --output out.mp4`);
   if (flag(argv, '--json')) console.log(JSON.stringify(result, null, 2));
   return 0;

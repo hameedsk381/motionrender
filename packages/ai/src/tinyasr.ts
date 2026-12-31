@@ -8,7 +8,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { ensureFfmpeg, ffmpegPath } from '@ove/ffmpeg';
-import { createProvider, type AiProvider, type ProviderConfig, type Transcript, type TranscriptCue, type TranscriptWord } from './providers';
+import type { AiProvider, Transcript, TranscriptCue, TranscriptWord } from './providers';
 
 const COMMIT = 'c2e03f26442ab2e4b9e14c3919a85eede2f86d84';
 const SOURCE = `https://raw.githubusercontent.com/dkaraush/tinyasr/${COMMIT}`;
@@ -229,37 +229,3 @@ export function tinyAsrProvider(onProgress?: (message: string) => void): AiProvi
     transcribe: (audio, _filename, options) => transcribeLocally(audio, { ...options, onProgress }),
   };
 }
-
-const chatOnly = new Set(['mock', 'anthropic', 'claude', 'google', 'gemini', 'nvidia', 'nim']);
-/** Whether this provider can transcribe a recording it did not make itself. */
-export const transcribesRecordings = (provider: AiProvider): boolean =>
-  typeof provider.transcribe === 'function' && !chatOnly.has(provider.id) && !((provider.id === 'groq' || provider.id === 'openai') && !provider.apiKey);
-
-/**
- * The provider when it can transcribe a recording, otherwise TinyASR on this computer. A key that is refused or out of
- * allowance falls back too, and `id` then says who did the work.
- */
-export function recordingTranscriber(provider: AiProvider, onProgress?: (message: string) => void): AiProvider {
-  if (transcribesRecordings(provider)) {
-    const here = tinyAsrProvider(onProgress);
-    const chosen: AiProvider = {
-      id: provider.id, model: provider.model, baseUrl: provider.baseUrl, chat: here.chat,
-      async transcribe(audio, filename, options) {
-        try { return await provider.transcribe!(audio, filename, options); }
-        catch (error) {
-          if (options?.signal?.aborted) throw error;
-          onProgress?.(`${provider.id} could not transcribe (${(error as Error).message.split('\n')[0]}), so TinyASR does it on this computer.`);
-          Object.assign(chosen, { id: here.id, model: here.model, baseUrl: here.baseUrl });
-          return here.transcribe!(audio, filename, options);
-        }
-      },
-    };
-    return chosen;
-  }
-  onProgress?.('No speech-to-text key, so TinyASR transcribes on this computer.');
-  return tinyAsrProvider(onProgress);
-}
-
-/** The transcriber for this configuration; works with no key at all. */
-export const createTranscriber = (config: ProviderConfig = {}, onProgress?: (message: string) => void): AiProvider =>
-  recordingTranscriber(createProvider({ ...config, quiet: true }), onProgress);
