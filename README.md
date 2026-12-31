@@ -175,7 +175,7 @@ The other three are larger and more established: Remotion and HyperFrames have a
 | `mr init <dir> [--force] [--no-skill]` | Start a `video.tsx` project |
 | `mr dev <video.tsx> [--port 3000]` | Preview it, reloading on every save |
 | `mr make <video.tsx> [--draft\|--final]` | Build, design review and one contact sheet; optionally a draft or the finished MP4 (MCP: `motionrender_make_video`) |
-| `mr render <video.tsx> [--output file.mp4] [options]` | Render it: `--format`, `--codec h264\|h265`, `--transparent`, `--frames a-b`, `--crf`, `--scale`, `--supersample`, `--loudness`, `--batch`, `--workers` |
+| `mr render <video.tsx> [--output file.mp4] [options]` | Render it: `--format`, `--codec h264\|h265`, `--transparent`, `--frames a-b`, `--crf`, `--scale`, `--supersample`, `--gpu`, `--loudness`, `--batch`, `--workers` |
 | `mr still` · `mr review` · `mr validate` · `mr inspect` | One frame as a PNG · the design review on its own · does it build · what is in it |
 | `mr thumbnail <video.tsx> [--frame n] [--title "text"] [--width 1280]` | A cover image, with an optional title over it |
 | `mr agent "<brief>" [dir]` · `mr polish <video.tsx>` | Direct and write a film · check and improve one (both need a model key) |

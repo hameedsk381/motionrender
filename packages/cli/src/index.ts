@@ -63,6 +63,7 @@ Render options:
   --loudness -14                  make the sound this loud overall (LUFS), with peaks limited
   --no-motion-blur                skip the composition's motion blur, for a quicker draft
   --concurrency n --preset veryfast
+  --gpu                           draw shaders and 3D with the graphics chip: faster for heavy scenes, but pixels can differ between computers (also for still, make, review and thumbnail; MR_GPU=1 does the same)
   --workers URL,URL [--chunk-size 60] [--token T]   split the render across worker processes (mp4, webm, mov)
   --allow-code                    run JavaScript layers from a trusted composition
 Variables: --var name=value (repeatable) and/or --vars values.json; --var wins.
@@ -89,6 +90,8 @@ if (wantsVersion(process.argv.slice(2))) {
   process.exit(0);
 }
 let argv: string[]; try { argv=checkArgs(process.argv.slice(2)); } catch (error) { console.error(`${(error as Error).message}\nRun "mr --help" for options.`); process.exit(1); }
+// Read where the browser is started (packages/renderer/src/gpu.ts), so it reaches every command that draws.
+if (argv.includes('--gpu')) { if (argv.includes('--workers')) { console.error('--gpu is for this computer. With --workers, set MR_GPU=1 where each worker runs.'); process.exit(1); } process.env.MR_GPU = '1'; }
 // An opt-in trace for agent evaluations (scripts/agent-eval.mjs): with MR_TRACE_FILE set, every command appends one JSON line (what was run, how long it took, how it ended),
 // so a run can be read afterwards as attempts and failures instead of guessed at. Nothing is written without the variable.
 if (process.env.MR_TRACE_FILE) { const started = Date.now(); let lastError = ''; const toStderr = process.stderr.write.bind(process.stderr); process.stderr.write = ((chunk: unknown, ...rest: unknown[]) => { lastError = (lastError + String(chunk)).slice(-400); return (toStderr as (...a: unknown[]) => boolean)(chunk, ...rest); }) as typeof process.stderr.write; process.on('exit', code => { try { appendFileSync(process.env.MR_TRACE_FILE!, JSON.stringify({ at: new Date(started).toISOString(), argv, ms: Date.now() - started, exit: code, ...(code ? { error: lastError.trim().split('\n').pop()?.slice(0, 200) } : {}) }) + '\n'); } catch { /* a trace must never break a command */ } }); }

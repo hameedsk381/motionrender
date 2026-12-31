@@ -1,3 +1,4 @@
+import { browserArgs, launchWithGraphics } from './gpu'; export { gpuWanted } from './gpu';
 import { chromium, type Browser, type Page } from 'playwright'; import { existsSync } from 'node:fs'; import { readFile, writeFile } from 'node:fs/promises'; import { availableParallelism } from 'node:os'; import { createHash } from 'node:crypto';
 import type { Composition } from '@ove/schema'; import { evaluateFrame, videoFrameIndex } from '@ove/timeline'; import { toDrawOperations, flattenOperations, collectImageSources, prepareOperations, collectLottieSources, collectCodeSources, collectModelSources, hasModelLayers, hasP5Layers, hasCodeLayers, hasReactLayers, type DrawOperation, type FrameReport } from '@ove/graphics'; import { prepareVideos, videoFrameFile } from './video'; import { createPagePool, defaultFrameTimeoutMs } from './pool'; import { resolveAssetSource, toDataUrl } from '@ove/assets'; import { builtinFonts } from '@ove/graphics/fonts'; import { canvasRuntimeSource, lottieSource, roughSource, matterSource, p5Source, threeSource } from '@ove/graphics/runtime';
 export type Renderer = { concurrency: number; renderFrame(frame: number): Promise<Buffer>; inspectFrame(frame: number): Promise<FrameReport>; contactSheet(frames: number[], options?: { columns?: number; width?: number; safeBands?: { x0: number; y0: number; x1: number; y1: number }[] }): Promise<Buffer>; captureFrame(frame: number, output: string): Promise<void>; close(): Promise<void> };
@@ -21,16 +22,13 @@ const allLayers = (composition: Composition) => composition.scenes.flatMap(scene
 // Browser choice, in order: OVE_CHROMIUM_EXECUTABLE; Playwright's own Chromium (the same build everywhere, so the most consistent
 // pixels across machines); then an installed Google Chrome or Microsoft Edge on any OS. Different browsers can anti-alias and lay out
 // text slightly differently, so pin one (and use font assets) when output must match between machines.
-// Shader layers draw with WebGL. SwiftShader (Chromium's software GPU) gives the same pixels on every machine, GPU or not, where a real
-// GPU's output depends on its driver; canvas 2D drawing runs on the CPU either way.
-const browserArgs = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(process.env.OVE_CHROMIUM_ARGS ?? '').split(/\s+/).filter(Boolean)]; // OVE_CHROMIUM_ARGS: extra flags set by whoever runs the process (the container image sets --no-sandbox, because the container is the sandbox)
 export const browserInstallHint = 'Install one with "ove browser install" (Playwright\'s Chromium, about 150 MB), install Google Chrome, or set OVE_CHROMIUM_EXECUTABLE to a Chromium-based browser.';
 let ensureChromiumPromise: Promise<void> | null = null;
 export async function ensureChromium(options?: { onProgress?: (msg: string) => void }): Promise<void> {
   if (existsSync(chromium.executablePath())) return;
   for (const channel of ['chrome', 'msedge']) {
     try {
-      const b = await chromium.launch({ headless: true, channel, args: browserArgs });
+      const b = await chromium.launch({ headless: true, channel, args: browserArgs() });
       await b.close();
       return;
     } catch {}
@@ -62,13 +60,14 @@ export async function ensureChromium(options?: { onProgress?: (msg: string) => v
     throw err;
   }
 }
-export async function launchBrowser(): Promise<Browser> { const explicit=process.env.OVE_CHROMIUM_EXECUTABLE;
-  if (explicit) { if (!existsSync(explicit)) throw new Error(`OVE_CHROMIUM_EXECUTABLE points to ${explicit}, which does not exist.`); return chromium.launch({ headless: true, executablePath: explicit, args: browserArgs }); }
-  if (existsSync(chromium.executablePath())) return chromium.launch({ headless: true, args: browserArgs });
-  for (const channel of ['chrome', 'msedge']) { try { return await chromium.launch({ headless: true, channel, args: browserArgs }); } catch {} }
+export const launchBrowser = (): Promise<Browser> => launchWithGraphics(launchChromium);
+async function launchChromium(args: string[]): Promise<Browser> { const explicit=process.env.OVE_CHROMIUM_EXECUTABLE;
+  if (explicit) { if (!existsSync(explicit)) throw new Error(`OVE_CHROMIUM_EXECUTABLE points to ${explicit}, which does not exist.`); return chromium.launch({ headless: true, executablePath: explicit, args }); }
+  if (existsSync(chromium.executablePath())) return chromium.launch({ headless: true, args });
+  for (const channel of ['chrome', 'msedge']) { try { return await chromium.launch({ headless: true, channel, args }); } catch {} }
   try {
     await ensureChromium();
-    return await chromium.launch({ headless: true, args: browserArgs });
+    return await chromium.launch({ headless: true, args });
   } catch (error) {
     throw new Error(`No Chromium-based browser was found and auto-install failed: ${(error as Error).message}. ${browserInstallHint}`);
   } }

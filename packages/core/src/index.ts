@@ -1,6 +1,6 @@
 // The public Node API: load a composition, render it to any output format or render single frames. The CLI is built on these.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'; import { dirname, extname, join, resolve } from 'node:path';
-import { exportSchema, outputFormats, type Composition } from '@ove/schema'; import { prepareComposition } from './media'; import { createRenderer, renderFrames, defaultConcurrency, scaledSize } from '@ove/renderer'; import { createEncoder, probe, defaultPreset, ensureFfmpeg, type X264Preset } from '@ove/ffmpeg'; import { masterAudio } from './audio'; import { adaptCompositionAspect } from './aspect';
+import { exportSchema, outputFormats, type Composition } from '@ove/schema'; import { prepareComposition } from './media'; import { createRenderer, renderFrames, defaultConcurrency, scaledSize, gpuWanted } from '@ove/renderer'; import { createEncoder, probe, defaultPreset, ensureFfmpeg, type X264Preset } from '@ove/ffmpeg'; import { masterAudio } from './audio'; import { adaptCompositionAspect } from './aspect';
 import { cachedSceneFrames } from './frame-cache';
 import { checkRenderDiskSpace } from './disk-space';
 export { reviewRenderedVideo } from './rendered-review';
@@ -51,7 +51,7 @@ export async function renderMedia(composition: Composition, options: RenderMedia
   if (supersample > 1 && format === 'png') throw new Error('supersample applies to video and GIF output; PNG frames are written at the size they are drawn');
   const renderer=await createRenderer(target, { baseDir, concurrency: options.concurrency ?? defaultConcurrency(), scale: settings.scale * supersample, motionBlur: options.motionBlur, allowCode: options.allowCode });
   const encoder=format === 'png' ? undefined : createEncoder(fps, output, audio, { format, codec: settings.codec, preset: options.preset ?? defaultPreset, transparent: settings.transparent, crf: settings.crf, bitrate: settings.bitrate, audioBitrate: settings.audioBitrate, ...(supersample > 1 ? { size: scaledSize(target, settings.scale) } : {}) });
-  const frames = options.frameCache ? cachedSceneFrames(renderer, target, options.frameCache.directory, options.frameCache.namespace) : renderer;
+  const frames = options.frameCache ? cachedSceneFrames(renderer, target, options.frameCache.directory, options.frameCache.namespace + (gpuWanted() ? '+gpu' : '')) : renderer;
   try { let frame=first; for await (const png of renderFrames(frames, first, last+1)) { throwIfAborted(); if (encoder) await encoder.write(png); else await writeFile(join(output, `frame-${String(frame).padStart(6, '0')}.png`), png); frame++; options.onProgress?.({ frame: frame-1, rendered: frame-first, total }); }
     await encoder?.finish(); } catch (error) { encoder?.abort(); throw error; } finally { await renderer.close(); }
   return { output, format, frames: total, durationSeconds: format === 'png' ? total/fps : Number(await probe(output)) || total/fps }; }
