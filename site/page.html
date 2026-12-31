@@ -82,12 +82,12 @@
   .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px clamp(30px, 6vw, 96px); align-items: center; }
   .say { font-size: clamp(1.08rem, 1.5vw, 1.24rem); line-height: 1.5; margin-top: 22px; max-width: 32em; }
 
-  /* the range: five films that do not look related, at five sizes */
+  /* the range: eight films that do not look related, wide ones and tall ones */
   .range { background: var(--white); }
   .range-top { display: flex; justify-content: space-between; align-items: end; gap: 24px 40px; flex-wrap: wrap; } .range-top .say { margin-top: 18px; }
   .range .pause { min-height: 46px; padding: 0 20px; font-size: 16px; }
   .films { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(26px, 3.4vw, 46px) clamp(16px, 2.2vw, 30px); margin-top: clamp(34px, 5vw, 64px); align-items: end; }
-  .films figure { margin: 0; min-width: 0; } .w7 { grid-column: span 7; } .w5 { grid-column: span 5; } .w4 { grid-column: span 4; } .w8 { grid-column: span 8; } .tall, .side { align-self: start; } .tall video { aspect-ratio: 9 / 16 !important; } .side { display: grid; gap: clamp(26px, 3.4vw, 46px); min-width: 0; }
+  .films figure { margin: 0; min-width: 0; } .w7 { grid-column: span 7; } .w5 { grid-column: span 5; } .w4 { grid-column: span 4; } .w8 { grid-column: span 8; } .tall, .top { align-self: start; } .tall video { aspect-ratio: 9 / 16 !important; }
   .reel { position: relative; } .reel video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; background: var(--ink); }
   .reel .snd { position: absolute; right: 12px; bottom: 12px; min-height: 44px; border-color: var(--white); background: var(--ink); color: var(--white); } .reel .snd[aria-pressed=true] { background: var(--signal); color: var(--ink); border-color: var(--signal); }
   figcaption { margin-top: 12px; font-size: 16.5px; line-height: 1.45; max-width: 34em; } figcaption b { font-weight: 750; }
@@ -183,6 +183,18 @@
           <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-bread.jpg" aria-label="The o of the word Slow is a ball of dough that rises, pushes the other letters apart and bakes into a loaf"><source src="media/clip-bread.mp4" type="video/mp4"></video></div>
           <figcaption><b>Long Rise.</b> The o is dough. As it rises, it pushes the word apart.</figcaption>
         </figure>
+        <figure class="w4 tall">
+          <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-chai.jpg" aria-label="Steam rises from a steel cup of tea on a stone counter in low morning sun, and a drop falls in"><source src="media/clip-chai.mp4" type="video/mp4"></video><button class="snd" type="button" data-label="Hear the morning" aria-pressed="false">Hear the morning</button></div>
+          <figcaption><b>Morning chai.</b> Not a photo, not a 3D model. One piece of code follows the light around the kitchen, ray by ray.</figcaption>
+        </figure>
+        <figure class="w4 tall">
+          <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-tea.jpg" aria-label="A tea seller pours from high up, and his arms, face and the stream of tea bend into a ribbon before snapping straight"><source src="media/clip-tea.mp4" type="video/mp4"></video><button class="snd" type="button" data-label="Hear the pour" aria-pressed="false">Hear the pour</button></div>
+          <figcaption><b>Late tea.</b> The tea in the glass left the pot half a second ago. So he starts to run late too, until the last beat.</figcaption>
+        </figure>
+        <figure class="w4 tall">
+          <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-rain.jpg" aria-label="A blue raindrop with a cross face falls past clouds to a city street, explaining that he is shaped like a burger bun and not like a teardrop"><source src="media/clip-rain.mp4" type="video/mp4"></video><button class="snd" type="button" data-label="Hear him" aria-pressed="false">Hear him</button></div>
+          <figcaption><b>Not a teardrop.</b> A Short, start to finish: a voice, captions on each word, and a drop who is tired of being drawn wrong. <a href="https://www.usgs.gov/water-science-school/science/are-raindrops-shaped-teardrops" target="_blank" rel="noopener">He is right</a>.</figcaption>
+        </figure>
         <figure class="w5">
           <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-hill.jpg" aria-label="A cyclist rides over a red hill with the words Made for your hill printed along it"><source src="media/clip-hill.mp4" type="video/mp4"></video></div>
           <figcaption><b>Hill Street Cycles.</b> The words are printed along the hill he rides over.</figcaption>
@@ -191,16 +203,11 @@
           <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-harbour.jpg" aria-label="A lighthouse beam sweeps a harbour at night and lights up the words The last boat waits for you"><source src="media/clip-harbour.mp4" type="video/mp4"></video></div>
           <figcaption><b>Harbour Light.</b> The words light up as the lamp swings past them.</figcaption>
         </figure>
-        <figure class="w4 tall">
-          <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-rain.jpg" aria-label="A blue raindrop with a cross face falls past clouds to a city street, explaining that he is shaped like a burger bun and not like a teardrop"><source src="media/clip-rain.mp4" type="video/mp4"></video><button class="snd" type="button" data-label="Hear him" aria-pressed="false">Hear him</button></div>
-          <figcaption><b>Not a teardrop.</b> A Short, start to finish: a voice, captions on each word, and a drop who is tired of being drawn wrong. <a href="https://www.usgs.gov/water-science-school/science/are-raindrops-shaped-teardrops" target="_blank" rel="noopener">He is right</a>.</figcaption>
-        </figure>
-        <div class="w8 side">
-        <figure>
+        <figure class="w8 top">
           <div class="reel"><video muted loop playsinline preload="none" poster="media/clip-bo.jpg" aria-label="Bo, a stagehand in blue overalls, hauls on a rope and three painted sets fly up one after another, until only a bare brick wall is left"><source src="media/clip-bo.mp4" type="video/mp4"></video><button class="snd" type="button" data-label="Hear Bo" aria-pressed="false">Hear Bo</button></div>
           <figcaption><b>Same overalls.</b> Bo, our stagehand, is four drawings and a voice. Every pull on the rope is another world.</figcaption>
         </figure>
-        <div class="jobs">
+        <div class="jobs w4 top">
           <h3>What to ask for</h3>
           <ul>
             <li>A launch film for something you made</li>
@@ -210,9 +217,8 @@
             <li>One film for every customer on a list</li>
           </ul>
         </div>
-        </div>
       </div>
-      <p class="fine">The brands are made up. These six films are code in <a href="https://github.com/hameedsk381/motionrender/tree/main/showcase" target="_blank" rel="noopener">the repository</a>, Bo included.</p>
+      <p class="fine">The brands are made up. These eight films are code in <a href="https://github.com/hameedsk381/motionrender/tree/main/showcase" target="_blank" rel="noopener">the repository</a>, Bo included.</p>
     </div>
   </section>
 

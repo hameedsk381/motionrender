@@ -15,6 +15,7 @@ All notable changes to MotionRender (formerly Open Video Engine). The published 
 - **New example:** `showcase/morning-chai`, a realistic 4-second shot with bounced light, soft shadows, focus blur, steam and a falling drop. It is one shader that follows rays of light, with no models, photos or downloads; the finished version wants `--gpu`.
 - **New example:** `showcase/late-tea`, a 10-second vertical film that shows about 625 moments in one frame, so a chai seller runs late like the tea he pours. Its score was written as notes and played with the separate program [music-skill](https://github.com/owoevan-dev/music-skill) (MIT) on public-domain recordings.
 - **New example:** `showcase/three-whistles`, a 22-second vertical film spoken in Hindi, or in Telugu with `--var lang=te`. One component makes both, and each follows its own voice's word times.
+- **The hosted landing page shows eight films:** Morning chai and Late tea join the six.
 - **The hosted landing page loads faster on a second visit:** browsers may keep its pictures and films for an hour, and then fetch only what changed. People's own files are still never kept.
 
 ## 0.16.1 (2026-12-31)
