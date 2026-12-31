@@ -1,13 +1,13 @@
 // Speech to text on this computer with TinyASR (github.com/dkaraush/tinyasr, Apache-2.0): no key, no Python, no upload.
 // The engine is the project's own WebAssembly build. It and the models are downloaded on first use from one pinned
 // commit, checked against the hashes below, and kept in ~/.motionrender/speech (or OVE_SPEECH_DIR).
-import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { ensureFfmpeg, ffmpegPath } from '@ove/ffmpeg';
+import { loadSpeechFile } from './speech-files';
 import type { AiProvider, Transcript, TranscriptCue, TranscriptWord } from './providers';
 
 const COMMIT = 'c2e03f26442ab2e4b9e14c3919a85eede2f86d84';
@@ -19,7 +19,9 @@ const DETECT_SECONDS = 60;
 const ENGINE = { path: 'web/tinyasr.wasm', sha256: 'feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7' };
 const VAD = { path: 'models/silero_vad.onnx.gz', blob: 'a7c248644718ed29544de783889463a292995045' };
 const DETECTOR = { path: 'models/tinylid.bin.gz', blob: '80dfd7679551ab9c2e8e4319e77810aeadea3dd8' };
-type Asset = { path: string; sha256?: string; /** Git's own id of the file at the pinned commit. */ blob?: string };
+type Asset = { path: string; sha256?: string; blob?: string };
+const loadAsset = (asset: Asset, label: string, onProgress?: (message: string) => void) =>
+  loadSpeechFile({ ...asset, name: asset.path.split('/').at(-1)!, url: `${SOURCE}/${asset.path}` }, label, onProgress);
 
 // Each model file, its git blob id, and the languages it is used for.
 const MODELS: [file: string, blob: string, languages: string][] = [
@@ -73,42 +75,6 @@ export function tinyAsrLanguage(code: string): { code: string; base: string } {
   const parts = code.trim().toLowerCase().split(/[-_]/), base = aliases[parts[0]!] ?? parts[0]!;
   if (!byLanguage.has(base)) throw new Error(`TinyASR has no model for the language "${code}". It knows: ${tinyAsrLanguages.join(', ')}`);
   return { base, code: base === 'zh' && parts.slice(1).some(part => ['tw', 'hk', 'mo', 'hant'].includes(part)) ? 'zh-Hant' : base };
-}
-
-export const speechDir = () => process.env.OVE_SPEECH_DIR || join(homedir(), '.motionrender', 'speech');
-
-/** Whether these are the bytes the pinned commit holds. */
-export function matchesAsset(data: Uint8Array, asset: Asset): boolean {
-  if (asset.sha256) return createHash('sha256').update(data).digest('hex') === asset.sha256;
-  return createHash('sha1').update(`blob ${data.byteLength}\0`).update(data).digest('hex') === asset.blob;
-}
-
-const downloads = new Map<string, Promise<Uint8Array>>();
-
-async function loadAsset(asset: Asset, label: string, onProgress?: (message: string) => void): Promise<Uint8Array> {
-  const file = join(speechDir(), asset.path.split('/').at(-1)!);
-  const kept = await readFile(file).catch(() => undefined);
-  if (kept && matchesAsset(kept, asset)) return kept;
-  const running = downloads.get(file);
-  if (running) return running;
-  const download = (async () => {
-    onProgress?.(`Downloading ${label} (once)…`);
-    const help = `Check the internet connection, or put the file from ${SOURCE}/${asset.path} in ${speechDir()}.`;
-    let data: Uint8Array;
-    try {
-      const response = await fetch(`${SOURCE}/${asset.path}`, { signal: AbortSignal.timeout(10 * 60_000) });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      data = new Uint8Array(await response.arrayBuffer());
-    } catch (error) { throw new Error(`Could not download ${label}: ${(error as Error).message}. ${help}`); }
-    if (!matchesAsset(data, asset)) throw new Error(`The download of ${label} is not the expected file, so it was not used. ${help}`);
-    await mkdir(speechDir(), { recursive: true });
-    const partial = `${file}.${randomUUID()}.partial`;
-    try { await writeFile(partial, data); await rename(partial, file); }
-    catch (error) { await rm(partial, { force: true }); throw error; }
-    return data;
-  })();
-  downloads.set(file, download);
-  try { return await download; } finally { downloads.delete(file); }
 }
 
 /** The recording as 16 kHz mono floats, a stretch at a time, so an hour of speech is never held in memory. */

@@ -4,6 +4,7 @@ All notable changes to MotionRender (formerly Open Video Engine). The published 
 
 ## Unreleased
 
+- **Voices that run on your computer, in 11 Indian languages.** `mr voice "…" --voice tiny-te-female` (also `mr ai narrate` and `mr reel`) speaks with [Indic Tiny TTS](https://huggingface.co/sulabhkatiyar): no key, no upload, no Python, and an exact time for every word. A woman and a man each in Assamese, Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. About 107 MB on first use, then 37 MB a language. The voices are CC BY 4.0: put the credit it prints with your video.
 - **Captions for a recording need no AI key and no upload.** `mr ai transcribe`, `edit`, `shorts` and the MCP transcribe tool now use [TinyASR](https://github.com/dkaraush/tinyasr) on your computer. It covers 73 languages, Hindi and Telugu among them, and downloads about 40 MB once per language group.
 - **Changed: recordings are no longer sent to Groq or OpenAI by default.** `--transcriber cloud` does that as before, and `--transcriber whisper` uses a cached Whisper model. TinyASR leaves out most "um"s, so `mr ai edit` needs Whisper to cut them.
 - **Fixed: with a Claude or Gemini key, a recording was said to have no speech in it.**

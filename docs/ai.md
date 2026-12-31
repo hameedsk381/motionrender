@@ -68,8 +68,27 @@ no key, no cost, and it returns word boundaries with the audio, so captions come
   with `--voice`. `mr voice --rate` (-40 to +60 percent) makes it faster or slower.
 - **Audio you supply** (`mr ai transcribe`) is not Edge's: see "Speech to text" below.
 
-Earlier versions could also speak through the provider's own endpoint (`OVE_AI_TTS_PROVIDER=native`) or on this machine in eleven
-Indian languages (`indic`). Both were removed; Edge is the only engine.
+#### Voices on this computer
+
+`mr voice`, `mr ai narrate` and `mr reel` also take voices that run here, with nothing sent anywhere:
+
+```sh
+mr voice "అమ్మ చెప్పి వెళ్ళింది." --voice tiny-te-female
+mr ai narrate script.txt --voice tiny-hi-male --composition video/video.tsx
+```
+
+They are [Indic Tiny TTS](https://huggingface.co/sulabhkatiyar) in eleven languages, a woman and a man each: `tiny-<language>-female` and `-male` for `as`, `bn`, `gu`,
+`hi`, `kn`, `ml`, `mr`, `or`, `pa`, `ta` and `te`. The first use downloads the engine and a part all of them share (about 70 MB) and the language (about 37 MB) from pinned
+versions into `~/.motionrender/speech`. Word timings are exact: the voice itself decides how long each letter lasts.
+
+- **Give credit.** The voices are CC BY 4.0. `mr voice` prints the line to put with the video.
+- **They read plainly.** They were trained on calm reading, so they suit explaining more than acting.
+- **Write in the language's own letters.** Numbers, `₹`, `%` and common English words are read. A word that cannot be read stops with an error that names it.
+- **Speed:** on a 2020 laptop without a graphics card, a 7-second line took 23 seconds, start-up included. The same line is not made twice. With
+  `npm install onnxruntime-node` in the project (about 300 MB) it took 14.
+- The hosted studio does not offer them.
+
+Narration through the provider's own endpoint (`OVE_AI_TTS_PROVIDER=native`) was removed earlier.
 
 With Groq and no model chosen, a rate-limited call moves on to the next Groq chat model (each has its own daily allowance): `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `llama-3.3-70b-versatile`, `openai/gpt-oss-20b`. `OVE_AI_GROQ_MODELS` (comma separated) replaces that list and `OVE_AI_GROQ_MODELS=off` turns it off.
 

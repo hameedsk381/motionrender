@@ -3,7 +3,8 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { matchesAsset, tinyAsrLanguage, tinyAsrProvider, tinyAsrTranscript, transcribeLocally } from '../../packages/ai/src/tinyasr';
+import { matchesAsset } from '../../packages/ai/src/speech-files';
+import { tinyAsrLanguage, tinyAsrProvider, tinyAsrTranscript, transcribeLocally } from '../../packages/ai/src/tinyasr';
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
@@ -46,9 +47,9 @@ describe('the transcript', () => {
 describe('downloads', () => {
   it('knows a file by its git id or its SHA-256', () => {
     const data = new TextEncoder().encode('hello\n');
-    expect(matchesAsset(data, { path: 'a', blob: 'ce013625030ba8dba906f756967f9e9ca394464a' })).toBe(true);
-    expect(matchesAsset(data, { path: 'a', sha256: createHash('sha256').update(data).digest('hex') })).toBe(true);
-    expect(matchesAsset(data, { path: 'a', blob: 'x' })).toBe(false);
+    expect(matchesAsset(data, { blob: 'ce013625030ba8dba906f756967f9e9ca394464a' })).toBe(true);
+    expect(matchesAsset(data, { sha256: createHash('sha256').update(data).digest('hex') })).toBe(true);
+    expect(matchesAsset(data, { blob: 'x' })).toBe(false);
   });
 
   it('never keeps or runs a file that is not the expected one', async () => {

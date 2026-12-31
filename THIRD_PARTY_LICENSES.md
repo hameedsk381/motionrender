@@ -6,6 +6,12 @@ Runtime dependencies are MIT (Zod), Apache-2.0 (Playwright), and the separately 
 
 - [TinyASR](https://github.com/dkaraush/tinyasr), Apache-2.0 (engine and models; the project moved from GPL-3.0 on 2026-12-29), and the [Silero VAD](https://github.com/snakers4/silero-vad) model it uses, MIT. `packages/ai/src/tinyasr.ts` fetches them from a pinned commit for speech to text. Its authors trained the models mainly on YODAS v3 (CC BY 3.0).
 
+- [Indic Tiny TTS](https://huggingface.co/sulabhkatiyar), CC BY 4.0, by Sulabh Katiyar, trained on [Rasa](https://huggingface.co/datasets/ai4bharat/Rasa) by AI4Bharat (CC BY 4.0), with the Vocos vocoder (MIT). `packages/ai/src/tiny-tts.ts` fetches the voices from pinned versions and runs them with [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT), also fetched. A video that uses these voices should carry the credit `mr voice` prints.
+
+## Included code
+
+- `packages/ai/src/indic-numbers.ts` is converted from the text rules of Indic Tiny TTS; its number words come from AI4Bharat's [indic-numtowords](https://github.com/AI4Bharat/indic-numtowords), MIT, Copyright (c) 2022 AI4Bharat.
+
 ## Included skill content
 
 - `packages/cli/skills/motion-design/` is [LottieFiles/motion-design-skill](https://github.com/LottieFiles/motion-design-skill), MIT, Copyright (c) 2025 LottieFiles. The files are included as published, with a short MotionRender note added at the top of `SKILL.md` and its front matter shortened to name and description; the licence text is in `packages/cli/skills/motion-design/LICENSE`.

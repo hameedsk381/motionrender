@@ -11,6 +11,7 @@ Speaking a written script and captioning a recording need no AI key; writing the
 
 - Generate and add the voiceover: `ove ai narrate --brief "what the video says" --composition video.tsx`.
 - Use your own script: `ove ai narrate script.txt --composition video.tsx --voice <name>`.
+- Voices that run on this computer, in 11 Indian languages: `--voice tiny-hi-female`, `tiny-te-male` … They read plainly, in the language's own letters, and their licence asks for the credit line the command prints.
 - A video made by `ove ai compose --narration` gets one script over the whole video.
 - The video gets a loudness target of -16 LUFS unless `export.loudness` is already set.
 
