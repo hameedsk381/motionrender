@@ -9,6 +9,7 @@ All notable changes to MotionRender (formerly Open Video Engine). The published 
 - **Changed: recordings are no longer sent to Groq or OpenAI by default.** `--transcriber cloud` does that as before, and `--transcriber whisper` uses a cached Whisper model. TinyASR leaves out most "um"s, so `mr ai edit` needs Whisper to cut them.
 - **Fixed: with a Claude or Gemini key, a recording was said to have no speech in it.**
 - **New `ove-footage` skill:** cleaning up recorded clips before a film, and making smaller files, GIFs and joined versions after it, with the separate program [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) (MIT). The older advice said it needed Python and an install into your skills folder; it needs neither now.
+- **New example:** `showcase/three-whistles`, a 22-second vertical film spoken in Hindi, or in Telugu with `--var lang=te`. One component makes both, and each follows its own voice's word times.
 - **The hosted landing page loads faster on a second visit:** browsers may keep its pictures and films for an hour, and then fetch only what changed. People's own files are still never kept.
 
 ## 0.16.1 (2026-12-31)

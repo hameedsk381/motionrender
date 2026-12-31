@@ -12,6 +12,10 @@ Runtime dependencies are MIT (Zod), Apache-2.0 (Playwright), and the separately 
 
 - `packages/ai/src/indic-numbers.ts` is converted from the text rules of Indic Tiny TTS; its number words come from AI4Bharat's [indic-numtowords](https://github.com/AI4Bharat/indic-numtowords), MIT, Copyright (c) 2022 AI4Bharat.
 
+## Included media
+
+- `showcase/three-whistles/assets/voice-hi.wav` and `voice-te.wav` were spoken by Sreekar, a built-in voice of [Maya 2 Native](https://huggingface.co/maya-research/maya2-native) by Maya Research (model Apache-2.0). MotionRender does not include or call that model.
+
 ## Included skill content
 
 - `packages/cli/skills/motion-design/` is [LottieFiles/motion-design-skill](https://github.com/LottieFiles/motion-design-skill), MIT, Copyright (c) 2025 LottieFiles. The files are included as published, with a short MotionRender note added at the top of `SKILL.md` and its front matter shortened to name and description; the licence text is in `packages/cli/skills/motion-design/LICENSE`.

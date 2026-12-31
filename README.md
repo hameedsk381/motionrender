@@ -148,6 +148,7 @@ Render one with `pnpm mr render examples/<name>/video.tsx --output out.mp4`.
 - `motion-graphics-film`, `pulse-to-pattern`, `skill-launch`: whole films.
 - `react-video`: a small React video to read first. `three-video`: a Three.js scene. `code-video`: the builder API.
 - [showcase/code-first](showcase/code-first): six short films on different subjects, each with its own layout.
+- [showcase/three-whistles](showcase/three-whistles): one 22-second film in two languages, Hindi and Telugu (`--var lang=te`), with captions timed to the voice.
 
 ## How it compares
 
