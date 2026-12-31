@@ -39,11 +39,11 @@ export function publicRoutes(): Route[] {
       const page = await landingFile(c, 'index.html');
       return page ? c.send(200, 'text/html; charset=utf-8', await readFile(page)) : appPage(c);
     } },
-    // The page's clips and stills: they never change under one name.
+    // The page's clips and stills: the same for everyone, so a browser may keep them for a while.
     { method: 'GET', path: '/media/*', open: true, handle: async c => {
       const file = await landingFile(c, decodeURIComponent(c.url.pathname.slice(1)));
       if (!file) return c.send(404, 'text/plain', 'Not found');
-      await serveFile(c.req, c.res, file);
+      await serveFile(c.req, c.res, file, { open: true });
     } },
     { method: 'GET', path: '/app', open: true, handle: async c => { c.res.writeHead(302, { location: '/app/' }); c.res.end(); } },
     { method: 'GET', path: '/app/', open: true, handle: async c => appPage(c) },

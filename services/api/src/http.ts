@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { describeError } from '@ove/core';
@@ -32,22 +33,38 @@ export const readBytes = (req: IncomingMessage, limit: number) => new Promise<Bu
 // Files a person uploaded or a job made are shown by the page but never run as pages: an SVG or HTML file opened directly would otherwise run
 // as the studio's own origin and could call its API.
 const fileHeaders = { 'content-security-policy': 'sandbox', 'x-content-type-options': 'nosniff' };
-/** Serves one file from disk, with byte ranges (video needs them). The caller has already decided the path is allowed. */
-export async function serveFile(req: IncomingMessage, res: ServerResponse, target: string): Promise<void> {
+// What a file holds, as an ETag. Files from an npm package all carry the same date, so the contents are read (once) instead of trusting the date.
+const tags = new Map<string, string>();
+async function contentTag(target: string, size: number, changed: number): Promise<string> {
+  const key = `${target}|${size}|${changed}`; let tag = tags.get(key);
+  if (!tag) { tag = `"${createHash('sha256').update(await readFile(target)).digest('hex').slice(0, 20)}"`; tags.set(key, tag); }
+  return tag;
+}
+
+/**
+ * Serves one file from disk, with byte ranges (video needs them). The caller has already decided the path is allowed.
+ * A file is never kept by a browser or a proxy, because it may be somebody's own video. `open` is for the site's own files, the same for everyone (the landing
+ * page's clips): kept for an hour, and then only sent again if they have changed.
+ */
+export async function serveFile(req: IncomingMessage, res: ServerResponse, target: string, options: { open?: boolean } = {}): Promise<void> {
   let info;
   try { info = await stat(target); } catch { return send(res, 404, 'text/plain', 'Not found'); }
   if (!info.isFile()) return send(res, 404, 'text/plain', 'Not found');
   const type = mediaTypes[extname(target).toLowerCase()] ?? 'application/octet-stream';
-  const range = req.headers.range, match = range ? /^bytes=(\d*)-(\d*)$/.exec(range) : null;
+  const caching: Record<string, string> = options.open ? { 'cache-control': 'public, max-age=3600', etag: await contentTag(target, info.size, info.mtimeMs) } : { 'cache-control': 'no-store' };
+  if (caching.etag && (req.headers['if-none-match'] ?? '').split(',').some(tag => tag.trim().replace(/^W\//, '') === caching.etag)) { res.writeHead(304, caching); res.end(); return; }
+  // A part of a file is only any use to a browser that holds the rest of this same version.
+  const stale = caching.etag && req.headers['if-range'] && req.headers['if-range'] !== caching.etag;
+  const range = stale ? undefined : req.headers.range, match = range ? /^bytes=(\d*)-(\d*)$/.exec(range) : null;
   res.setHeader('accept-ranges', 'bytes');
   if (match) {
     const start = match[1] ? Number(match[1]) : 0; let end = match[2] ? Number(match[2]) : info.size - 1;
     if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= info.size) { res.writeHead(416, { 'content-range': `bytes */${info.size}` }); res.end(); return; }
     end = Math.min(end, info.size - 1);
-    res.writeHead(206, { 'content-type': type, 'content-length': end - start + 1, 'content-range': `bytes ${start}-${end}/${info.size}`, 'cache-control': 'no-store', ...fileHeaders });
+    res.writeHead(206, { 'content-type': type, 'content-length': end - start + 1, 'content-range': `bytes ${start}-${end}/${info.size}`, ...caching, ...fileHeaders });
     createReadStream(target, { start, end }).on('error', () => res.destroy()).pipe(res);
     return;
   }
-  res.writeHead(200, { 'content-type': type, 'content-length': info.size, 'cache-control': 'no-store', ...fileHeaders });
+  res.writeHead(200, { 'content-type': type, 'content-length': info.size, ...caching, ...fileHeaders });
   createReadStream(target).on('error', () => res.destroy()).pipe(res);
 }

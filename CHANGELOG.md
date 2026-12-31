@@ -5,6 +5,7 @@ All notable changes to MotionRender (formerly Open Video Engine). The published 
 ## Unreleased
 
 - **New `ove-footage` skill:** cleaning up recorded clips before a film, and making smaller files, GIFs and joined versions after it, with the separate program [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) (MIT). The older advice said it needed Python and an install into your skills folder; it needs neither now.
+- **The hosted landing page loads faster on a second visit:** browsers may keep its pictures and films for an hour, and then fetch only what changed. People's own files are still never kept.
 
 ## 0.16.1 (2026-12-31)
 

@@ -15,8 +15,8 @@ import { makeThumbnail } from '../../packages/cli/src/thumbnail';
 const HOST = 'landing.test', ORIGIN = 'http://landing.test';
 let root = '', withLanding: Server, withoutLanding: Server, portA = 0, portB = 0;
 type Reply = { status: number; headers: Record<string, string | string[] | undefined>; text: string };
-const get = (port: number, path: string): Promise<Reply> => new Promise((ok, fail) => {
-  const req = request({ host: '127.0.0.1', port, method: 'GET', path, headers: { host: HOST } }, res => {
+const get = (port: number, path: string, extra: Record<string, string> = {}): Promise<Reply> => new Promise((ok, fail) => {
+  const req = request({ host: '127.0.0.1', port, method: 'GET', path, headers: { host: HOST, ...extra } }, res => {
     const chunks: Buffer[] = []; res.on('data', c => chunks.push(c));
     res.on('end', () => ok({ status: res.statusCode!, headers: res.headers, text: Buffer.concat(chunks).toString('utf8') }));
   });
@@ -63,6 +63,26 @@ describe('the landing page served by the hosted API', () => {
       expect(reply.status, path).toBe(404);
       expect(reply.text).not.toContain('not for the web');
     }
+  });
+
+  it('lets a browser keep the media for an hour, and sends it again only when it has changed', async () => {
+    const first = await get(portA, '/media/clip.jpg'), tag = first.headers.etag as string;
+    expect(first.headers['cache-control']).toBe('public, max-age=3600');
+    expect(tag).toMatch(/^"[0-9a-f]{20}"$/);
+    const again = await get(portA, '/media/clip.jpg', { 'if-none-match': tag });
+    expect([again.status, again.text]).toEqual([304, '']);
+    // The same length and another content is another file.
+    await writeFile(join(root, 'landing', 'media', 'clip.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xd8]));
+    const changed = await get(portA, '/media/clip.jpg', { 'if-none-match': tag });
+    expect(changed.status).toBe(200); expect(changed.headers.etag).not.toBe(tag);
+    // Parts: of the version the browser holds, or the whole file when it holds another.
+    const part = await get(portA, '/media/clip.jpg', { range: 'bytes=0-1', 'if-range': changed.headers.etag as string });
+    expect([part.status, part.headers['content-range'], part.headers['cache-control']]).toEqual([206, 'bytes 0-1/4', 'public, max-age=3600']);
+    expect((await get(portA, '/media/clip.jpg', { range: 'bytes=0-1', 'if-range': tag })).status).toBe(200);
+  });
+
+  it('never lets the page itself be kept, so a new one is seen at once', async () => {
+    expect((await get(portA, '/')).headers['cache-control']).toBe('no-store');
   });
 
   it('keeps the web app at /app/, with its files where its own page asks for them', async () => {
