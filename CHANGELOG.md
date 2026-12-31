@@ -2,7 +2,7 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
-## Unreleased
+## 0.16.1 (2026-12-31)
 
 - **Fixed: `mr character` could take the colour of a nose for the skin**, so eyelids and the place of the old mouth were a shade off on characters with a drawn nose. It now looks around both eyes.
 - **New example:** `showcase/stagehand`, 11 seconds with Bo, a character drawn entirely as code. The `ove-character` skill now teaches that way of drawing one.
