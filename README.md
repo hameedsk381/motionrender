@@ -149,6 +149,7 @@ Render one with `pnpm mr render examples/<name>/video.tsx --output out.mp4`.
 - `react-video`: a small React video to read first. `three-video`: a Three.js scene. `code-video`: the builder API.
 - [showcase/code-first](showcase/code-first): six short films on different subjects, each with its own layout.
 - [showcase/late-tea](showcase/late-tea): 10 seconds in which every row of the picture is a slightly different moment, drawn on a canvas, with a played score that bends with it.
+- [showcase/morning-chai](showcase/morning-chai): a realistic 4-second shot of chai in morning sun, drawn by following rays of light in a shader. Render it with `--gpu`.
 - [showcase/three-whistles](showcase/three-whistles): one 22-second film in two languages, Hindi and Telugu (`--var lang=te`), with captions timed to the voice.
 
 ## How it compares
