@@ -16,8 +16,16 @@ describe('self-clocked libraries', () => {
   it('stays quiet for libraries that are pure or that the frame can drive', () => {
     expect(selfClockedLibraries(['node_modules/d3-shape/src/line.js', 'node_modules/recharts/es6/chart/LineChart.js', 'node_modules/react/index.js', 'src/video.tsx'])).toEqual([]);
   });
+  it('stays quiet when a video takes only the plain functions of motion, and warns when it also takes animate', () => {
+    const inputs = ['node_modules/motion/dist/es/index.mjs', 'node_modules/framer-motion/dist/es/dom.mjs', 'node_modules/motion-dom/dist/es/index.mjs'];
+    expect(selfClockedLibraries(inputs, "import { spring, interpolate as mixAt } from 'motion';")).toEqual([]);
+    expect(selfClockedLibraries(inputs, "import { spring, animate } from 'motion';")).toHaveLength(1);
+    expect(selfClockedLibraries(inputs, "import { spring } from 'motion';\nimport { motion } from 'motion/react';")).toHaveLength(1);
+    expect(selfClockedLibraries(inputs, "import * as M from 'motion';")).toHaveLength(1);
+    expect(selfClockedLibraries(inputs)).toHaveLength(1);
+  });
   it('is explained in the libraries guide, with what was checked', async () => {
     const text = (await readGuides()).find(guide => guide.name === 'libraries')!.text;
-    for (const rule of [/d3-shape/, /isAnimationActive=\{false\}/, /useMotionValue/, /One copy of React/, /delayRender/, /not tried yet/i]) expect(text).toMatch(rule);
+    for (const rule of [/d3-shape/, /isAnimationActive=\{false\}/, /useMotionValue/, /createTimeline\(\{ autoplay: false \}\)/, /unit: 'ms'/, /One copy of React/, /delayRender/, /not tried yet/i]) expect(text).toMatch(rule);
   });
 });

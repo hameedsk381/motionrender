@@ -29,6 +29,11 @@ describe('useTimeline', () => {
     at(15, createElement(Probe));
     expect(seeks).toEqual([500]);
   });
+  it('does not warn about Anime.js either', () => {
+    const inputs = ['node_modules/animejs/dist/modules/index.js'];
+    expect(selfClockedLibraries(inputs, "useTimeline({ x: 0 }, s => createTimeline({ autoplay: false }), { unit: 'ms' })")).toEqual([]);
+    expect(selfClockedLibraries(inputs, "animate('.box', { x: 100 })")[0]).toMatch(/autoplay: false/);
+  });
   it('does not warn about GSAP in a video that seeks it with useTimeline', () => {
     const inputs = ['node_modules/gsap/gsap-core.js'];
     expect(selfClockedLibraries(inputs, 'const s = useTimeline({ x: 0 }, s => gsap.timeline())')).toEqual([]);

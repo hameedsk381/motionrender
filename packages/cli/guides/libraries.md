@@ -10,6 +10,9 @@ A video is drawn one frame at a time from the frame number. Any npm package is b
 | `recharts` 3 | Works with its own animation off | Pass `isAnimationActive={false}` to every series and reveal the data from the frame (`data.slice(0, n)`) |
 | `framer-motion` 14 | Its own `animate` / `transition` never moves: no error, no warning in the picture | Use `useMotionValue` and set it from the frame (`x.set(frame * 10)`), or skip it and use `springValue` |
 | `gsap` 3 | Works through `useTimeline` | `const s = useTimeline({ x: 0, r: 0 }, s => gsap.timeline({ paused: true }).to(s, { x: 900, duration: 2 }))` (from `motionrender/react`) seeks the timeline to the frame; read `s.x`, `s.r` |
+| `animejs` 5 | Works through `useTimeline`, in milliseconds | `const s = useTimeline({ x: 0, r: 0 }, s => createTimeline({ autoplay: false }).add(s, { x: 700, duration: 1500, ease: 'outBack(1.7)' }).add(s, { r: 180, duration: 1000 }, 300), { unit: 'ms' })`; read `s.x`, `s.r`. For letters (`stagger`) and line drawing (`svg.createDrawable`), see below. Do not give a colour an ease that overshoots (`outBack`, `outElastic`): it comes out as `rgba(NaN, …)` and the colour is lost |
+| `motion` 15, its plain functions | Work: they take a time and return a value | `import { spring, keyframes, interpolate, backOut } from 'motion'`; make the generator once, `const g = useMemo(() => spring({ keyframes: [0, 700], stiffness: 120, damping: 12 }), [])`, then `g.next((frame / fps) * 1000).value`. `interpolate([0, 1500], ['#ff5a36', '#36c5ff'])(ms)` mixes colours too |
+| `motion` 15, `animate()` | Does not follow the frame, even paused with its `time` set: a still showed no movement and the full render showed the wrong place | Use the plain functions above |
 | `lucide-react` | Works fully | Pictures for scenes: `<Rocket size={240} strokeWidth={1.5} />`; animate the wrapper with `springValue` |
 | `@dicebear/core` + `@dicebear/collection` | Works (seeded, so the same seed is the same face every render) | Install the two at the same major version (`@dicebear/core@9` with `@dicebear/collection@9`: the latest core and collection did not match); `createAvatar(style, { seed }).toString()` into `dangerouslySetInnerHTML` |
 | `@react-three/fiber` 9 + `three` | A plain `<Canvas>` drew nothing; works through `ThreeCanvas` | `import { ThreeCanvas, useThreeTime } from 'motionrender/three'` (install `@react-three/fiber` and `three` next to the video). `<ThreeCanvas camera={...}>` fills its box, draws once per frame and holds the frame until it is drawn; `useThreeTime()` gives `{ frame, seconds }` inside it, and `useFrame`'s clock is set to the same time |
@@ -17,7 +20,21 @@ A video is drawn one frame at a time from the frame number. Any npm package is b
 | `shiki` 4 | Works | `codeToHtml` is async: `delayRender()` before, `continueRender()` when the HTML is in state; a themed block uses many colours, so expect the review's text-colour warning |
 | `katex` | Works | `katex.renderToString(String.raw\`...\`, { displayMode: true })` and import `katex/dist/katex.min.css`. Older builds of `mr make` report its hidden screen-reader copy as clipped text; that report is wrong |
 
-Not tried yet, so do not assume: lottie-react, react-spring, anime.js, Mermaid, CSS `@keyframes`. Render one still at two frames (`mr still video.tsx --frame 10`, then `--frame 60`) before building a scene on one of them.
+Not tried yet, so do not assume: lottie-react, react-spring, Theatre.js, Mermaid, CSS `@keyframes`. Render one still at two frames (`mr still video.tsx --frame 10`, then `--frame 60`) before building a scene on one of them.
+
+`animejs` was tried at 5.1.0 and `motion` at 15.1.0, each at three frames, as stills and in a full render: the pictures matched.
+
+To let Anime.js move real elements (letters, an SVG line), build the paused timeline after they exist and seek it in `useLayoutEffect`:
+
+```tsx
+const frame = useCurrentFrame(), { fps } = useVideoConfig(), box = useRef<HTMLDivElement>(null), timeline = useRef<ReturnType<typeof createTimeline> | null>(null);
+useLayoutEffect(() => {
+  timeline.current ??= createTimeline({ autoplay: false })
+    .add(box.current!.querySelectorAll('.letter'), { translateY: [90, 0], opacity: [0, 1], duration: 500, delay: stagger(70) })
+    .add(svg.createDrawable(box.current!.querySelector('path')!), { draw: ['0 0', '0 1'], duration: 1200 }, 200);
+  timeline.current.seek((frame / fps) * 1000);
+}, [frame, fps]);
+```
 
 ## Rules
 
