@@ -7,7 +7,7 @@ import { setupAgents } from '../../packages/cli/src/agent-setup';
 
 const distributedRoot = resolve(process.cwd(), '.claude', 'skills');
 const canonicalSkills = [
-  'motion-design', 'motionrender', 'ove', 'ove-3d-models', 'ove-agent', 'ove-ai-compose',
+  'motion-design', 'motionrender', 'ove', 'ove-3d-models', 'ove-agent', 'ove-ai-compose', 'ove-animejs',
   'ove-batch-videos', 'ove-broll-loop', 'ove-character', 'ove-code-video', 'ove-data-visualization',
   'ove-effects', 'ove-footage', 'ove-kinetic-type', 'ove-make-reel', 'ove-motion-graphics',
   'ove-motion-recipes',

@@ -15,6 +15,7 @@ Runtime dependencies are MIT (Zod), Apache-2.0 (Playwright), and the separately 
 ## Included media
 
 - `showcase/three-whistles/assets/voice-hi.wav` and `voice-te.wav` were spoken by Sreekar, a built-in voice of [Maya 2 Native](https://huggingface.co/maya-research/maya2-native) by Maya Research (model Apache-2.0). MotionRender does not include or call that model.
+- `showcase/late-tea/assets/music.flac` and `score.wav` were played on instruments from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0 1.0, with [music-skill](https://github.com/owoevan-dev/music-skill) (MIT), a separate program that is not included.
 
 ## Included skill content
 

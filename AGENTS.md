@@ -103,7 +103,7 @@ Add to `.cursor/mcp.json`:
 
 ## 3. Claude Skills (`.claude/skills`)
 
-For Claude Code or Anthropic agent environments, MotionRender includes 27 skills (`motionrender` and `ove` are the same entry point under two names). One project agent also lives in `.claude/agents/`: `solution-architect`, which maps the monorepo and writes architecture notes.
+For Claude Code or Anthropic agent environments, MotionRender includes 28 skills (`motionrender` and `ove` are the same entry point under two names). One project agent also lives in `.claude/agents/`: `solution-architect`, which maps the monorepo and writes architecture notes.
 - `motionrender` / `ove`: Main entry point and composition grammar.
 - `ove-agent`: Autonomous video director: brief to a finished React or JSON video, with a visual self-check loop.
 - `ove-ai-compose`: Generate or change a video from a brief with `ove ai`, keeping every AI change reversible.
@@ -128,6 +128,7 @@ For Claude Code or Anthropic agent environments, MotionRender includes 27 skills
 - `ove-3d-models`: Put a made-to-order 3D object in a video: model it with Sculta (an external GPL tool, run from npm), export a `.glb`, show it with `<Model>`.
 - `ove-character`: A drawn 2D character that acts, talks with lip sync and blinks, from a few still drawings (`mr character`) and a voice line (`mr voice`).
 - `ove-footage`: Prepare recorded clips and make delivery versions of a finished film (size limits, GIFs, joins) with the external ffmpeg-skill program.
+- `ove-animejs`: Anime.js 5 driven by the frame: staggered letters, line drawing, shape morphs, motion paths, and adapting a website animation to a video.
 - `ove-kinetic-type`: Choreograph readable frame-accurate motion typography and captions.
 - `ove-motion-recipes`: Find upstream motion techniques and map them to MotionRender workflows.
 
