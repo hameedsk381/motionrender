@@ -4,6 +4,8 @@ All notable changes to MotionRender (formerly Open Video Engine). The published 
 
 ## Unreleased
 
+- **Captions for a recording need no AI key.** `mr ai transcribe`, `edit`, `shorts` and the MCP transcribe tool use [TinyASR](https://github.com/dkaraush/tinyasr) on your computer when there is no key, when the key is refused, or when its provider has no speech to text. It covers 73 languages, Hindi and Telugu among them, and downloads about 40 MB once per language group. `--transcriber tinyasr|whisper|cloud` chooses for yourself. It leaves out most "um"s, so cutting fillers still wants Whisper or a key.
+- **Fixed: with a Claude or Gemini key, a recording was said to have no speech in it.** Those providers have no speech to text here; the recording is now transcribed on your computer.
 - **New `ove-footage` skill:** cleaning up recorded clips before a film, and making smaller files, GIFs and joined versions after it, with the separate program [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) (MIT). The older advice said it needed Python and an install into your skills folder; it needs neither now.
 - **The hosted landing page loads faster on a second visit:** browsers may keep its pictures and films for an hour, and then fetch only what changed. People's own files are still never kept.
 

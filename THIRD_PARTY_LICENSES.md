@@ -2,6 +2,10 @@
 
 Runtime dependencies are MIT (Zod), Apache-2.0 (Playwright), and the separately installed FFmpeg executable (license depends on the selected build). Run `pnpm licenses list` before distribution and retain FFmpeg build notices.
 
+## Downloaded on first use, not included
+
+- [TinyASR](https://github.com/dkaraush/tinyasr), Apache-2.0 (engine and models; the project moved from GPL-3.0 on 2026-12-29), and the [Silero VAD](https://github.com/snakers4/silero-vad) model it uses, MIT. `packages/ai/src/tinyasr.ts` fetches them from a pinned commit for speech to text. Its authors trained the models mainly on YODAS v3 (CC BY 3.0).
+
 ## Included skill content
 
 - `packages/cli/skills/motion-design/` is [LottieFiles/motion-design-skill](https://github.com/LottieFiles/motion-design-skill), MIT, Copyright (c) 2025 LottieFiles. The files are included as published, with a short MotionRender note added at the top of `SKILL.md` and its front matter shortened to name and description; the licence text is in `packages/cli/skills/motion-design/LICENSE`.

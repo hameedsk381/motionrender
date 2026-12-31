@@ -3,8 +3,8 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { mergeNarration, ensureBaseline, listRevisions, restoreRevision, saveRevision, type RevisionMeta } from '@ove/ai';
-import { captionAudio, composeVideo, compositionRelative, createProvider, describeProvider, editVideo, fieldsFromRows, generateImage, narrate, planBatch, providerCapabilities,
-  refineVideo, renderBatch, shortsFrom, writeCompositionProject, type BatchSettings, type ComposeOptions, type ProviderConfig } from '@ove/ai';
+import { captionAudio, composeVideo, compositionRelative, createProvider, createTranscriber, describeProvider, editVideo, fieldsFromRows, generateImage, narrate, planBatch, providerCapabilities,
+  refineVideo, renderBatch, shortsFrom, writeCompositionProject, type BatchSettings, type ComposeOptions, type ProviderConfig, tinyAsrProvider } from '@ove/ai';
 import { describeError, renderMedia, type Composition } from '@ove/core';
 import { narrationText } from '@ove/schema';
 import { composeSmart } from './compose-source';
@@ -34,6 +34,7 @@ const usage = `Usage:
   ove ai narrate --composition video.json            speak the composition's existing content script
   ove ai narrate --brief "..." [--duration 20] [--composition video.json]   write a script using a text model, then speak it
   ove ai transcribe <audio> [--composition video.json] [--out dir] [--language en] [--start 0]
+      Word timings for a recording. No AI key needed: see --transcriber.
   ove ai edit <clip.mp4> --out reel-dir [--max-silence 0.5] [--keep-fillers] [--width 1080] [--height 1920]
       [--fps 30] [--no-captions] [--language en] [--force]
       transcribe the clip, cut silences and filler words, and write an edited reel project
@@ -47,6 +48,9 @@ const usage = `Usage:
       [--duration 18] [--fps 30] [render options]
   ove ai studio [--port 3100] [--out ai-videos]   open a local page for the AI commands in a browser
 
+Speech to text (transcribe, edit, shorts): --transcriber auto|tinyasr|whisper|cloud (default: auto)
+      auto uses your Groq, OpenAI or gateway key, and without one that works TinyASR on this computer (downloads about 40 MB once per
+      language group); whisper is the cached faster-whisper model; cloud never falls back
 Provider options: --provider groq|freellmapi|openai|anthropic|google|openrouter|mock (default: groq), --model name, --base-url URL
 Environment: OVE_AI_PROVIDER, OVE_AI_MODEL, OVE_AI_API_KEY, GROQ_API_KEY, FREELLMAPI_API_KEY, FREELLMAPI_BASE_URL.
 Render options: --crf, --bitrate, --audio-bitrate, --scale, --loudness, --concurrency, --preset, --codec, --format`;
@@ -63,6 +67,17 @@ function providerFrom(argv: string[]) {
     baseUrl: option(argv, '--base-url'),
   };
   return createProvider(config);
+}
+
+/** What turns a recording into words: the AI key when it can, otherwise TinyASR on this computer. */
+async function transcriberFrom(argv: string[]) {
+  const choice = option(argv, '--transcriber') ?? (flag(argv, '--local-transcription') ? 'whisper' : 'auto');
+  const say = (message: string) => console.log(message);
+  if (choice === 'whisper') return (await import('./local-transcription')).localTranscriptionProvider();
+  if (choice === 'tinyasr') return tinyAsrProvider(say);
+  if (choice === 'cloud') return providerFrom(argv);
+  if (choice !== 'auto') throw new Error('--transcriber must be auto, tinyasr, whisper or cloud');
+  return createTranscriber({ provider: option(argv, '--provider'), model: option(argv, '--model'), baseUrl: option(argv, '--base-url') }, say);
 }
 
 function numberOption(argv: string[], name: string, fallback: number): number {
@@ -383,7 +398,7 @@ async function narrateCommand(argv: string[]): Promise<number> {
 async function transcribeCommand(argv: string[]): Promise<number> {
   const audio = argv[2];
   if (!audio || audio.startsWith('--')) throw new Error('Usage: ove ai transcribe <audio> [--composition video.json]');
-  const provider = providerFrom(argv);
+  const provider = await transcriberFrom(argv);
   const compositionPath = option(argv, '--composition');
   let composition: Composition | undefined;
   const target = compositionPath ? await readTarget(compositionPath) : undefined;
@@ -412,21 +427,23 @@ async function editCommand(argv: string[]): Promise<number> {
   const transcriptPath = option(argv, '--transcript');
   const correctedText = option(argv, '--corrected-text');
   if (correctedText && !transcriptPath) throw new Error('--corrected-text requires --transcript with source word timings');
-  if (local && transcriptPath) throw new Error('Choose either --local-transcription or --transcript');
+  if ((local || option(argv, '--transcriber')) && transcriptPath) throw new Error('Choose either --transcript or a transcriber (--transcriber, --local-transcription)');
   const transcript = transcriptPath ? await (await import('./edit-transcript')).readEditTranscript(transcriptPath, correctedText) : undefined;
-  const provider = transcript ? undefined : local ? (await import('./local-transcription')).localTranscriptionProvider() : providerFrom(argv);
+  const provider = transcript ? undefined : await transcriberFrom(argv);
+  const onThisComputer = provider?.id === 'tinyasr' || provider?.id === 'faster-whisper';
   const width = numberOption(argv, '--width', 1080), height = numberOption(argv, '--height', 1920);
   const result = await editVideo(provider, {
     clip: resolve(clip), outDir: resolve(out), width, height, fps: numberOption(argv, '--fps', 30),
     maxSilence: numberOption(argv, '--max-silence', 0.5), keepFillers: flag(argv, '--keep-fillers'),
     captions: !flag(argv, '--no-captions'), language: option(argv, '--language'), force: flag(argv, '--force'),
-    transcript, saveTranscript: local || Boolean(transcript), write: writeProject,
+    transcript, saveTranscript: onThisComputer || Boolean(transcript), write: writeProject,
     onProgress: message => console.log(message),
   });
   const saved = (result.sourceSeconds - result.durationSeconds);
   console.log(`\n${result.segments} clips, ${result.fillers} filler words cut, ${saved.toFixed(1)} s shorter (${result.sourceSeconds.toFixed(1)} s → ${result.durationSeconds.toFixed(1)} s)`);
   console.log(`Project: ${result.composition}`);
   if (result.captions) console.log(`Captions: ${result.captions} (${result.words} words)`);
+  if (provider?.id === 'tinyasr' && !flag(argv, '--keep-fillers')) console.log('Note: TinyASR leaves most "um"s and "uh"s out of the transcript, so they are only cut where they fall in a long pause. To cut them, use --transcriber whisper or a working Groq or OpenAI key.');
   console.log(`Next: ove review ${result.composition} --output review.png, then ove render ${result.composition} --output out.mp4`);
   if (flag(argv, '--json')) console.log(JSON.stringify(result, null, 2));
   return 0;
@@ -437,7 +454,7 @@ async function shortsCommand(argv: string[]): Promise<number> {
   if (!clip || clip.startsWith('--')) throw new Error('Usage: ove ai shorts <long.mp4> --out shorts-dir [--count 3] [--min 15] [--max 60] [--no-cut]');
   const out = option(argv, '--out');
   if (!out) throw new Error('ove ai shorts needs --out <dir> for the projects it writes');
-  const provider = providerFrom(argv);
+  const provider = await transcriberFrom(argv);
   const min = numberOption(argv, '--min', 15), max = numberOption(argv, '--max', 60);
   if (min >= max) throw new Error('--min must be smaller than --max');
   const result = await shortsFrom(provider, {

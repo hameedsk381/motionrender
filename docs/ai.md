@@ -66,7 +66,7 @@ no key, no cost, and it returns word boundaries with the audio, so captions come
   relying on it in a product.
 - **Voices** are Edge's: `en-IN-NeerjaNeural`, `en-US-AriaNeural`, `hi-IN-SwaraNeural`, `te-IN-ShrutiNeural` and many more. Choose one
   with `--voice`. `mr voice --rate` (-40 to +60 percent) makes it faster or slower.
-- **Audio you supply** (`mr ai transcribe`) is transcribed by the provider's transcription model, not by Edge.
+- **Audio you supply** (`mr ai transcribe`) is not Edge's: see "Speech to text" below.
 
 Earlier versions could also speak through the provider's own endpoint (`OVE_AI_TTS_PROVIDER=native`) or on this machine in eleven
 Indian languages (`indic`). Both were removed; Edge is the only engine.
@@ -75,7 +75,29 @@ With Groq and no model chosen, a rate-limited call moves on to the next Groq cha
 
 `OVE_AI_FALLBACK_PROVIDER` (with optional `OVE_AI_FALLBACK_MODEL`) names a second provider that answers a chat request when the first is rate limited, for example when a daily token cap runs out. It is used only when the caller has not brought their own key or gateway.
 
-### Local transcription for talking-head edits
+### Speech to text
+
+`mr ai transcribe`, `mr ai edit`, `mr ai shorts`, the studio's captions on your own computer and the MCP transcribe tool need no AI key. `--transcriber` on the
+three commands chooses what listens:
+
+| `--transcriber` | What it uses |
+|---|---|
+| `auto` (default) | Your Groq, OpenAI or gateway key. With no key, a key whose provider has no transcription (Claude, Gemini, NVIDIA), or one that is refused, TinyASR |
+| `tinyasr` | [TinyASR](https://github.com/dkaraush/tinyasr) on this computer: nothing is uploaded |
+| `whisper` | A cached faster-whisper model (below); the same as `--local-transcription` |
+| `cloud` | The provider only, never this computer |
+
+TinyASR's engine and one model per language group (about 40 MB together) are downloaded on first use from a pinned version, checked against
+their hashes and kept in `~/.motionrender/speech` (`OVE_SPEECH_DIR` moves it; copy that folder to work offline). It covers 73 languages.
+Without `--language` the first minute decides the language; pass it when you know it. One recording is read in one language.
+
+- **It leaves out most "um"s and "uh"s**, so `mr ai edit` cannot cut them. Use Whisper or a key for that.
+- **Word starts were about 0.1 s from the truth, 0.35 s at worst,** on a few clips of synthetic speech in English, Hindi and Telugu. Fine for captions;
+  check a cut that has to be tight.
+- **Read the words before publishing.** Accuracy varies by language: its authors publish word error rates of 7.8% for English, 10.4% for
+  Hindi and 21.2% for Telugu on the FLEURS test.
+
+### Whisper on this computer, for talking-head edits
 
 Install uv, then cache the Python runtime, dependencies, and multilingual model before processing a clip.
 
@@ -376,7 +398,7 @@ list, and the edited reel is written as an ordinary project — one `video` laye
 skips the removed source, the clip's own sound plays, hard jump cuts between stretches) plus a word-timed captions
 layer above the platform UI band. `--width`/`--height` set the canvas (default 1080×1920, the clip centre-cropped
 with `objectFit: cover`). The output is plain composition JSON: review it, delete or retune a `clip-N` scene by
-hand, then render. Transcription needs a provider with `transcribe` (`--provider groq` or an adapter); everything
+hand, then render. Transcription uses your key or TinyASR (see "Speech to text"); everything
 else is local, and the planning itself is pure (`planCuts`/`editComposition` in `@ove/ai` are unit-tested without
 a provider).
 
@@ -461,7 +483,7 @@ passed to every video.
 ## Limits
 
 - `groq` covers chat, speech and word timings but has no image generation (Groq lists no image model); `mock` supports offline chat and images only. `mr ai doctor` says what is available before a run.
-- Captions need word or segment timings. A provider without transcription produces audio and no captions.
+- Captions need word or segment timings. For narration, a provider without transcription produces audio and no captions.
 - The generated composition uses ordinary layers, not Lottie or shaders, unless the brief explicitly asks for
   them. `mr review` cannot read text inside a React layer, so ordinary text layers are preferred.
 - AI is an authoring step, not a runtime feature: the Player and `renderMedia` never call a model.

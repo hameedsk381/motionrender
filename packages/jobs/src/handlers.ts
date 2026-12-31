@@ -3,7 +3,7 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import {
-  assetIdFromPath, assetProblems, captionAudio, composeVideo, createProvider, ensureBaseline, extractJson, fieldsFromRows, generateImage, mergeNarration, narrate, planBatch, refineVideo, renderBatch,
+  assetIdFromPath, assetProblems, captionAudio, composeVideo, createProvider, ensureBaseline, extractJson, fieldsFromRows, generateImage, mergeNarration, narrate, planBatch, recordingTranscriber, refineVideo, renderBatch,
   readBrand, sanitizeCompositionJson, saveRevision, writeCompositionProject, type ComposeOptions,
 } from '@ove/ai';
 import { loadComposition, renderMedia, reviewComposition, type Composition } from '@ove/core';
@@ -301,7 +301,7 @@ export function createHandlers(env: JobEnv) {
     const outDir = file ? paths.resolve(optionalText(input.out) ?? 'assets', 'out', dirname(file)) : paths.resolve(optionalText(input.out) ?? 'captions', 'out');
     return { kind: 'transcribe', run: async progress => {
       const composition = file ? await readJson(file) as Composition : undefined;
-      const result = await captionAudio(env.provider(), {
+      const result = await captionAudio(recordingTranscriber(env.provider(), message => progress(message)), {
         audio, outDir, composition, compositionPath: file, language: optionalText(input.language),
         startSeconds: optionalNumber(input.start, 'start', 0, 86_400) ?? 0, onProgress: message => progress(cleanProgressMessage(message)),
       });

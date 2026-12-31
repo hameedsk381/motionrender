@@ -5,7 +5,7 @@ description: Add a voiceover and word-timed captions to an MotionRender video, o
 
 # Voiceover and captions
 
-Needs an AI provider for speech and transcription (`ove ai doctor` shows what is configured). The main `ove` skill has the caption layer fields and the "Timing from media" section.
+Speaking a written script and captioning a recording need no AI key; writing the script from a brief does (`ove ai doctor` shows what is configured). The main `ove` skill has the caption layer fields and the "Timing from media" section.
 
 ## Narrate a video
 
@@ -16,7 +16,7 @@ Needs an AI provider for speech and transcription (`ove ai doctor` shows what is
 
 ## Caption existing audio
 
-`ove ai transcribe voice.wav --composition video.tsx --start 1.2` makes word timings and adds a captions layer. `--start` is the second the audio begins.
+`ove ai transcribe voice.wav --composition video.tsx --start 1.2` makes word timings and adds a captions layer. `--start` is the second the audio begins. Without a key that can transcribe, TinyASR does it on this computer (about 40 MB downloaded once per language group). Pass `--language` when you know it, and read the words before rendering: names and similar-sounding words go wrong.
 
 ## Check the result
 
