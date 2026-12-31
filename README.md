@@ -158,7 +158,7 @@ Stars read on 23 December 2026; the rest from each project's own GitHub README, 
 | GitHub stars | A new project | 81,100 | 112,500 | 4,300 |
 | You write | A React component (`video.tsx`) | React components | HTML, CSS, media and seekable animations | TypeScript scenes |
 | Licence | MIT | A special licence; a company licence is needed in some cases | Apache-2.0 | MIT |
-| Agents | MCP server, 26 skills, `mr setup`; works with no AI key when a coding agent writes the video | Agent Skills, "make videos agentically" | A Claude Code plugin and 9 skills; a free studio app and a Pro plan that adds HeyGen's models | A scene is plain TypeScript, so an agent can write one |
+| Agents | MCP server, 27 skills, `mr setup`; works with no AI key when a coding agent writes the video | Agent Skills, "make videos agentically" | A Claude Code plugin and 9 skills; a free studio app and a Pro plan that adds HeyGen's models | A scene is plain TypeScript, so an agent can write one |
 | Cloud rendering | A Docker stack with a queue and workers (a shared disk; no serverless option yet; not yet run end to end) | Lambda and client-side rendering | Also the rendering core behind hosted products | A headless render API, parallel workers and a Cloud Run example |
 | Voice and captions | A free Edge voice (needs a connection) and word-timed captions | Captions docs | A captions skill; voice and music models in the Pro plan | Media and audio components |
 | Check before rendering | `mr make`: a design review and a contact sheet, and nothing renders over errors | Not stated | Skills mention lint, preview and render | A React player for preview |

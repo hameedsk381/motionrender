@@ -2,6 +2,10 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
+## Unreleased
+
+- **New `ove-footage` skill:** cleaning up recorded clips before a film, and making smaller files, GIFs and joined versions after it, with the separate program [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) (MIT). The older advice said it needed Python and an install into your skills folder; it needs neither now.
+
 ## 0.16.1 (2026-12-31)
 
 - **Fixed: `mr character` could take the colour of a nose for the skin**, so eyelids and the place of the old mouth were a shade off on characters with a drawn nose. It now looks around both eyes.
