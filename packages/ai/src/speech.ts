@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { synthesizeEdgeSpeech } from './edge-tts';
-import { isTinyVoice, synthesizeTinySpeech } from './tiny-tts';
+import { isLocalVoice, synthesizeLocalSpeech } from './local-voices';
 
 export function wavSeconds(bytes: Uint8Array): number {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), tag = (at: number) => String.fromCharCode(...bytes.slice(at, at + 4));
@@ -28,7 +28,7 @@ const readWords = async (file: string): Promise<SpokenWord[] | undefined> => {
 };
 
 /**
- * Records a line with an Edge voice, or a voice on this computer (`tiny-te-female`), to `file`, or reuses the recording made earlier for the same words, voice and speed. The voice
+ * Records a line with an Edge voice, or a voice on this computer (`voca-te`, `tiny-te-male`), to `file`, or reuses the recording made earlier for the same words, voice and speed. The voice
  * reports when each word is said; that is kept beside the recording (`file.words.json`) and returned, so captions follow the real speech.
  * A recording made before word timings were kept is recorded again once.
  */
@@ -39,7 +39,7 @@ export async function speakLine(text: string, voice: string | undefined, file: s
     const [bytes, words] = await Promise.all([readFile(file).catch(() => undefined), readWords(wordsFile)]);
     if (bytes && words) return { seconds: wavSeconds(bytes), fresh: false, words };
   }
-  const speech = isTinyVoice(voice) ? await synthesizeTinySpeech(text, { voice: voice!, rate, onProgress }) : await synthesizeEdgeSpeech(text, { voice, rate });
+  const speech = isLocalVoice(voice) ? await synthesizeLocalSpeech(text, { voice: voice!, rate, onProgress }) : await synthesizeEdgeSpeech(text, { voice, rate });
   if (!/wav/i.test(speech.extension)) throw new Error(`The voice answered with ${speech.extension} audio; only WAV is read here`);
   const bytes = Buffer.from(speech.data), words = (speech.transcript?.words ?? []).map(word => ({ text: word.text, start: word.start, end: word.end }));
   await writeFile(file, bytes); await writeFile(wordsFile, JSON.stringify(words)); await writeFile(mark, stamp);

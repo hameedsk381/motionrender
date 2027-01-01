@@ -39,7 +39,7 @@ export const CLI_TOOLS = [
     description: 'Speaks one line with a free Edge voice (needs internet, no key), or a voice that runs on this computer, and writes it as a WAV with word timings, for a voiceover or captions.',
     inputSchema: { type: 'object', properties: {
       text: { type: 'string', description: 'What is said' },
-      voice: { type: 'string', description: 'e.g. en-US-AriaNeural, te-IN-ShrutiNeural. On this computer, with no internet after the first use: tiny-te-female, tiny-hi-male (as bn gu hi kn ml mr or pa ta te)' },
+      voice: { type: 'string', description: 'e.g. en-US-AriaNeural, te-IN-ShrutiNeural. On this computer, with no internet after the first use: voca-te, voca-hi (a woman; add -neutral -happy -sad -anger -fear -surprise -disgust for a style), and tiny-te-male, tiny-ta-female … (as bn gu hi kn ml mr or pa ta te)' },
       rate: { type: 'number', description: 'Speed change in percent, e.g. -10 or 10' },
       output: { type: 'string', description: 'The WAV to write (default assets/line.wav)' },
       dir: { type: 'string', description: 'Project folder (default the current folder)' },

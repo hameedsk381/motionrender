@@ -1,6 +1,6 @@
 # narration: record the lines, cut the video to them
 
-Record each spoken line with `mr voice "A committee reviews it."` (free Edge voices such as `en-US-AriaNeural`; needs internet, no key; `--rate 10` speeds it up; `tiny-te-female`, `tiny-hi-male` and nine more Indian languages run on this computer and ask for the credit it prints). It saves `assets/voice-xxxx.wav` and `assets/voice-xxxx.wav.words.json` (the time of every word) and prints the line's length in frames.
+Record each spoken line with `mr voice "A committee reviews it."` (free Edge voices such as `en-US-AriaNeural`; needs internet, no key; `--rate 10` speeds it up; `voca-te`, `voca-hi` (with styles: `voca-te-happy`) and `tiny-<language>-female` or `-male` in eleven Indian languages run on this computer and ask for the credit it prints). It saves `assets/voice-xxxx.wav` and `assets/voice-xxxx.wav.words.json` (the time of every word) and prints the line's length in frames.
 
 Then cut the video to the speech instead of guessing times: a stop, a number or a picture appears as its own line begins.
 

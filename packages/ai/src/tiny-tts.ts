@@ -55,11 +55,13 @@ export function tinyVoice(voice: string): { language: string; gender: string } {
   return { language, gender };
 }
 
-type Tensor = { data: any; dims: readonly number[] };
-type Session = { run(feeds: Record<string, unknown>): Promise<Record<string, Tensor>> };
-type Runtime = { InferenceSession: { create(model: Uint8Array, options?: object): Promise<Session> }; Tensor: new (type: string, data: unknown, dims: number[]) => Tensor };
+export type Tensor = { data: any; dims: readonly number[] };
+export type Session = { run(feeds: Record<string, unknown>): Promise<Record<string, Tensor>> };
+export type Runtime = { InferenceSession: { create(model: Uint8Array, options?: object): Promise<Session> }; Tensor: new (type: string, data: unknown, dims: number[]) => Tensor };
 
 let runtime: Promise<Runtime> | undefined;
+/** The voice engine, started once. */
+export function voiceEngine(onProgress?: (message: string) => void): Promise<Runtime> { runtime ??= startRuntime(onProgress); runtime.catch(() => { runtime = undefined; }); return runtime; }
 async function startRuntime(onProgress?: (message: string) => void): Promise<Runtime> {
   try { return createRequire(join(process.cwd(), 'package.json'))('onnxruntime-node') as Runtime; } catch { /* not installed: the WebAssembly build */ }
   const [, wasm] = await Promise.all(RUNTIME.map(file => loadSpeechFile(file, 'the voice engine, 15 MB', file.name.endsWith('wasm') ? onProgress : undefined)));
@@ -77,14 +79,14 @@ const session = (ort: Runtime, file: SpeechFile, label: string, onProgress?: (me
 };
 
 /** Normally distributed numbers, the same for the same seed on every machine. */
-function noise(seed: number, count: number, scale: number): Float32Array {
+export function noise(seed: number, count: number, scale: number): Float32Array {
   let state = seed >>> 0;
   const next = () => { state = (state + 0x6d2b79f5) >>> 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   return Float32Array.from({ length: count }, () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next()) * scale);
 }
 
 /** In-place inverse Fourier transform (radix 2, not divided by the size). */
-function inverseFourier(re: Float64Array, im: Float64Array): void {
+export function inverseFourier(re: Float64Array, im: Float64Array): void {
   const n = re.length;
   for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j]!, re[i]!]; [im[i], im[j]] = [im[j]!, im[i]!]; } }
   for (let size = 2; size <= n; size <<= 1) {
@@ -112,22 +114,27 @@ export function spectrumToWave(real: Float32Array, imag: Float32Array, frames: n
   return Float32Array.from({ length: total - FFT }, (_, i) => sum[i + FFT / 2]! / weight[i + FFT / 2]!);
 }
 
+/** English words in a language's own letters, as people write them. */
+export async function englishWords(language: string): Promise<Map<string, string>> {
+  const spec = LANGUAGES[language]!;
+  const list = await loadSpeechFile({ name: `tiny-tts/${language}/${language}.tsv.gz`, url: `https://huggingface.co/sulabhkatiyar/indic-tiny-tts-${spec.name.toLowerCase()}/resolve/${spec.commit}/indic_tiny_tts/textnorm/_translit/lexicon/${language}.tsv.gz`, sha256: LEXICONS[language]! }, 'the list of English words');
+  return new Map(gunzipSync(list).toString('utf8').split('\n').map(line => line.split('\t').slice(0, 2) as [string, string]));
+}
+
 export type TinySpeech = { data: Uint8Array; extension: 'wav'; transcript: Transcript };
 
 /** Speaks a text. `rate` is a percentage: 10 is a tenth faster. */
 export async function synthesizeTinySpeech(text: string, options: { voice: string; rate?: number; signal?: AbortSignal; onProgress?: (message: string) => void }): Promise<TinySpeech> {
   const { language, gender } = tinyVoice(options.voice), { signal, onProgress } = options, spec = LANGUAGES[language]!;
   const file = (path: string, check: Partial<SpeechFile>): SpeechFile => ({ name: `tiny-tts/${language}/${path.split('/').at(-1)}`, url: `https://huggingface.co/sulabhkatiyar/indic-tiny-tts-${spec.name.toLowerCase()}/resolve/${spec.commit}/${path}`, ...check });
-  const [config, lexicon] = await Promise.all([
+  const [config, english] = await Promise.all([
     loadSpeechFile(file('config.json', { blob: spec.config }), `the ${spec.name} voice settings`),
-    /[A-Za-z]/.test(text) ? loadSpeechFile(file(`indic_tiny_tts/textnorm/_translit/lexicon/${language}.tsv.gz`, { sha256: LEXICONS[language] }), 'the list of English words') : undefined,
+    /[A-Za-z]/.test(text) ? englishWords(language) : new Map<string, string>(),
   ]);
   const cfg = JSON.parse(Buffer.from(config).toString('utf8')), symbols = new Map<string, number>(cfg.vocab.symbols.map((symbol: string, i: number) => [symbol, i]));
-  const english = new Map(lexicon ? gunzipSync(lexicon).toString('utf8').split('\n').map(line => line.split('\t').slice(0, 2) as [string, string]) : []);
   const { words, sentences } = indicVoiceText(text, language, char => symbols.has(`c:${char}`), word => english.get(word));
 
-  runtime ??= startRuntime(onProgress); runtime.catch(() => { runtime = undefined; });
-  const ort = await runtime, label = `the ${spec.name} voice, about 37 MB`;
+  const ort = await voiceEngine(onProgress), label = `the ${spec.name} voice, about 37 MB`;
   const [encoder, decoder, vocoder] = await Promise.all([
     session(ort, file('onnx/text_encoder.onnx', { sha256: spec.encoder }), label, onProgress), session(ort, file('onnx/flow_decoder.onnx', { sha256: spec.decoder }), label),
     session(ort, { ...file('onnx/vocoder.onnx', { sha256: VOCODER }), name: 'tiny-tts/vocoder.onnx' }, 'the sound generator every voice shares, 54 MB', onProgress),

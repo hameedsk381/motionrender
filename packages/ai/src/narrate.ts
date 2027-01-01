@@ -10,14 +10,14 @@ import type { AiProvider, Transcript } from './providers';
 import { captionsStyle } from './captions';
 import { compositionRelative, validateTemplate } from './project';
 import { synthesizeEdgeSpeech } from './edge-tts';
-import { isTinyVoice, synthesizeTinySpeech } from './tiny-tts';
+import { isLocalVoice, synthesizeLocalSpeech } from './local-voices';
 
 export type NarrateOptions = {
   text?: string;
   brief?: string;
   outDir: string;
   voice?: string;
-  /** Allow the voices that run on this machine (`tiny-te-female`). Off unless asked for: a server should not download models and do the work because a visitor named a voice. */
+  /** Allow the voices that run on this machine (`voca-te`, `tiny-te-male`). Off unless asked for: a server should not download models and do the work because a visitor named a voice. */
   localVoices?: boolean;
   language?: string;
   /** Target length for a generated script, in seconds. */
@@ -97,7 +97,7 @@ export function narrationScene(composition: Composition, options: SceneOptions):
 
 /** Omit the provider to speak a written script with Edge and use its word timings directly. */
 export async function narrate(provider: AiProvider | undefined, options: NarrateOptions): Promise<NarrateResult> {
-  if (provider && !provider.speak && !isTinyVoice(options.voice)) throw new Error(`The ${provider.id} provider cannot make speech (or add a speak() adapter)`);
+  if (provider && !provider.speak && !isLocalVoice(options.voice)) throw new Error(`The ${provider.id} provider cannot make speech (or add a speak() adapter)`);
   const brief = options.brief?.trim();
   const scripted = options.content ?? options.composition?.content;
   let text = options.text?.trim() ?? (scripted ? narrationText(scripted) : '');
@@ -108,12 +108,12 @@ export async function narrate(provider: AiProvider | undefined, options: Narrate
   }
   if (!text) throw new Error('Nothing to narrate: pass a script file or --brief "what the video is about"');
   await mkdir(options.outDir, { recursive: true });
-  const here = isTinyVoice(options.voice);
+  const here = isLocalVoice(options.voice);
   if (here && !options.localVoices) throw new Error(`The voice ${options.voice} is not available here`);
   options.onProgress?.(here ? 'Synthesising speech on this computer…' : provider ? 'Synthesising speech…' : 'Synthesising speech with Edge…');
   const speechOptions = { voice: options.voice, language: options.language, signal: options.signal };
   // These two report when each word is said, so there is nothing to transcribe.
-  const timed = here ? await synthesizeTinySpeech(text, { voice: options.voice!, signal: options.signal, onProgress: options.onProgress }) : provider ? undefined : await synthesizeEdgeSpeech(text, speechOptions);
+  const timed = here ? await synthesizeLocalSpeech(text, { voice: options.voice!, signal: options.signal, onProgress: options.onProgress }) : provider ? undefined : await synthesizeEdgeSpeech(text, speechOptions);
   const audio = timed ?? await provider!.speak!(text, speechOptions);
   const audioFile = join(options.outDir, `narration.${audio.extension}`);
   await writeFile(audioFile, audio.data);

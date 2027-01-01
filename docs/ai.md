@@ -73,18 +73,24 @@ no key, no cost, and it returns word boundaries with the audio, so captions come
 `mr voice`, `mr ai narrate` and `mr reel` also take voices that run here, with nothing sent anywhere:
 
 ```sh
-mr voice "అమ్మ చెప్పి వెళ్ళింది." --voice tiny-te-female
+mr voice "మీ OTP పంపాను, ఒకసారి చూడండి." --voice voca-te
+mr voice "वाह! नौकरी मिल गई!" --voice voca-hi-happy
+mr voice "అమ్మ చెప్పి వెళ్ళింది." --voice tiny-te-male
 mr ai narrate script.txt --voice tiny-hi-male --composition video/video.tsx
 ```
 
-They are [Indic Tiny TTS](https://huggingface.co/sulabhkatiyar) in eleven languages, a woman and a man each: `tiny-<language>-female` and `-male` for `as`, `bn`, `gu`,
+**Telugu and Hindi: start with `voca-te` and `voca-hi`.** They are [Tiny Voca Indic](https://huggingface.co/RL10x/tiny-voca-indic-30m), one woman's voice a language, 39 MB for both. They speak
+as in a conversation; add `-neutral`, `-happy`, `-sad`, `-anger`, `-fear`, `-surprise` or `-disgust` for another style. Six Telugu lines, start-up aside, took about as long to make
+as to play on a busy 2020 laptop, and up to twice that.
+
+The others are [Indic Tiny TTS](https://huggingface.co/sulabhkatiyar) in eleven languages, a woman and a man each: `tiny-<language>-female` and `-male` for `as`, `bn`, `gu`,
 `hi`, `kn`, `ml`, `mr`, `or`, `pa`, `ta` and `te`. The first use downloads the engine and a part all of them share (about 70 MB) and the language (about 37 MB) from pinned
 versions into `~/.motionrender/speech`. Word timings are exact: the voice itself decides how long each letter lasts.
 
-- **Give credit.** The voices are CC BY 4.0. `mr voice` prints the line to put with the video.
-- **They read plainly.** They were trained on calm reading, so they suit explaining more than acting.
+- **Give credit.** All of them are CC BY 4.0. `mr voice` prints the line to put with the video.
+- **The `tiny-` voices read plainly.** They were trained on calm reading, so they suit explaining more than acting.
 - **Write in the language's own letters.** Numbers, `₹`, `%` and common English words are read. A word that cannot be read stops with an error that names it.
-- **Speed:** on a 2020 laptop without a graphics card, a 7-second line took 23 seconds, start-up included. The same line is not made twice. With
+- **Speed of the `tiny-` voices:** on a 2020 laptop without a graphics card, a 7-second line took 23 seconds, start-up included. The same line is not made twice. With
   `npm install onnxruntime-node` in the project (about 300 MB) it took 14.
 - The hosted studio does not offer them.
 

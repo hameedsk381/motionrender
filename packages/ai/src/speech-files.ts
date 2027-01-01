@@ -1,4 +1,4 @@
-// The speech engines' files (TinyASR, Tiny TTS): downloaded on first use, checked against a known hash every time, and kept in ~/.motionrender/speech
+// The speech engines' files (TinyASR, Tiny TTS, Tiny Voca): downloaded on first use, checked against a known hash every time, and kept in ~/.motionrender/speech
 // (or OVE_SPEECH_DIR).
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';

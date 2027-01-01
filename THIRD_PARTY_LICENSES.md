@@ -8,7 +8,11 @@ Runtime dependencies are MIT (Zod), Apache-2.0 (Playwright), and the separately 
 
 - [Indic Tiny TTS](https://huggingface.co/sulabhkatiyar), CC BY 4.0, by Sulabh Katiyar, trained on [Rasa](https://huggingface.co/datasets/ai4bharat/Rasa) by AI4Bharat (CC BY 4.0), with the Vocos vocoder (MIT). `packages/ai/src/tiny-tts.ts` fetches the voices from pinned versions and runs them with [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT), also fetched. A video that uses these voices should carry the credit `mr voice` prints.
 
+- [Tiny Voca Indic 30M](https://huggingface.co/RL10x/tiny-voca-indic-30m) by RL10x, trained on [Rasa](https://huggingface.co/datasets/ai4bharat/Rasa) by AI4Bharat: weights CC BY 4.0. `packages/ai/src/tiny-voca.ts` fetches them from a pinned version. A video that uses the voice should carry the credit `mr voice` prints.
+
 ## Included code
+
+- `packages/ai/src/tiny-voca-graphs.ts` holds the network structure of Tiny Voca Indic 30M, exported from its code, and the Hindi rules in `packages/ai/src/voca-text.ts` are converted from it: Apache-2.0, RL10x, built on [tiny-voca](https://github.com/n4ze3m/tiny-voca), Copyright Muhammed Nazeem. The Telugu rules are our own. eSpeak NG (GPL), which the original uses, is not used or included.
 
 - `packages/ai/src/indic-numbers.ts` is converted from the text rules of Indic Tiny TTS; its number words come from AI4Bharat's [indic-numtowords](https://github.com/AI4Bharat/indic-numtowords), MIT, Copyright (c) 2022 AI4Bharat.
 

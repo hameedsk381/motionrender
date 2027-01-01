@@ -26,6 +26,8 @@ export * from './registry';
 export * from './edge-tts';
 export { tinyAsrLanguage, tinyAsrLanguages, tinyAsrProvider } from './tinyasr';
 export { isTinyVoice, synthesizeTinySpeech, tinyTtsCredit, tinyTtsVoices } from './tiny-tts';
+export { isVocaVoice, synthesizeVocaSpeech, tinyVocaCredit, tinyVocaVoices } from './tiny-voca';
+export { isLocalVoice, localVoiceCredit, synthesizeLocalSpeech } from './local-voices';
 export { speechDir } from './speech-files';
 export * from './plan';
 export * from './copy';

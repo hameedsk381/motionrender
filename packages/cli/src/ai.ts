@@ -3,7 +3,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { mergeNarration, ensureBaseline, listRevisions, restoreRevision, saveRevision, type RevisionMeta } from '@ove/ai';
-import { captionAudio, composeVideo, compositionRelative, createProvider, describeProvider, editVideo, fieldsFromRows, generateImage, isTinyVoice, narrate, tinyTtsCredit, planBatch, providerCapabilities,
+import { captionAudio, composeVideo, compositionRelative, createProvider, describeProvider, editVideo, fieldsFromRows, generateImage, localVoiceCredit, narrate, planBatch, providerCapabilities,
   refineVideo, renderBatch, shortsFrom, writeCompositionProject, type BatchSettings, type ComposeOptions, type ProviderConfig, tinyAsrProvider } from '@ove/ai';
 import { describeError, renderMedia, type Composition } from '@ove/core';
 import { narrationText } from '@ove/schema';
@@ -31,7 +31,7 @@ const usage = `Usage:
   ove ai refine <video.tsx|folder> --instruction "..." [--review] [--dry-run]
   ove ai narrate <script.txt> [--composition video.json] [--out dir] [--voice en-US-AvaNeural] [--language en] [--tail 0.8]
       Speaks a written script with Edge and writes word timings. Internet access required. No AI key.
-      --voice tiny-te-female (tiny-hi-male …) speaks on this computer instead, in 11 Indian languages
+      --voice voca-te or voca-hi (also voca-te-happy …) speaks on this computer instead; tiny-ta-female, tiny-te-male … in 11 Indian languages
   ove ai narrate --composition video.json            speak the composition's existing content script
   ove ai narrate --brief "..." [--duration 20] [--composition video.json]   write a script using a text model, then speak it
   ove ai transcribe <audio> [--composition video.json] [--out dir] [--language en] [--start 0]
@@ -389,7 +389,8 @@ async function narrateCommand(argv: string[]): Promise<number> {
   }
   console.log(`\nAudio: ${produced.audio} (${produced.durationSeconds.toFixed(2)} s)`);
   if (produced.captions) console.log(`Captions: ${produced.captions} (${produced.words} words)`);
-  if (isTinyVoice(option(argv, '--voice'))) console.log(`Credit to give with the video: ${tinyTtsCredit}`);
+  const credit = localVoiceCredit(option(argv, '--voice'));
+  if (credit) console.log(`Credit to give with the video: ${credit}`);
   if (!compositionPath) console.log('Pass --composition video.json to add the audio and captions to a video.');
   if (flag(argv, '--json')) console.log(JSON.stringify({ audio: produced.audio, captions: produced.captions, durationSeconds: produced.durationSeconds, words: produced.words, text: produced.text }, null, 2));
   return 0;
