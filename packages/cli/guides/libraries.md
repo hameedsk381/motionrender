@@ -38,7 +38,7 @@ useLayoutEffect(() => {
 
 ## Rules
 
-1. **One copy of React.** Do not `npm install react` inside the folder that holds the video if a parent folder already has it: two copies end in `Cannot read properties of null (reading 'useContext')`. Remove the inner `react`, `react-dom` and `scheduler` (with npm, install peers with `--legacy-peer-deps`).
+1. **One copy of React.** The build uses a single react and react-dom for the whole video, so a copy in the video's folder, or in a library's own, is fine. What cannot be joined is a library with React built into its file: the build stops and says "two copies of React". Use another build of that library, one that asks for react as a peer.
 2. **Pure is safe.** Math, colour, scale, path, geometry and formatting libraries (d3 modules, chroma-js, culori, date-fns with a fixed date) are fine. `Date.now()` and `Math.random()` are not repeatable: use `random('seed')` and compute dates from `frame / fps`.
 3. **Own animation is off or sought.** A library that animates by itself (timers, `requestAnimationFrame`, transitions) shows its first state in every frame. Turn the animation off and give it the state for this frame, or, if it has a timeline, seek the timeline from the frame.
 4. **Async work waits.** Loading data, fonts, a highlighter or a canvas that is not ready on first render: `const handle = delayRender('label')`, then `continueRender(handle)` when it is ready. The frame is drawn once every handle is released.

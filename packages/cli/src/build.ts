@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { blocksRemoved } from './removed';
 import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import type { Plugin } from 'esbuild';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compositionJsonSchema, describeError, loadComposition } from '@ove/core';
 import { resolveBuildable, type Buildable } from '@ove/builder';
@@ -56,6 +57,27 @@ export function applyPropsFile(raw: Record<string, any>, dir: string): void {
   if (narration.export) raw.export = { ...(raw.export ?? {}), ...narration.export };
 }
 
+/**
+ * The folder whose React the whole video uses: the first of `folders` from which react and react-dom are both found, at the same version. Two copies in one video
+ * (one beside the video, one beside this install) cannot see each other's components, and every hook fails.
+ */
+export function reactFolder(folders: string[]): string | undefined {
+  return folders.find(folder => {
+    const from = createRequire(resolve(folder, 'noop.js')), version = (name: string) => JSON.parse(readFileSync(from.resolve(`${name}/package.json`), 'utf8')).version as string;
+    try { return version('react') === version('react-dom'); } catch { return false; }
+  });
+}
+/** Sends every import of React, whoever asks, to the copy found from one folder. */
+const oneReact = (folder: string): Plugin => ({
+  name: 'one-react',
+  setup(build) {
+    build.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, ({ path, kind, pluginData }) => (pluginData === 'one-react' ? undefined : build.resolve(path, { kind, resolveDir: folder, pluginData: 'one-react' })));
+  },
+});
+/** What React says when a hook runs under a copy of React that is not drawing the page. */
+const secondReact = (message: string) => /Cannot read properties of null \(reading 'use[A-Z]\w*'\)|Invalid hook call/.test(message);
+const secondReactHelp = 'This video uses two copies of React, so its hooks cannot work. A library in it probably brings its own: run "npm ls react" in the video\'s folder, and keep one version of react and react-dom.';
+
 export type BuiltReact = { raw: Record<string, any>; manifest: ProgramManifest; found: ManifestMode; /** Why the sound and footage were not found by discovery (or at all), when they were not. */ note?: string };
 /**
  * Bundles a React video. `emit: 'composition'` (the default) writes composition.json and composition.schema.json beside the bundle, as this always did (`mr build`, the
@@ -92,8 +114,10 @@ export async function buildReact(source: string, output: string, options: { emit
   for (let dir = dirname(resolve(source)), previous = ''; dir !== previous; previous = dir, dir = dirname(dir)) { const candidate = resolve(dir, 'node_modules'); if (existsSync(candidate) && !nodePaths.includes(candidate)) nodePaths.push(candidate); }
 
   // Fonts, pictures and styles that components import are bundled in (as data), so CSS files and web fonts work like any other library.
+  const shared = reactFolder([dirname(resolve(source)), process.cwd(), dirname(fileURLToPath(import.meta.url))]);
   const common = {
     nodePaths,
+    plugins: shared ? [oneReact(shared)] : [],
     bundle: true,
     jsx: 'automatic' as const,
     write: false,
@@ -189,8 +213,9 @@ export const __discover = (props, cfg) => { const s = globalThis.__oveReact, fou
     // What the video contains (sound, footage, captions, scenes) from one render that shows every Sequence's children; see discovery in @ove/react.
     'window.__oveReactDiscover = o => { const s = globalThis.__oveReact, found = { clips: [], captions: [], markers: [] }; if (!s) return found; s.discover = found; try { renderToStaticMarkup(make({ ...o, frame: 0 })); } finally { s.discover = undefined; } return found; };',
     // Live mount: the real component in a real page, so effects, canvas, WebGL and any library work. Frames wait for delayRender handles.
-    ...(config.live === false ? [] : ['const roots = new WeakMap();', 'window.__oveReactMount = async o => {', '  let root = roots.get(o.container); if (!root) { root = createRoot(o.container); roots.set(o.container, root); }',
-      '  flushSync(() => root.render(make(o)));', '  const began = Date.now();', '  while (globalThis.__oveDelays && globalThis.__oveDelays.size > 0) {', "    if (Date.now() - began > 28000) throw new Error('delayRender() was not released within 28 seconds: ' + [...globalThis.__oveDelays.values()].join(', '));", '    await new Promise(r => setTimeout(r, 4));', '  }', '};'])].join('\n');
+    ...(config.live === false ? [] : ['const roots = new WeakMap(); let crashed;',   // React 19 empties the page when a component throws and tells only this handler; without it the video came out blank
+       'window.__oveReactMount = async o => {', '  let root = roots.get(o.container); if (!root) { root = createRoot(o.container, { onUncaughtError: error => { crashed = { error }; } }); roots.set(o.container, root); }',
+      '  crashed = undefined;', '  flushSync(() => root.render(make(o)));', '  if (crashed) { roots.delete(o.container); throw crashed.error; }', '  const began = Date.now();', '  while (globalThis.__oveDelays && globalThis.__oveDelays.size > 0) {', "    if (Date.now() - began > 28000) throw new Error('delayRender() was not released within 28 seconds: ' + [...globalThis.__oveDelays.values()].join(', '));", '    await new Promise(r => setTimeout(r, 4));', '    if (crashed) { roots.delete(o.container); throw crashed.error; }', '  }', '};'])].join('\n');
   let bundle: string;
   try {
     const built = await esbuild.build({ ...common, stdin: { contents: shim, resolveDir: dirname(source), loader: 'js', sourcefile: 'ove-react-entry.js' }, platform: 'browser', format: 'iife', target: 'es2022', minify: true, outdir: 'out', metafile: true });
@@ -211,6 +236,7 @@ export const __discover = (props, cfg) => { const s = globalThis.__oveReact, fou
     ? buildManifest({ render: frame => exported.__render(frame, props, cfg), discover: typeof exported.__discover === 'function' ? () => exported.__discover(props, cfg) : undefined }, total, { width: cfg.width, height: cfg.height }, { scanAlways: process.env.MR_SCAN_MEDIA === 'all' })   // MR_SCAN_MEDIA=all: look at every frame, as this build always did
     : undefined;
   if (found?.mode === 'none') {
+    if (secondReact(String(found.note))) throw new Error(`${secondReactHelp}\n(${String(found.note).slice(0, 300)})`);
     // The component threw while rendering in Node: sound and footage cannot be read, and the same error may stop it drawing at all, so it is always said.
     if (!usesMedia) console.warn(`Warning: the component could not be rendered in Node (${String(found.note).slice(0, 300)}). If it also draws nothing in the video, that is the error.`);
     if (usesMedia) console.warn(`Warning: the Audio and Video components were not read, because the component could not be rendered in Node (${String(found.note).slice(0, 200)}). Code that needs window or document should run in an effect, not while rendering. Add the sound and footage as layers instead.`);

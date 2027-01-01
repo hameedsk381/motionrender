@@ -2,6 +2,11 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
+## Unreleased
+
+- **Fixed: a video could come out almost blank when its project had a React of its own.** The whole video now uses one copy of React, wherever the copies are. A library with a second React built into it stops the build with a message that says so.
+- **Fixed: a component that crashed while being drawn gave an empty video and "Created".** The render now stops and shows the component's error.
+
 ## 0.17.0 (2027-01-01)
 
 - **Voices that run on your computer, in 11 Indian languages.** `mr voice "…" --voice tiny-te-female` (also `mr ai narrate` and `mr reel`) speaks with [Indic Tiny TTS](https://huggingface.co/sulabhkatiyar): no key, no upload, no Python, and an exact time for every word. A woman and a man each in Assamese, Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. About 107 MB on first use, then 37 MB a language. The voices are CC BY 4.0: put the credit it prints with your video.
