@@ -2,7 +2,7 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
-## Unreleased
+## 0.17.1 (2027-01-01)
 
 - **Fixed: a video could come out almost blank when its project had a React of its own.** The whole video now uses one copy of React, wherever the copies are. A library with a second React built into it stops the build with a message that says so.
 - **Fixed: a component that crashed while being drawn gave an empty video and "Created".** The render now stops and shows the component's error.
