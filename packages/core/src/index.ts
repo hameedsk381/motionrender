@@ -1,6 +1,6 @@
 // The public Node API: load a composition, render it to any output format or render single frames. The CLI is built on these.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'; import { dirname, extname, join, resolve } from 'node:path';
-import { exportSchema, outputFormats, type Composition } from '@ove/schema'; import { prepareComposition } from './media'; import { createRenderer, renderFrames, defaultConcurrency, scaledSize, gpuWanted } from '@ove/renderer'; import { createEncoder, probe, defaultPreset, ensureFfmpeg, type X264Preset } from '@ove/ffmpeg'; import { masterAudio } from './audio'; import { adaptCompositionAspect } from './aspect';
+import { exportSchema, outputFormats, type Composition } from '@ove/schema'; import { prepareComposition } from './media'; import { createRenderer, renderFrames, defaultConcurrency, scaledSize, gpuWanted, type FrameShare } from '@ove/renderer'; export { createFrameShare, type FrameShare } from '@ove/renderer'; import { createEncoder, probe, defaultPreset, ensureFfmpeg, type X264Preset } from '@ove/ffmpeg'; import { masterAudio } from './audio'; import { adaptCompositionAspect } from './aspect';
 import { cachedSceneFrames } from './frame-cache';
 import { checkRenderDiskSpace } from './disk-space';
 export { reviewRenderedVideo } from './rendered-review';
@@ -14,6 +14,8 @@ export async function loadCompositionFile(path: string, values: Record<string, u
 export type RenderProgress = { frame: number; rendered: number; total: number };
 export type RenderMediaOptions = {
   frameCache?: { directory: string; namespace: string };
+  /** For several videos made one after another: pass the same createFrameShare() to each, and a frame that looks the same in two of them is drawn once. */
+  share?: FrameShare;
   output: string; baseDir?: string;
   /** Run the composition's code layers (JavaScript). Only for compositions you trust. */
   allowCode?: boolean;
@@ -30,7 +32,7 @@ export type RenderMediaOptions = {
   concurrency?: number; preset?: X264Preset; onProgress?: (progress: RenderProgress) => void; signal?: AbortSignal;
   /** false renders silent video; distributed chunks use this and the audio is mixed once when they are joined. */
   audio?: boolean };
-export type RenderMediaResult = { output: string; format: OutputFormat; frames: number; durationSeconds: number };
+export type RenderMediaResult = { output: string; format: OutputFormat; frames: number; durationSeconds: number; /** With `share`: how many frames an earlier one had already drawn. */ reused?: number };
 const byExtension: Record<string, OutputFormat> = { '.mp4': 'mp4', '.webm': 'webm', '.mov': 'mov', '.gif': 'gif' };
 export const formatForOutput = (output: string, fallback: OutputFormat): OutputFormat => byExtension[extname(output).toLowerCase()] ?? (extname(output) === '' ? 'png' : fallback);
 function checkRange(composition: Composition, range?: [number, number]): [number, number] { const [first, last]=range ?? [0, composition.durationFrames-1];
@@ -49,12 +51,13 @@ export async function renderMedia(composition: Composition, options: RenderMedia
   const supersample=options.supersample ?? 1;
   if (!Number.isInteger(supersample) || supersample < 1 || supersample > 3) throw new Error('supersample must be 1, 2 or 3');
   if (supersample > 1 && format === 'png') throw new Error('supersample applies to video and GIF output; PNG frames are written at the size they are drawn');
-  const renderer=await createRenderer(target, { baseDir, concurrency: options.concurrency ?? defaultConcurrency(), scale: settings.scale * supersample, motionBlur: options.motionBlur, allowCode: options.allowCode });
+  options.share?.nextVideo();
+  const renderer=await createRenderer(target, { baseDir, concurrency: options.concurrency ?? defaultConcurrency(), scale: settings.scale * supersample, motionBlur: options.motionBlur, allowCode: options.allowCode, share: options.share });
   const encoder=format === 'png' ? undefined : createEncoder(fps, output, audio, { format, codec: settings.codec, preset: options.preset ?? defaultPreset, transparent: settings.transparent, crf: settings.crf, bitrate: settings.bitrate, audioBitrate: settings.audioBitrate, ...(supersample > 1 ? { size: scaledSize(target, settings.scale) } : {}) });
   const frames = options.frameCache ? cachedSceneFrames(renderer, target, options.frameCache.directory, options.frameCache.namespace + (gpuWanted() ? '+gpu' : '')) : renderer;
   try { let frame=first; for await (const png of renderFrames(frames, first, last+1)) { throwIfAborted(); if (encoder) await encoder.write(png); else await writeFile(join(output, `frame-${String(frame).padStart(6, '0')}.png`), png); frame++; options.onProgress?.({ frame: frame-1, rendered: frame-first, total }); }
     await encoder?.finish(); } catch (error) { encoder?.abort(); throw error; } finally { await renderer.close(); }
-  return { output, format, frames: total, durationSeconds: format === 'png' ? total/fps : Number(await probe(output)) || total/fps }; }
+  return { output, format, frames: total, durationSeconds: format === 'png' ? total/fps : Number(await probe(output)) || total/fps, ...(options.share ? { reused: options.share.reused } : {}) }; }
 export type RenderStillOptions = { frame?: number; output?: string; baseDir?: string; transparent?: boolean; allowCode?: boolean; aspect?: string };
 // Renders one frame as PNG; writes it when `output` is given and always returns the bytes.
 export async function renderStill(composition: Composition, options: RenderStillOptions = {}): Promise<Buffer> {

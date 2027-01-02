@@ -1,7 +1,7 @@
 // Prompt-to-batch: one generated template, one video per row. Every row is resolved and every output path checked
 // before the first render, so a bad row or a duplicate filename fails before spending time on video.
 import { resolve } from 'node:path';
-import { interpolate, prepareComposition, renderMedia, resolveVariables, variablesSchema, type Composition, type RenderMediaOptions } from '@ove/core';
+import { createFrameShare, interpolate, prepareComposition, renderMedia, resolveVariables, variablesSchema, type Composition, type RenderMediaOptions } from '@ove/core';
 
 export type BatchSettings = Pick<RenderMediaOptions, 'preset' | 'crf' | 'bitrate' | 'audioBitrate' | 'scale' | 'loudness' | 'format' | 'codec' | 'transparent' | 'concurrency' | 'motionBlur' | 'frameRange'>;
 
@@ -34,10 +34,10 @@ export async function planBatch(composition: Composition, rows: Record<string, u
 
 export async function renderBatch(plan: BatchPlan, baseDir: string, settings: BatchSettings, options: { limit?: number; signal?: AbortSignal; onProgress?: (message: string) => void } = {}) {
   const jobs = options.limit ? plan.jobs.slice(0, options.limit) : plan.jobs;
-  const outputs: string[] = [];
+  const outputs: string[] = [], share = jobs.length > 1 ? createFrameShare() : undefined;   // a frame two rows both show is drawn once
   for (const [index, job] of jobs.entries()) {
     options.onProgress?.(`[${index + 1}/${jobs.length}] ${job.output}`);
-    const result = await renderMedia(job.composition, { ...settings, baseDir, output: job.output, signal: options.signal,
+    const result = await renderMedia(job.composition, { ...settings, share, baseDir, output: job.output, signal: options.signal,
       onProgress: progress => { if (progress.rendered === progress.total || progress.rendered % 30 === 0) options.onProgress?.(`  ${progress.rendered}/${progress.total} frames`); } });
     outputs.push(result.output);
   }

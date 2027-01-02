@@ -2,6 +2,10 @@
 
 All notable changes to MotionRender (formerly Open Video Engine). The published package is `motionrender` (built from `packages/ove`).
 
+## Unreleased
+
+- **Batches are quicker.** `mr render video.tsx --batch rows.json` and `mr ai batch` draw a frame that looks the same in two videos once. On a laptop, each further version of a 12-second film took 18.5 s instead of 51 s with the name on the end card only, and 34 s with it in the opening too; every decoded frame was the same as before. Nothing to set up; `--no-reuse` draws every frame. Videos with footage or motion blur gain nothing yet. In Node, pass one `createFrameShare()` as `share` to each `renderMedia`.
+
 ## 0.17.1 (2027-01-01)
 
 - **Fixed: a video could come out almost blank when its project had a React of its own.** The whole video now uses one copy of React, wherever the copies are. A library with a second React built into it stops the build with a message that says so.

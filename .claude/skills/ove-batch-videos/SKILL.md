@@ -19,6 +19,10 @@ description: Make many MotionRender videos from one video.tsx and a list of rows
 3. Write `rows.json`, an array of objects with one key per prop, plus a key for the file name.
 4. Render all: `mr render video.tsx --batch rows.json --output "out/{{customer}}.mp4"`. Every row is checked before anything renders, and two rows may not write the same file.
 
+## Making a large batch quick
+
+A frame that looks the same in two videos is drawn once, with nothing to set up, so the fewer frames a prop shows on, the quicker each further video. In a 12-second film, a name on the end card alone took 18.5 s a video instead of 51 s, and a name in the opening as well 34 s. So where the brief allows it, give the name its own moment instead of keeping it on screen all the way through. Footage, motion blur and a single video gain nothing. `--no-reuse` draws every frame.
+
 ## Localising
 
 Put each language's text in the rows (`"headline": "..."`), not in the component. Check every language for text that no longer fits: give the text a fixed-width box and choose its size from the length of the string, then run `mr review video.tsx --vars longest-row.json --output review.png` with the longest row's values.

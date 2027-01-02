@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 try { process.loadEnvFile?.(); } catch { /* .env is optional */ }
-import { readFile, writeFile } from 'node:fs/promises'; import { existsSync, appendFileSync } from 'node:fs'; import { resolve, dirname } from 'node:path'; import { prepareComposition, reviewComposition, measureMedia, captionTrack, formatCaptions, compositionJsonSchema, variablesSchema, resolveVariables, interpolate, describeError, outputFormats, renderMedia, renderStill, defaultConcurrency, x264Presets, defaultPreset, checkFfmpeg, describeBrowser, ffprobePath, renderDistributed, httpWorker, cacheUsage, cleanCache, ensureChromium, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, type Composition, type OutputFormat, type X264Preset } from '@ove/core'; import { initProject } from './init'; import { checkArgs, commandHelp, wantsHelp, wantsVersion } from './args'; import { startDevServer } from './dev'; import { startWorker } from './worker'; import { spawnSync } from 'node:child_process';
+import { readFile, writeFile } from 'node:fs/promises'; import { existsSync, appendFileSync } from 'node:fs'; import { resolve, dirname } from 'node:path'; import { prepareComposition, reviewComposition, measureMedia, captionTrack, formatCaptions, compositionJsonSchema, variablesSchema, resolveVariables, interpolate, describeError, outputFormats, renderMedia, renderStill, defaultConcurrency, x264Presets, defaultPreset, checkFfmpeg, describeBrowser, ffprobePath, renderDistributed, httpWorker, cacheUsage, cleanCache, ensureChromium, adaptCompositionAspect, importFigmaTokens, importFigmaFrame, fetchFigmaFile, createFrameShare, type FrameShare, type Composition, type OutputFormat, type X264Preset } from '@ove/core'; import { initProject } from './init'; import { checkArgs, commandHelp, wantsHelp, wantsVersion } from './args'; import { startDevServer } from './dev'; import { startWorker } from './worker'; import { spawnSync } from 'node:child_process';
 import { launchReelUsage } from './removed';
 
 const usage = `MotionRender: videos written as code (video.tsx), drawn frame by frame, checked before they render.
@@ -50,6 +50,7 @@ Commands:
   mr polish <video.tsx> [--rounds 3] [--brief "..."] [--no-look] [--provider p]   build, review, look at the frames, re-edit until clean (needs a model: an edit model and one that reads images)
   mr convert composition.json [--force]   turn an old composition.json into video.tsx + props.json beside it (composition.json is no longer rendered)
   mr render <video.tsx> --batch rows.json --output "out/{{name}}.mp4" [render options]   (rows are props; --var name=value sets one props value for any command)
+    A frame that two of the videos both show is drawn once; --no-reuse draws every one.
   mr ai doctor | compose | narrate | transcribe | image | batch | studio   AI-assisted authoring; run "mr ai" for details
 
 Render options:
@@ -105,7 +106,7 @@ function renderSettings() { const concurrency=Number(option('--concurrency') ?? 
   return { concurrency, preset, format, codec: codec as 'h264' | 'h265' | undefined, transparent: flag('--transparent') ? true : undefined, frameRange: range ? [Number(range[1]), Number(range[2])] as [number, number] : undefined,
     crf: number('--crf'), bitrate: option('--bitrate'), audioBitrate: option('--audio-bitrate'), scale: number('--scale'), loudness: number('--loudness'), motionBlur: flag('--no-motion-blur') ? false : undefined, supersample: number('--supersample') }; }
 const workerToken=() => { const token=option('--token') ?? process.env.OVE_WORKER_TOKEN; if (!token) throw new Error("--workers needs the workers' token: --token T or OVE_WORKER_TOKEN"); return token; };
-async function renderVideo(composition: Composition, baseDir: string, output: string, settings: ReturnType<typeof renderSettings>) { const started=Date.now(); let lastReport=0, lastPct=-1; const isTty=Boolean(process.stdout.isTTY);
+async function renderVideo(composition: Composition, baseDir: string, output: string, settings: ReturnType<typeof renderSettings>, share?: FrameShare) { const started=Date.now(); let lastReport=0, lastPct=-1; const isTty=Boolean(process.stdout.isTTY);
   const cacheDirectory = option('--frame-cache'), namespace = option('--cache-namespace');
   if (Boolean(cacheDirectory) !== Boolean(namespace)) throw new Error('Use --frame-cache DIRECTORY with --cache-namespace RENDERER_VERSION (include your font and browser revision)');
   if (cacheDirectory && option('--workers')) throw new Error('Frame caching requires local rendering');
@@ -114,7 +115,7 @@ async function renderVideo(composition: Composition, baseDir: string, output: st
     const result=await renderDistributed(composition, { baseDir, output, workers: workers.split(',').map(url => httpWorker(url.trim(), token)), chunkSize, frameRange: settings.frameRange, format: settings.format as 'mp4' | 'webm' | 'mov' | undefined, codec: settings.codec, transparent: settings.transparent, preset: settings.preset, crf: settings.crf, bitrate: settings.bitrate, audioBitrate: settings.audioBitrate, scale: settings.scale, loudness: settings.loudness, motionBlur: settings.motionBlur,
       onProgress: ({ rendered, total, chunk, worker }) => console.log(`Chunk ${chunk} done by ${worker} (${rendered}/${total} frames)`), onWorkerError: (worker, error) => console.log(`${worker} failed a chunk, retrying elsewhere: ${error.message.split(/\r?\n/)[0]}`) });
     console.log(`Created ${result.output} (${result.format}, ${result.frames} frames, ${result.durationSeconds.toFixed(2)} seconds; rendered in ${((Date.now()-started)/1000).toFixed(1)}s on ${workers.split(',').length} worker${workers.includes(',') ? 's' : ''})`); return; }
-  const result=await renderMedia(composition, { ...settings, ...(cacheDirectory && namespace ? { frameCache: { directory: resolve(cacheDirectory), namespace } } : {}), baseDir, output, allowCode: flag('--allow-code'), onProgress: ({ rendered, total }) => {
+  const result=await renderMedia(composition, { ...settings, ...(cacheDirectory && namespace ? { frameCache: { directory: resolve(cacheDirectory), namespace } } : {}), share, baseDir, output, allowCode: flag('--allow-code'), onProgress: ({ rendered, total }) => {
     const pct=Math.floor((rendered/total)*100);
     if (isTty) {
       if (rendered === total || Date.now()-lastReport > 200) { lastReport=Date.now(); process.stdout.write(`Rendered ${rendered}/${total} (${pct}%)\r`); if (rendered === total) process.stdout.write('\n'); }
@@ -122,7 +123,9 @@ async function renderVideo(composition: Composition, baseDir: string, output: st
       if (rendered === total || (pct >= lastPct + 10 && Date.now()-lastReport > 1000)) { lastReport=Date.now(); lastPct=pct; console.log(`Rendered ${rendered}/${total} (${pct}%)`); }
     }
   } });
-  console.log(`Created ${result.output} (${result.format}, ${result.frames} frames, ${result.durationSeconds.toFixed(2)} seconds; rendered in ${((Date.now()-started)/1000).toFixed(1)}s with ${settings.concurrency} page${settings.concurrency === 1 ? '' : 's'})`); }
+  console.log(`Created ${result.output} (${result.format}, ${result.frames} frames, ${result.durationSeconds.toFixed(2)} seconds; rendered in ${((Date.now()-started)/1000).toFixed(1)}s with ${settings.concurrency} page${settings.concurrency === 1 ? '' : 's'}${result.reused ? `; ${result.reused} frames were already drawn` : ''})`); }
+// A frame that two videos of a batch both show is drawn once (--no-reuse draws every one).
+const batchShare=(videos: number) => videos > 1 && !flag('--no-reuse') ? createFrameShare() : undefined;
 // One video per row of the batch file. Every row is resolved and every output path checked before anything renders, so a bad row
 // or two rows writing the same file fail fast instead of halfway through.
 async function renderBatch(raw: any, baseDir: string) { const rows=await readJson(option('--batch')!); if (!Array.isArray(rows) || rows.length === 0) throw new Error('--batch must be a JSON array with at least one object of variable values'); const pattern=option('--output'); if (!pattern || !/\{\{/.test(pattern)) throw new Error('--batch needs --output with {{variables}} in it, e.g. --output "out/{{name}}.mp4", so each row gets its own file'); const settings=renderSettings(); const declarations=variablesSchema.parse(raw?.variables ?? {});
@@ -132,14 +135,16 @@ async function renderBatch(raw: any, baseDir: string) { const rows=await readJso
   const jobs: { composition: Composition; output: string }[]=[];
   for (const [i, row] of rows.entries()) { try { const values=resolveVariables(declarations, row); jobs.push({ composition: await prepareComposition(raw, row, baseDir), output: resolve(interpolate(pattern, fileSafe(values))) }); } catch (error) { throw new Error(`Row ${i+1}: ${describeError(error)}`); } }
   const seen=new Map<string, number>(); jobs.forEach((job, i) => { const first=seen.get(job.output); if (first !== undefined) throw new Error(`Rows ${first+1} and ${i+1} both write ${job.output}; make --output depend on a variable that differs`); seen.set(job.output, i); });
-  for (const [i, job] of jobs.entries()) { console.log(`\n[${i+1}/${jobs.length}] ${job.output}`); await renderVideo(job.composition, baseDir, job.output, settings); } }
+  const share=batchShare(jobs.length);
+  for (const [i, job] of jobs.entries()) { console.log(`\n[${i+1}/${jobs.length}] ${job.output}`); await renderVideo(job.composition, baseDir, job.output, settings, share); } }
 // A video.tsx has props, not variables: one video per row, each row laid over config.props, with the sound, footage and captions found per row.
 async function renderBatchSource(file: string) { const rows=await readJson(option('--batch')!); if (!Array.isArray(rows) || rows.length === 0) throw new Error('--batch must be a JSON array with at least one object of props'); const pattern=option('--output'); if (!pattern || !/\{\{/.test(pattern)) throw new Error('--batch needs --output with {{names}} in it, e.g. --output "out/{{name}}.mp4", so each row gets its own file'); const settings=renderSettings();
   const fileSafe=(values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, String(v).replace(/[\r\n\t]+/g, ' ').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').trim()]));
   const outputs=rows.map((row, i) => { if (typeof row !== 'object' || row === null || Array.isArray(row)) throw new Error(`Row ${i+1}: expected an object of props`); return resolve(interpolate(pattern, fileSafe(row))); });
   const seen=new Map<string, number>(); outputs.forEach((output, i) => { const first=seen.get(output); if (first !== undefined) throw new Error(`Rows ${first+1} and ${i+1} both write ${output}; make --output depend on a prop that differs`); seen.set(output, i); });
+  const share=batchShare(rows.length);
   for (const [i, row] of rows.entries()) { console.log(`\n[${i+1}/${rows.length}] ${outputs[i]}`); let built; try { built=await (await import('./build')).buildVideoSource(file, row); } catch (error) { throw new Error(`Row ${i+1}: ${describeError(error)}`); }
-    await renderVideo(await prepareComposition(built.raw, {}, built.baseDir), built.baseDir, outputs[i]!, settings); } }
+    await renderVideo(await prepareComposition(built.raw, {}, built.baseDir), built.baseDir, outputs[i]!, settings, share); } }
 // Reports everything a render depends on, so setup problems show up before a render fails halfway.
 async function doctor() { let ok=true; const line=(good: boolean, label: string, detail: string) => { if (!good) ok=false; console.log(`${good ? '✓' : '✗'} ${label.padEnd(9)} ${detail}`); };
   const major=Number(process.versions.node.split('.')[0]); line(major >= 22, 'Node', `${process.versions.node}${major >= 22 ? '' : ' (22 or later is required)'}`);

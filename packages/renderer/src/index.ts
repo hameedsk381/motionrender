@@ -1,3 +1,4 @@
+import type { FrameShare } from './share'; export { createFrameShare, type FrameShare } from './share';
 import { browserArgs, launchWithGraphics } from './gpu'; export { gpuWanted } from './gpu';
 import { chromium, type Browser, type Page } from 'playwright'; import { existsSync } from 'node:fs'; import { readFile, writeFile } from 'node:fs/promises'; import { availableParallelism } from 'node:os'; import { createHash } from 'node:crypto';
 import type { Composition } from '@ove/schema'; import { evaluateFrame, videoFrameIndex } from '@ove/timeline'; import { toDrawOperations, flattenOperations, collectImageSources, prepareOperations, collectLottieSources, collectCodeSources, collectModelSources, hasModelLayers, hasP5Layers, hasCodeLayers, hasReactLayers, type DrawOperation, type FrameReport } from '@ove/graphics'; import { prepareVideos, videoFrameFile } from './video'; import { createPagePool, defaultFrameTimeoutMs } from './pool'; import { resolveAssetSource, toDataUrl } from '@ove/assets'; import { builtinFonts } from '@ove/graphics/fonts'; import { canvasRuntimeSource, lottieSource, roughSource, matterSource, p5Source, threeSource } from '@ove/graphics/runtime';
@@ -6,7 +7,8 @@ export type Renderer = { concurrency: number; renderFrame(frame: number): Promis
 // frameTimeoutMs: how long a page may take to draw one frame before it is replaced and the frame retried (default 120 s, or
 // OVE_FRAME_TIMEOUT_MS).
 /** `allowCode` lets code layers run: they execute JavaScript from the composition, so only set it for compositions you trust. */
-export type RendererOptions = { baseDir?: string; concurrency?: number; scale?: number; motionBlur?: boolean; frameTimeoutMs?: number; allowCode?: boolean };
+export type RendererOptions = { baseDir?: string; concurrency?: number; scale?: number; motionBlur?: boolean; frameTimeoutMs?: number; allowCode?: boolean;
+  /** Frames already drawn for other videos of the same batch; see share.ts. */ share?: FrameShare };
 export const scaledSize = (composition: Composition, scale = 1) => ({ width: Math.max(2, Math.round(composition.width*scale/2)*2), height: Math.max(2, Math.round(composition.height*scale/2)*2) });
 // Frames leave the page as PNG: raw RGBA (8 MB at 1080×1920) costs ~2 s per frame to move out of Chromium through either the
 // Playwright protocol or a page upload, while PNG encoding takes ~35 ms. The canvas runtime keeps the canvas in CPU memory
@@ -14,7 +16,7 @@ export const scaledSize = (composition: Composition, scale = 1) => ({ width: Mat
 const runtime = `<!doctype html><canvas id="c"></canvas><script>${lottieSource}</script><script>${roughSource}</script><script>${matterSource}</script><svg width="0" height="0" style="position:absolute"><path id="measure"/></svg><script>
 ${canvasRuntimeSource}
 const rt=createCanvasRuntime(document.querySelector('#c'),document.querySelector('#measure'));
-window.MotionRender=window.OVE={load:rt.load,draw:async(p)=>{await rt.draw(p);return rt.canvas.toDataURL('image/png').slice('data:image/png;base64,'.length)},inspect:async(p)=>{await rt.draw({...p,report:true});return rt.report()}};</script>`;
+let asked;window.MotionRender=window.OVE={load:rt.load,key:async(p)=>{asked=p;return rt.pictureKey(p)},drawAsked:async()=>{const p=asked;asked=undefined;return window.OVE.draw(p)},draw:async(p)=>{await rt.draw(p);return rt.canvas.toDataURL('image/png').slice('data:image/png;base64,'.length)},inspect:async(p)=>{await rt.draw({...p,report:true});return rt.report()}};</script>`;
 // Contact sheets: frames scaled into a grid, each labelled with its frame number and time.
 const sheetPage = `<!doctype html><canvas id="s"></canvas><script>window.sheet=async({images,labels,columns,cell,safeBands})=>{const c=document.querySelector('#s'),rows=Math.ceil(images.length/columns),gap=8,label=26,ctx=c.getContext('2d');c.width=columns*cell.w+(columns+1)*gap;c.height=rows*(cell.h+label)+(rows+1)*gap;ctx.fillStyle='#0b0d14';ctx.fillRect(0,0,c.width,c.height);ctx.font='600 15px system-ui,sans-serif';ctx.textBaseline='middle';
 for(let i=0;i<images.length;i++){const img=new Image();img.src=images[i];await img.decode();const x=gap+(i%columns)*(cell.w+gap),y=gap+Math.floor(i/columns)*(cell.h+label+gap);ctx.drawImage(img,x,y,cell.w,cell.h);if(safeBands){for(const b of safeBands){const bx=x+b.x0*cell.w,by=y+b.y0*cell.h,bw=(b.x1-b.x0)*cell.w,bh=(b.y1-b.y0)*cell.h;ctx.fillStyle='rgba(239,68,68,0.18)';ctx.fillRect(bx,by,bw,bh);ctx.lineWidth=1.5;ctx.strokeStyle='rgba(239,68,68,0.55)';ctx.strokeRect(bx,by,bw,bh);}}ctx.fillStyle='#c9cfdd';ctx.fillText(labels[i],x+2,y+cell.h+label/2)}return c.toDataURL('image/png').slice(22)}</script>`;
@@ -136,7 +138,14 @@ export async function createRenderer(composition: Composition, options: Renderer
   const holdKey=(p: Record<string, unknown>) => createHash('sha1').update(JSON.stringify(p, function (this: unknown, key, value) { return key === 'localFrame' || (key === 'frame' && this === p && !grainUsesFrame) ? undefined : typeof value === 'number' && !Number.isFinite(value) ? String(value) : value; })).digest('base64');
   const renderFrame=(frame: number): Promise<Buffer> => payload(frame).then(p => { const key=holdKey(p), held=recent.get(key); if (held) return held;
     const drawn=drawFrame(frame, p); recent.set(key, drawn); drawn.catch(() => recent.delete(key)); if (recent.size > 16) recent.delete(recent.keys().next().value!); return drawn; });
-  const drawFrame=async (frame: number, p: unknown) => { const json=encodeFrame(p); const png=await pool.run(`Frame ${frame}`, page => page.evaluate(json => (window as any).OVE.draw(JSON.parse(json, (_k, v) => (v && typeof v === 'object' && '__oveNumber' in v ? Number(v.__oveNumber) : v))), json) as Promise<string>); return Buffer.from(png,'base64'); };
+  const share=options.share;
+  const drawFrame=async (frame: number, p: unknown) => { const json=encodeFrame(p);
+    // In a batch the page first says what it is about to draw; only a picture no video has shown yet is drawn.
+    if (share) return pool.run(`Frame ${frame}`, async page => {
+      const key=await page.evaluate(json => (window as any).OVE.key(JSON.parse(json, (_k, v) => (v && typeof v === 'object' && '__oveNumber' in v ? Number(v.__oveNumber) : v))), json) as string | undefined;
+      const held=key === undefined ? undefined : share.get(key); if (held) return held;
+      const drawn=Buffer.from(await page.evaluate(() => (window as any).OVE.drawAsked()) as string, 'base64'); if (key !== undefined) share.set(key, drawn); return drawn; });
+    const png=await pool.run(`Frame ${frame}`, page => page.evaluate(json => (window as any).OVE.draw(JSON.parse(json, (_k, v) => (v && typeof v === 'object' && '__oveNumber' in v ? Number(v.__oveNumber) : v))), json) as Promise<string>); return Buffer.from(png,'base64'); };
   // Draws a frame without encoding it and returns where its text landed and a small thumbnail (for `ove review`).
   const inspectFrame=async (frame: number): Promise<FrameReport> => { const json=encodeFrame(await payload(frame, true)); return pool.run(`Frame ${frame}`, page => page.evaluate(json => (window as any).OVE.inspect(JSON.parse(json, (_k, v) => (v && typeof v === 'object' && '__oveNumber' in v ? Number(v.__oveNumber) : v))), json) as Promise<FrameReport>); };
   const contactSheet=async (frames: number[], options: { columns?: number; width?: number; safeBands?: { x0: number; y0: number; x1: number; y1: number }[] } = {}) => { const columns=Math.max(1, Math.min(options.columns ?? 5, frames.length)), cellWidth=Math.round((options.width ?? 1800)/columns), cell={ w: cellWidth, h: Math.round(cellWidth*composition.height/composition.width) };
