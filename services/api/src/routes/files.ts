@@ -51,7 +51,7 @@ export function publicRoutes(): Route[] {
     { method: 'GET', path: '/three-runtime.js', open: true, handle: async c => { const three = c.deps.player.three; if (!three) return c.json(404, { error: 'This server does not serve three.js' }); c.send(200, 'text/javascript; charset=utf-8', await three()); } },
     { method: 'GET', path: '/player.js', open: true, handle: async c => c.send(200, 'text/javascript; charset=utf-8', await c.deps.player.script()) },
     { method: 'GET', path: '/sfx/*', open: true, handle: async c => {
-      const sound = await c.deps.player.sound(c.url.pathname.slice(5).replace(/\.wav$/, ''));
+      const sound = await c.deps.player.sound(c.url.pathname.slice(5).replace(/\.(wav|m4a)$/, ''));
       return sound ? c.send(200, 'audio/wav', sound) : c.send(404, 'text/plain', 'Not found');
     } },
     { method: 'GET', path: '/fonts/*', open: true, handle: async c => {

@@ -2,7 +2,7 @@
 // functions and your own maths: `createVideo(...).scene(...).toJSON()` is a plain object, and `ove build video.ts` writes it to
 // composition.json for validate, review and render. Nothing here runs while rendering, so the output stays frame-exact; the one
 // exception is `code(...)`, which embeds JavaScript that runs per frame and only renders with --allow-code.
-import type { Composition } from '@ove/schema';
+import type { Composition, sfxNames } from '@ove/schema';
 
 // ---- values
 export type Easing = string | [number, number, number, number];
@@ -28,8 +28,8 @@ export const path = (d: string, options: ShapeOptions = {}): Layer => layer('pat
 export const image = (src: string, options: LayerOptions & { width?: Value; height?: Value; objectFit?: 'cover' | 'contain' | 'fill'; radius?: number } = {}): Layer => layer('image', { src, ...options });
 export const clip = (src: string, options: LayerOptions & { width?: Value; height?: Value; trimStart?: number; volume?: number } = {}): Layer => layer('video', { src, ...options });
 export const audio = (src: string, options: LayerOptions & { volume?: number } = {}): Layer => layer('audio', { src, ...options });
-/** A built-in sound effect: whoosh, click, tick, pop, thump, ding or riser. */
-export const sfx = (name: 'whoosh' | 'click' | 'tick' | 'pop' | 'thump' | 'ding' | 'riser', options: LayerOptions & { volume?: number } = {}): Layer => layer('audio', { src: `sfx:${name}`, ...options });
+/** A built-in sound effect, such as whoosh, thump, page-turn or coins. */
+export const sfx = (name: typeof sfxNames[number], options: LayerOptions & { volume?: number } = {}): Layer => layer('audio', { src: `sfx:${name}`, ...options });
 export const group = (children: Layer[], options: LayerOptions & { width?: Value; height?: Value; layout?: { direction?: 'row' | 'column'; gap?: number; padding?: number; align?: 'start' | 'center' | 'end'; justify?: 'start' | 'center' | 'end' | 'space-between' } } = {}): Layer => layer('group', { ...options, children });
 export const lottie = (src: string, options: LayerOptions & { width: number; height: number; loop?: boolean }): Layer => layer('lottie', { src, ...options });
 /** Bodies that fall, bounce and pile up (matter.js), simulated from the layer's first frame so every render agrees. */

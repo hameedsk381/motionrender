@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { parseComposition, loadComposition, beatFunctions, dropFillerWords, sfxNames } from '@ove/schema'; import { evaluateFrame, transitionState } from '@ove/timeline'; import { captionAt } from '@ove/graphics'; import { canvasRuntimeSource, textLayoutSource } from '@ove/graphics/runtime'; import { sfxRecipes, sfxArgs } from '@ove/ffmpeg';
+import { describe, it, expect } from 'vitest'; import { readFile, readdir } from 'node:fs/promises'; import { dirname, join } from 'node:path';
+import { parseComposition, loadComposition, beatFunctions, dropFillerWords, sfxNames, synthesisedSounds, recordedSounds, isRecordedSound } from '@ove/schema'; import { evaluateFrame, transitionState } from '@ove/timeline'; import { captionAt } from '@ove/graphics'; import { canvasRuntimeSource, textLayoutSource } from '@ove/graphics/runtime'; import { sfxRecipes, sfxArgs, recordedSoundFile } from '@ove/ffmpeg';
 const base = (scenes: any[], extra: any = {}) => ({ version: '1.0', id: 'x', name: 'X', width: 200, height: 100, fps: 30, durationFrames: 'auto', ...extra, scenes });
 it('the drawing runtime files are valid, self-contained browser scripts', () => { for (const src of [textLayoutSource, canvasRuntimeSource]) expect(src).not.toMatch(/^\s*(import|export)\b/m); expect(() => new Function(canvasRuntimeSource)).not.toThrow(); expect(canvasRuntimeSource).toContain(String.raw`/\S+/g`); expect(canvasRuntimeSource).not.toMatch(/split\(\/s\+\/\)/); });
 describe('beat grid', () => {
@@ -40,12 +40,17 @@ describe('whip transition', () => {
   it('is accepted by the schema and listed in the registry', () => { expect(() => loadComposition(base([{ id: 'a', name: 'A', durationFrames: 30, layers: [] }, { id: 'b', name: 'B', durationFrames: 30, transitionIn: { type: 'whip', direction: 'left', durationFrames: 8 }, layers: [] }]))).not.toThrow(); });
 });
 describe('sound effects', () => {
-  it('has a recipe for every name and checks names', () => { expect(Object.keys(sfxRecipes).sort()).toEqual([...sfxNames].sort()); expect(sfxArgs('pop', 'x.wav').at(-1)).toBe('x.wav');
+  it('has a recipe for every name and checks names', () => { expect(Object.keys(sfxRecipes).sort()).toEqual([...synthesisedSounds].sort()); expect(sfxArgs('pop', 'x.wav').at(-1)).toBe('x.wav');
     const audio = (src: string) => parseComposition({ ...base([{ id: 's', name: 'S', startFrame: 0, durationFrames: 30, layers: [{ id: 'a', type: 'audio', src }] }]), durationFrames: 30 });
     expect(() => audio('sfx:whoosh')).not.toThrow();
     expect(() => audio('sfx:shimmer')).not.toThrow();
     expect(() => audio('sfx:sparkle')).not.toThrow();
     expect(() => audio('sfx:impact')).not.toThrow();
     expect(() => audio('sfx:ambient-pad')).not.toThrow();
+    expect(() => audio('sfx:page-turn')).not.toThrow();
     expect(() => audio('sfx:boing')).toThrow(/Built-in sounds are/); });
+  it('has a file, and a named source, for every recording', async () => { const folder = dirname(recordedSoundFile('coins')), sources = await readFile(join(folder, 'SOURCES.md'), 'utf8');
+    expect((await readdir(folder)).filter(file => file.endsWith('.m4a')).sort()).toEqual(Object.keys(recordedSounds).map(name => `${name}.m4a`).sort());
+    for (const name of Object.keys(recordedSounds)) expect(sources).toContain(`| \`${name}\` |`);
+    expect(new Set(sfxNames).size).toBe(sfxNames.length); expect(isRecordedSound('toString')).toBe(false); });
 });

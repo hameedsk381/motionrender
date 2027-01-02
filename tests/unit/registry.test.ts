@@ -8,7 +8,7 @@ describe('buildRegistry', () => {
   const registry = buildRegistry();
 
   it('keeps the built-in kinds apart, and has no ready-made blocks', () => {
-    expect(registry.counts().sound).toBe(13);
+    expect(registry.counts().sound).toBe(57);
     expect(registry.find('component', 'GlassCard')).toBeDefined();
     expect(registry.find('effect', 'GlassCard')).toBeUndefined();
     expect(Object.keys(registry.counts())).not.toContain('block');

@@ -1,7 +1,7 @@
 // The capability registry: one catalogue of everything the AI may use to make a video, so the planner can choose from
 // real capabilities instead of inventing unsupported ones. It is built from the schema's built-in effects and sounds, the named motion moves and the React component kit. Nothing here calls a model; the
 // planner in plan.ts reads the text form and its answer is checked back against this registry.
-import { sfxNames } from '@ove/schema';
+import { sfxNames, recordedSounds, isRecordedSound } from '@ove/schema';
 
 export type GenerationPath = 'json' | 'react';
 export type CapabilityKind = 'component' | 'effect' | 'sound' | 'move';
@@ -173,7 +173,7 @@ export function buildRegistry(): Registry {
   for (const entry of [...transitions, ...effects]) push(entry);
   for (const move of moves) push(move);
   for (const name of sfxNames) {
-    push({ id: `sfx:${name}`, kind: 'sound', name: name, description: `Built-in sound effect playable in an audio layer as sfx:${name}.`, paths: ['json', 'react'], version: registryVersion, params: [] });
+    push({ id: `sfx:${name}`, kind: 'sound', name: name, description: isRecordedSound(name) ? `Recorded sound, ${recordedSounds[name].about} (${recordedSounds[name].seconds} s), playable in an audio layer as sfx:${name}.` : `Built-in sound effect playable in an audio layer as sfx:${name}.`, paths: ['json', 'react'], version: registryVersion, params: [] });
   }
   const select = (kind: CapabilityKind) => capabilities.filter(capability => capability.kind === kind);
   return {

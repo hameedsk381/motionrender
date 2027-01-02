@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'; import { once } from 'node:events'; import { join } from 'node:path';
+import { spawn } from 'node:child_process'; import { once } from 'node:events'; import { join } from 'node:path'; import { existsSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { getFfmpegPath, getFfprobePath, ensureFfmpeg } from './auto-install';
 export { ensureFfmpeg, hasSystemFfmpeg, hasSystemFfprobe, localFfmpegPath, localFfprobePath } from './auto-install';
 // x264 presets trade encoding speed for file size at the same visual quality. OVE defaults to 'veryfast' rather than x264's 'medium':
@@ -71,7 +71,9 @@ export const sfxRecipes: Record<string, string[]> = {
   impact: tone('0.9*sin(2*PI*(160*t-120*t*t))*exp(-t*4)+0.6*sin(2*PI*(70*t-30*t*t))*exp(-t*2)+0.3*sin(2*PI*40*t)*exp(-t*1.5)', 1.0),
   'ambient-pad': tone('0.25*(sin(2*PI*130.8*t)+0.2*sin(2*PI*131.2*t))+0.2*(sin(2*PI*196*t)+0.2*sin(2*PI*196.4*t))+0.2*(sin(2*PI*261.6*t)+0.15*sin(2*PI*329.6*t))*sin(PI*t/3.0)', 3.0),
 };
-export const sfxArgs = (name: string, output: string) => { const recipe=sfxRecipes[name]; if (!recipe) throw new Error(`Unknown sound effect "${name}"`); return ['-v','error','-y',...recipe,'-ac','2','-ar','48000','-c:a','pcm_s16le',output]; };
+// The recorded ones are files: in dist/sfx when published (next to the bundled code), otherwise in this package's sounds folder.
+export const recordedSoundFile = (name: string) => { const file=(folder: string) => fileURLToPath(new URL(`${folder}/${name}.m4a`, import.meta.url)), bundled=file('./sfx'); return existsSync(bundled) ? bundled : file('../sounds'); };
+export const sfxArgs = (name: string, output: string) => { const recipe=sfxRecipes[name] ?? (/^[a-z-]+$/.test(name) && existsSync(recordedSoundFile(name)) ? ['-i', recordedSoundFile(name)] : undefined); if (!recipe) throw new Error(`Unknown sound effect "${name}"`); return ['-v','error','-y',...recipe,'-ac','2','-ar','48000','-c:a','pcm_s16le',output]; };
 export type VideoFormat = 'mp4' | 'webm' | 'mov' | 'gif';
 // Quality: crf is constant quality (lower = better and larger; defaults 20 for H.264, 24 for H.265, 32 for VP9); bitrate such as "8M"
 // targets a data rate instead (capped, for predictable sizes) and wins over crf; audioBitrate such as "256k". ProRes and GIF ignore them.

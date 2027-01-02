@@ -46,9 +46,9 @@ for (const [pkg, family] of fontPackages) await cp(join(builtinFontDir(pkg), '..
 // The drawing runtime and text layout, read as text by the bundled code from dist/runtime.
 await cp(join(root, 'packages/graphics/runtime'), join(dist, 'runtime'), { recursive: true });
 const { lottiePlayerPath, roughLibraryPath, matterLibraryPath, p5LibraryPath, buildThreeSource } = await import('../packages/graphics/src/runtime.ts'); { const three = buildThreeSource(); await writeFile(join(dist, 'runtime', 'three-runtime.js'), three); await writeFile(join(dist, 'three-runtime.js'), three); } await cp(lottiePlayerPath(), join(dist, 'runtime', 'lottie_light_canvas.min.js')); await cp(roughLibraryPath(), join(dist, 'runtime', 'rough.js')); await cp(matterLibraryPath(), join(dist, 'runtime', 'matter.min.js')); await cp(p5LibraryPath(), join(dist, 'runtime', 'p5.min.js')); await cp(p5LibraryPath(), join(dist, 'p5.min.js'));
-// The built-in sound effects, for the Player (renders make their own in the cache folder).
-const { sfxFile } = await import('../packages/core/src/audio.ts'); const { sfxNames } = await import('../packages/schema/src/index.ts'); await mkdir(join(dist, 'sfx'), { recursive: true });
-for (const name of sfxNames) await cp(await sfxFile(name), join(dist, 'sfx', `${name}.wav`));
+// The built-in sound effects: the recordings, which renders and the Player both read, and the synthesised ones for the Player (renders make their own in the cache folder).
+const { sfxFile } = await import('../packages/core/src/audio.ts'); const { synthesisedSounds } = await import('../packages/schema/src/index.ts'); await cp(join(root, 'packages/ffmpeg/sounds'), join(dist, 'sfx'), { recursive: true });
+for (const name of synthesisedSounds) await cp(await sfxFile(name), join(dist, 'sfx', `${name}.wav`));
 await cp(join(root, 'packages/cli/studio'), join(out, 'studio'), { recursive: true }); // the AI Studio web app (pnpm build:studio)
 const landing = await import(pathToFileURL(join(root, 'site/build.mjs')).href); // the landing page the hosted API serves at / (its Open the app links go to /app/), with its clips and stills
 await mkdir(join(out, 'site'), { recursive: true }); await writeFile(join(out, 'site/index.html'), landing.renderPage(await readFile(join(root, 'site/page.html'), 'utf8'), '/app/')); await cp(join(root, 'site/media'), join(out, 'site/media'), { recursive: true });

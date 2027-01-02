@@ -54,7 +54,7 @@ export async function startDevServer(file: string, options: DevOptions = {}): Pr
       if (req.method === 'GET' && url.pathname === '/three-runtime.js') return send(res, 200, 'text/javascript; charset=utf-8', threeSource());
       if (req.method === 'GET' && url.pathname === '/p5.min.js') return send(res, 200, 'text/javascript; charset=utf-8', p5Source());
       // Built-in sound effects for the Player (it loads them from ./sfx/ beside player.js).
-      if (req.method === 'GET' && url.pathname.startsWith('/sfx/')) { const name=url.pathname.slice(5).replace(/\.wav$/, ''); if (!(sfxNames as readonly string[]).includes(name)) return send(res, 404, 'text/plain', 'Not found');
+      if (req.method === 'GET' && url.pathname.startsWith('/sfx/')) { const name=url.pathname.slice(5).replace(/\.(wav|m4a)$/, ''); if (!(sfxNames as readonly string[]).includes(name)) return send(res, 404, 'text/plain', 'Not found');
         return send(res, 200, 'audio/wav', await readFile(await sfxFile(name))); }
       // The Player's built-in fonts (it loads them from ./fonts/ beside player.js).
       if (req.method === 'GET' && url.pathname.startsWith('/fonts/')) { const face=builtinFontFaces.find(f => `/fonts/${f.file}` === url.pathname); if (!face) return send(res, 404, 'text/plain', 'Not found');
