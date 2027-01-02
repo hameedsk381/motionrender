@@ -7,6 +7,16 @@ type ToolResult = { content: { type: 'text'; text: string }[]; isError: boolean 
 
 export const CLI_TOOLS = [
   {
+    name: 'motionrender_comments',
+    description: 'What a person asked to have changed in a video.tsx, each pinned to a moment and a spot on the picture (they leave them in the mr dev preview). Lists the open ones with the frame, the position and what was there. After making a change, call it again with done and note to close that comment. motionrender_make_video lists the open ones too.',
+    inputSchema: { type: 'object', properties: {
+      file: { type: 'string', description: 'The video.tsx' },
+      done: { type: 'integer', description: 'The number of a comment that has been dealt with' },
+      note: { type: 'string', description: 'With done: what was changed, in a sentence the person will read' },
+      all: { type: 'boolean', description: 'List the finished ones as well' },
+    }, required: ['file'] },
+  },
+  {
     name: 'motionrender_guide',
     description: 'Reads one of the house guides. Without a name it lists them. "floor" is what every video is held to; others: design, layout, motion, narration, pictures, reel, libraries. Read the relevant one before writing a video.',
     inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Guide name, e.g. film (how to make one that is not a template), floor, design, layout, motion, reel. Omit to list them.' } } },
@@ -62,6 +72,9 @@ export const CLI_TOOLS = [
 export function cliArgs(name: string, args: Record<string, any>): string[] | undefined {
   const opt = (flag: string, value: unknown) => value === undefined || value === null || value === '' ? [] : [flag, String(value)];
   switch (name) {
+    case 'motionrender_comments':
+      if (!args.file) throw new Error('file is required');
+      return ['comments', String(args.file), ...opt('--done', args.done), ...opt('--note', args.note), ...(args.all ? ['--all'] : [])];
     case 'motionrender_guide': return ['guide', ...(args.name ? [String(args.name)] : [])];
     case 'motionrender_palette': return ['palette', ...(args.name ? [String(args.name)] : []), ...opt('--brand', args.brand), ...opt('--accent', args.accent), ...opt('--mode', args.mode), ...opt('--harmony', args.harmony)];
     case 'motionrender_reel': {

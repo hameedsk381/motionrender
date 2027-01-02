@@ -9,6 +9,7 @@ import { captionCues, sceneCuts, type ProgramManifest } from '@ove/program';
 import { verifyVideo, type VideoCheck } from './verify-video';
 import { loadMotionAssertions, motionFileFor } from './motion-file';
 import { briefReport, loadBrief } from './brief-file';
+import { commentsReport, loadComments, type FilmComment } from './comments-file';
 
 export type MakeRender = 'draft' | 'final';
 export type MakeOptions = {
@@ -27,6 +28,7 @@ export type MakeResult = {
   composition?: string;
   summary?: { scenes: number; seconds: number; width: number; height: number; fps: number };
   /** How the film stands to brief.md, when there is one. */ brief?: BriefResult;
+  /** What a person asked for in the preview (mr dev) that is still to do. */ comments?: FilmComment[];
   review?: { checkpoints?: Awaited<ReturnType<typeof reviewComposition>>["checkpoints"]; sheet: string; seams?: string; sheetFrames: number[]; errors: ReviewIssue[]; warnings: ReviewIssue[]; notes: ReviewIssue[]; repairs: ReviewRepairTask[]; loudness?: { integrated: number; truePeak: number } };
   video?: { output: string; draft: boolean; seconds: number; frames: number; renderSeconds: number; /** What reading the finished file found: size, length, sound, black and frozen stretches. */ checks: VideoCheck[] };
   notes: string[];
@@ -85,12 +87,14 @@ export async function makeVideo(options: MakeOptions): Promise<MakeResult> {
     video = { output: rendered.output, draft, seconds: rendered.durationSeconds, frames: rendered.frames, renderSeconds: timings.render, checks };
   } else if (options.render) notes.push('Not rendered: the review found errors. Fix them first.');
 
+  const comments = (await loadComments(file).catch((error: Error) => { notes.push(`Comments not read: ${error.message}`); return []; })).filter(comment => comment.status === 'open');
   const rel = (path: string) => path;
   const next: string[] = [];
   if (!clean) next.push(`Fix the errors listed above in video.tsx (each names the frame and the element), then run make again.${reviewed.brief?.missed.length ? ' brief.md is what was asked for: change the film to meet it, not the brief.' : ''}`);
   else if (!video) next.push(`Look at the contact sheet (${rel(sheet)}) to check the whole video, then run make again with render "draft" to see it move, or "final" for the finished video.`);
   else if (video.draft) next.push('If the draft moves the way you want, run make again with render "final".');
-  return { ok: clean && !(video?.checks ?? []).some(check => check.severity === 'error'), kind, problems: [], composition: file, summary, ...(reviewed.brief ? { brief: reviewed.brief } : {}), review, video, notes, timings, next };
+  if (comments.length) next.push(`Then deal with the ${comments.length === 1 ? 'comment' : `${comments.length} comments`} on the film listed above, and close each one with mr comments.`);
+  return { ok: clean && !(video?.checks ?? []).some(check => check.severity === 'error'), kind, problems: [], composition: file, summary, ...(reviewed.brief ? { brief: reviewed.brief } : {}), ...(comments.length ? { comments } : {}), review, video, notes, timings, next };
 }
 
 /** The report as text, short enough to read in one go: what was built, what is wrong, where the files are. */
@@ -111,6 +115,7 @@ export function makeReport(result: MakeResult): string {
   for (const issue of r.warnings.slice(0, 8)) lines.push(show(issue, 'warn '));
   if (r.warnings.length > 8) lines.push(`  …and ${r.warnings.length - 8} more warnings`);
   for (const issue of r.notes.slice(0, 5)) lines.push(show(issue, 'note '));
+  if (result.comments) lines.push(...commentsReport(result.composition!, result.comments));
   for (const note of result.notes) lines.push(`Note: ${note}`);
   if (result.video) lines.push(`${result.video.draft ? 'Draft video' : 'Video'}: ${result.video.output} (${result.video.seconds.toFixed(1)} s, rendered in ${result.video.renderSeconds} s)`);
   for (const check of result.video?.checks ?? []) lines.push(`  ${check.severity === 'error' ? 'VIDEO ERROR' : check.severity === 'warning' ? 'video warn' : 'video note'} ${check.message}`);

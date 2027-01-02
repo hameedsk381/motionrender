@@ -39,14 +39,19 @@ input,textarea{width:100%;background:var(--bg);color:var(--text);border:1px soli
 input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .row{display:flex;gap:6px;align-items:center}.row input[type=color]{width:42px;height:32px;padding:2px;flex:none}.row input[type=checkbox]{width:auto}
 .hint{color:var(--muted);font-size:12px;margin-top:6px}
+#pins{position:absolute;inset:0;pointer-events:none;overflow:hidden}#stage.commenting #frame{cursor:crosshair}#comments{margin-bottom:18px}#comment[aria-pressed=true]{background:#4f46e5;color:#fff}
+.pin{position:absolute;width:24px;height:24px;margin:-24px 0 0 0;padding:0;border-radius:50% 50% 50% 0;background:#fbbf24;color:#1c1400;border:2px solid #1c1400;font:600 12px/18px system-ui,sans-serif;text-align:center;pointer-events:auto}.pin:hover{background:#fcd34d}
+#ask{position:absolute;width:260px;background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:10px;z-index:3}#ask .row{margin-top:8px}#ask .err,#comments .err{color:#fca5a5;font-size:12px;white-space:pre-wrap}
+.cm{padding:8px 0;border-bottom:1px solid var(--line)}.cm p{margin:2px 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}.cm small{display:block;color:var(--muted);overflow-wrap:anywhere}.cm.done p{color:var(--muted)}.cm button{padding:4px 9px;font-size:12px}.cm .go{background:none;padding:2px 0;color:#c7d2fe;text-align:left}.cm .go:hover{text-decoration:underline}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.cmark{position:absolute;top:22px;width:8px;height:14px;margin-left:-4px;border-radius:3px;background:#fbbf24;pointer-events:none}
 </style></head>
 <body>
 <header><b id="name">OVE preview</b><span id="file"></span><span id="status">connecting…</span></header>
-<main id="stage"><img id="frame" alt="Current frame"><div id="live"></div><div id="error" role="alert"></div></main>
-<aside><div id="props"><h2>Layer</h2><p class="note">Click a layer bar below the timeline to edit it. Drag a bar to move it in time, drag its right edge to change when it ends.</p></div><h2 style="margin-top:18px">Variables</h2><div id="vars"></div><p class="hint" id="varhint"></p></aside>
+<main id="stage"><img id="frame" alt="Current frame"><div id="live"></div><div id="pins"></div><div id="error" role="alert"></div></main>
+<aside><div id="comments" hidden><h2>Comments</h2><div id="clist"></div></div><div id="props"><h2>Layer</h2><p class="note">Click a layer bar below the timeline to edit it. Drag a bar to move it in time, drag its right edge to change when it ends.</p></div><h2 style="margin-top:18px">Variables</h2><div id="vars"></div><p class="hint" id="varhint"></p></aside>
 <footer>
-  <div class="controls"><button id="play" title="Play or pause (space)">Play</button><button id="undo" title="Undo the last edit made here (ctrl+z)" disabled>Undo</button><span id="time"></span><span class="keys">space play · ← → frame · shift ± 10 · home/end</span></div>
-  <div id="timeline"><div id="scenes"></div><div id="track"></div><div id="playhead"></div></div>
+  <div class="controls"><button id="play" title="Play or pause (space)">Play</button><button id="undo" title="Undo the last edit made here (ctrl+z)" disabled>Undo</button><button id="comment" aria-pressed="false" title="Comment on the picture: press, then click the spot (c)" hidden>Comment</button><span id="time"></span><span class="keys">space play · ← → frame · shift ± 10 · home/end</span></div>
+  <div id="timeline"><div id="scenes"></div><div id="track"></div><div id="cmarks"></div><div id="playhead"></div></div>
   <div id="layers"></div>
 </footer>
 <script>
@@ -68,9 +73,10 @@ function draw() {
   if (!playing && url && shown !== url) { $('#frame').src = url; shown = url; }
   $('#status').textContent = playing ? 'playing live with sound' : url ? 'exact frame' : 'rendering frame ' + frame + '…';
   $('#time').textContent = 'frame ' + frame + ' / ' + (c.durationFrames - 1) + ' · ' + (frame / c.fps).toFixed(2) + 's of ' + (c.durationFrames / c.fps).toFixed(2) + 's';
+  drawPins();
   $('#playhead').style.left = (c.durationFrames > 1 ? frame / (c.durationFrames - 1) * 100 : 0) + '%';
 }
-function seek(f) { if (!comp()) return; frame = clamp(f); if (playing && player) player.seek(frame); request(frame); prefetch(); draw(); }
+function seek(f) { if (!comp()) return; if (clamp(f) !== frame) closeAsk(); frame = clamp(f); if (playing && player) player.seek(frame); request(frame); prefetch(); draw(); }
 // Playing hands over to the live Player (drawn in this browser, with sound); pausing returns to the exact frame rendered by the server.
 var player = null, playerVersion = -1, starting = false;
 function dropPlayer() { if (player) { player.destroy(); player = null; } playerVersion = -1; }
@@ -83,6 +89,7 @@ function ensurePlayer() {
       p.on('error', function (e) { $('#status').textContent = 'live playback: ' + (e && e.message ? e.message : e); }); return p; });
 }
 function setPlaying(p) {
+  if (p) setCommenting(false);
   if (p && comp() && !playing && !starting) { starting = true; $('#status').textContent = 'starting live playback…';
     ensurePlayer().then(function (pl) { return pl.seek(frame).then(function () { playing = true; $('#live').style.display = 'flex'; $('#frame').style.visibility = 'hidden'; $('#play').textContent = 'Pause'; return pl.play(); }); })
       .catch(function (e) { $('#status').textContent = 'live playback failed: ' + e.message; }).then(function () { starting = false; draw(); });
@@ -220,6 +227,43 @@ function loadState() {
     request(frame); prefetch(); draw();
   });
 }
+// Comments: press Comment, click the picture, type. They are saved beside the film for whoever edits it (see comments-file.ts).
+var comments = [], commentsOn = false, commenting = false, asking = null;
+function pictureBox() { var c = comp(), s = $('#stage').getBoundingClientRect(), r = $('#frame').getBoundingClientRect(), k = Math.min(r.width / c.width, r.height / c.height), w = c.width * k, h = c.height * k;
+  return { left: r.left - s.left + (r.width - w) / 2, top: r.top - s.top + (r.height - h) / 2, scale: k, width: w, height: h, x0: s.left, y0: s.top }; }
+function near(c) { return !playing && Math.abs(c.frame - frame) <= comp().fps / 2; }
+function drawPins() { var box = $('#pins'); box.innerHTML = ''; if (!comp() || playing) return; var p = pictureBox();
+  comments.filter(function (c) { return c.status === 'open' && near(c); }).forEach(function (c) { var b = el('button', { className: 'pin', text: String(c.id), title: c.text }); b.setAttribute('aria-label', 'Comment ' + c.id + ': ' + c.text);
+    b.style.left = (p.left + c.x * p.scale) + 'px'; b.style.top = (p.top + c.y * p.scale) + 'px'; b.addEventListener('click', function () { seek(c.frame); var row = document.querySelector('[data-comment="' + c.id + '"]'); if (row) row.scrollIntoView({ block: 'nearest' }); }); box.appendChild(b); }); }
+function postComment(body) { return fetch('/api/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+function act(action, id) { postComment({ action: action, id: id }).then(function (r) { if (!r.ok) $('#status').textContent = r.error; }); }
+function renderComments(error) {
+  var box = $('#clist'); box.innerHTML = ''; if (error) box.appendChild(el('div', { className: 'err', text: error }));
+  if (!comments.length && !error) box.appendChild(el('p', { className: 'hint', text: 'Press Comment, then click the spot on the picture you want changed.' }));
+  comments.slice().sort(function (a, b) { return (a.status === 'done') - (b.status === 'done') || a.frame - b.frame; }).forEach(function (c) {
+    var go = el('button', { className: 'go', text: c.id + ' · ' + c.seconds.toFixed(2) + ' s' + (c.scene ? ' · ' + c.scene : ''), title: 'Go to this moment' }); go.addEventListener('click', function () { setPlaying(false); seek(c.frame); });
+    var toggle = el('button', { text: c.status === 'done' ? 'Reopen' : 'Done' }); toggle.addEventListener('click', function () { act(c.status === 'done' ? 'open' : 'done', c.id); });
+    var remove = el('button', { text: 'Delete' }); remove.addEventListener('click', function () { act('remove', c.id); });
+    var parts = [go, el('p', { text: c.text })]; if (c.on) parts.push(el('small', { text: 'On ' + c.on })); if (c.status === 'done') parts.push(el('small', { text: 'Done' + (c.note ? ': ' + c.note : '') }));
+    parts.push(el('div', { className: 'row', style: 'margin-top:6px' }, [toggle, remove])); var row = el('div', { className: 'cm' + (c.status === 'done' ? ' done' : '') }, parts); row.dataset.comment = c.id; box.appendChild(row); });
+  var marks = $('#cmarks'); marks.innerHTML = ''; if (comp()) comments.forEach(function (c) { if (c.status !== 'open') return; var m = el('div', { className: 'cmark' }); m.style.left = (comp().durationFrames > 1 ? Math.min(c.frame, comp().durationFrames - 1) / (comp().durationFrames - 1) * 100 : 0) + '%'; marks.appendChild(m); });
+  if (comp()) drawPins();
+}
+function loadComments() { return fetch('/api/comments').then(function (r) { return r.json(); }).then(function (r) { commentsOn = r.enabled; comments = r.comments; $('#comment').hidden = $('#comments').hidden = !r.enabled; renderComments(r.error); }); }
+function setCommenting(on) { var was = commenting; commenting = on && commentsOn && !!comp(); $('#comment').setAttribute('aria-pressed', String(commenting)); $('#stage').classList.toggle('commenting', commenting); if (commenting) { setPlaying(false); $('#status').textContent = 'click the spot to comment on'; } else { closeAsk(); if (was) draw(); } }
+function closeAsk() { if (asking) { asking.remove(); asking = null; } }
+function ask(x, y, left, top) {
+  closeAsk(); var at = frame, stage = $('#stage').getBoundingClientRect(), input = el('textarea', { rows: 3, placeholder: 'What should change here?', maxLength: 2000 }), err = el('div', { className: 'err' }), save = el('button', { text: 'Save' }), cancel = el('button', { text: 'Cancel' }); input.setAttribute('aria-label', 'Comment');
+  asking = el('div', { id: 'ask' }, [input, err, el('div', { className: 'row' }, [save, cancel])]); $('#stage').appendChild(asking);
+  asking.style.left = Math.max(8, Math.min(left + 14, stage.width - 268)) + 'px'; asking.style.top = Math.max(8, Math.min(top + 14, stage.height - asking.offsetHeight - 8)) + 'px'; input.focus();
+  function submit() { if (!input.value.trim() || save.disabled) return; save.disabled = true; postComment({ action: 'add', frame: at, x: x, y: y, text: input.value }).then(function (r) { if (r.ok) setCommenting(false); else { err.textContent = r.error; save.disabled = false; } }, function () { err.textContent = 'Not saved: the preview is not running.'; save.disabled = false; }); }
+  save.addEventListener('click', submit); cancel.addEventListener('click', closeAsk);
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } else if (e.key === 'Escape') { e.stopPropagation(); closeAsk(); } });
+}
+$('#comment').addEventListener('click', function () { setCommenting(!commenting); });
+$('#frame').addEventListener('click', function (e) { if (!commenting || !comp()) return; var p = pictureBox(), left = e.clientX - p.x0, top = e.clientY - p.y0, x = (left - p.left) / p.scale, y = (top - p.top) / p.scale; if (x < 0 || y < 0 || x > comp().width || y > comp().height) return; ask(x, y, left, top); });
+document.addEventListener('keydown', function (e) { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'c' || e.key === 'C') setCommenting(!commenting); else if (e.key === 'Escape') setCommenting(false); });
+window.addEventListener('resize', function () { if (comp()) drawPins(); });
 var dragging = false;
 function scrub(e) { var r = $('#timeline').getBoundingClientRect(); seek(Math.round((e.clientX - r.left) / r.width * (comp().durationFrames - 1))); }
 $('#timeline').addEventListener('pointerdown', function (e) { if (!comp()) return; dragging = true; $('#timeline').setPointerCapture(e.pointerId); setPlaying(false); scrub(e); });
@@ -231,7 +275,9 @@ document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey)
 document.addEventListener('keydown', function (e) { if (!comp() || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); setPlaying(false); seek(frame + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1)); }
   else if (e.key === 'Home') seek(0); else if (e.key === 'End') seek(comp().durationFrames - 1); });
-new EventSource('/api/events').addEventListener('change', function () { setPlaying(false); dropPlayer(); loadState(); });
-loadState();
+var events = new EventSource('/api/events');
+events.addEventListener('change', function () { setPlaying(false); dropPlayer(); closeAsk(); loadState().then(loadComments); });
+events.addEventListener('comments', loadComments);
+loadState().then(loadComments);
 </script>
 </body></html>`;

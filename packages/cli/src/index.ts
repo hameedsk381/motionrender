@@ -33,6 +33,7 @@ Commands:
   mr facts wikipedia <topic> | country <names> <indicator> | exchange <base> <quotes> [--json]   real, sourced facts for a script (Wikipedia, World Bank, exchange rates); no key
   mr setup [dir] [--force] [--no-skills] [--local]   make a folder ready for agents (--local: the MCP config runs the installed mr, for an image or machine that has it): AGENTS.md, CLAUDE.md, MCP config for Claude Code, Codex and Cursor, and the skills
   mr dev <video.tsx> [--port 3000] [--allow-host name] [variables]
+  mr comments <video.tsx> [--all] [--done 3 --note "what was changed"] [--reopen 3] [--json]   what a person asked for in the preview (press Comment in mr dev and click the picture)
   mr validate <video.tsx> [--allow-code] [variables]
     Checks that it builds.
   mr inspect <video.tsx> [variables]          scenes, timing and measured media
@@ -229,6 +230,7 @@ Press Ctrl+C to stop.`);
   }
   else if (command === 'facts') await (await import('./facts')).runFacts(argv);
   else if (command === 'stock') await (await import('./stock-command')).runStock(argv);
+  else if (command === 'comments') await (await import('./comments-command')).runComments(argv);
   else if (command === 'guide') await (await import('./guide-command')).runGuide(argv);
   else if (command === 'palette') await (await import('./palette-command')).runPalette(argv);
   else if (command === 'reel') await (await import('./reel-command')).runReel(argv);

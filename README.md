@@ -72,7 +72,7 @@ export default function Promo() {
 
 What is on screen is a function of the frame number, so the same file always gives the same frames. HTML, CSS, SVG, canvas and three.js all work, and npm libraries too (`mr guide libraries`). `<Audio>`, `<Video>`, `<Captions>` and named `<Sequence>`s are found from the component, so nothing describes the video a second time.
 
-1. **`mr dev video.tsx`** previews it and reloads on every save.
+1. **`mr dev video.tsx`** previews it and reloads on every save. Press **Comment** and click the picture to say what should change there; `mr make` shows it to your agent with the exact moment and spot.
 2. **`mr make video.tsx`** builds it, runs the design review and draws one contact sheet: every problem at once. Look at the sheet, fix, run it again.
    To have it checked against what you asked for as well, put a `brief.md` beside the video:
 
@@ -185,7 +185,8 @@ The other three are larger and more established: Remotion and HyperFrames have a
 | Command | What it does |
 |---|---|
 | `mr init <dir> [--force] [--no-skill]` | Start a `video.tsx` project |
-| `mr dev <video.tsx> [--port 3000]` | Preview it, reloading on every save |
+| `mr dev <video.tsx> [--port 3000]` | Preview it, reloading on every save, with comments pinned to the picture |
+| `mr comments <video.tsx>` | List those comments; `--done 3 --note "…"` closes one |
 | `mr make <video.tsx> [--draft\|--final]` | Build, design review and one contact sheet; optionally a draft or the finished MP4 (MCP: `motionrender_make_video`) |
 | `mr render <video.tsx> [--output file.mp4] [options]` | Render it: `--format`, `--codec h264\|h265`, `--transparent`, `--frames a-b`, `--crf`, `--scale`, `--supersample`, `--gpu`, `--loudness`, `--batch` (a frame two videos share is drawn once; `--no-reuse` draws all), `--workers` |
 | `mr still` · `mr review` · `mr validate` · `mr inspect` | One frame as a PNG · the design review on its own · does it build · what is in it |
