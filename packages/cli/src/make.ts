@@ -3,11 +3,12 @@
 // or at full quality. Every problem comes back in one report with where it is, so one fix and one more call is the usual loop.
 import { writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { defaultConcurrency, loadComposition, renderMedia, reviewComposition, reviewRepairTasks, type Composition, type ReviewIssue, type ReviewRepairTask } from '@ove/core';
+import { defaultConcurrency, loadComposition, renderMedia, reviewComposition, reviewRepairTasks, type BriefLine, type BriefResult, type Composition, type ReviewIssue, type ReviewRepairTask } from '@ove/core';
 import { buildVideoSource } from './build';
 import { captionCues, sceneCuts, type ProgramManifest } from '@ove/program';
 import { verifyVideo, type VideoCheck } from './verify-video';
 import { loadMotionAssertions, motionFileFor } from './motion-file';
+import { briefReport, loadBrief } from './brief-file';
 
 export type MakeRender = 'draft' | 'final';
 export type MakeOptions = {
@@ -25,6 +26,7 @@ export type MakeResult = {
   /** Problems that stopped the build, with their paths. Empty when the file was built. */ problems: string[];
   composition?: string;
   summary?: { scenes: number; seconds: number; width: number; height: number; fps: number };
+  /** How the film stands to brief.md, when there is one. */ brief?: BriefResult;
   review?: { checkpoints?: Awaited<ReturnType<typeof reviewComposition>>["checkpoints"]; sheet: string; seams?: string; sheetFrames: number[]; errors: ReviewIssue[]; warnings: ReviewIssue[]; notes: ReviewIssue[]; repairs: ReviewRepairTask[]; loudness?: { integrated: number; truePeak: number } };
   video?: { output: string; draft: boolean; seconds: number; frames: number; renderSeconds: number; /** What reading the finished file found: size, length, sound, black and frozen stretches. */ checks: VideoCheck[] };
   notes: string[];
@@ -45,9 +47,9 @@ export async function makeVideo(options: MakeOptions): Promise<MakeResult> {
   if (!/\.[jt]sx$/i.test(file)) { const { refusalFor } = await import('./convert'); return { ...fail([await refusalFor(file)]), next: [] }; }
 
   // 1. Check and build. The .tsx is what is built: there is no composition file.
-  let composition: Composition, baseDir: string, programManifest: ProgramManifest | undefined;
+  let composition: Composition, baseDir: string, brief: BriefLine[] | undefined, programManifest: ProgramManifest | undefined;
   log('Building the video…');
-  try { const built = await buildVideoSource(file); baseDir = built.baseDir; programManifest = built.manifest; composition = loadComposition(built.raw); }
+  try { const built = await buildVideoSource(file); baseDir = built.baseDir; programManifest = built.manifest; composition = loadComposition(built.raw); brief = await loadBrief(file, composition); }
   catch (error) { return fail([(error as Error).message]); }
   timings.build = seconds(started);
   const allowCode = true;   // running your own source is trusting it: the build already ran it
@@ -59,7 +61,7 @@ export async function makeVideo(options: MakeOptions): Promise<MakeResult> {
   const motion = await loadMotionAssertions(file).catch((error: Error) => { notes.push(`Motion assertions not used: ${error.message}`); return undefined; });
   if (motion?.length) notes.push(`Checking ${motion.length} motion assertion${motion.length === 1 ? '' : 's'} from ${motionFileFor(file).split(/[\\/]/).pop()}.`);
   // A React video has one composition scene; its named scenes and <Captions> (from the manifest) are the cuts and the spoken lines review looks at.
-  const reviewed = await reviewComposition(composition, { baseDir, allowCode, every: options.every, motion, safeZonePreset: options.safeZone, seams: true, ...(programManifest ? { cuts: sceneCuts(programManifest), captionCues: captionCues(programManifest, composition.fps) } : {}) });
+  const reviewed = await reviewComposition(composition, { baseDir, allowCode, every: options.every, motion, brief, safeZonePreset: options.safeZone, seams: true, ...(programManifest ? { cuts: sceneCuts(programManifest), captionCues: captionCues(programManifest, composition.fps) } : {}) });
   const sheet = resolve(options.sheet ?? join(baseDir, 'review.png'));
   await writeFile(sheet, reviewed.sheet);
   let seams: string | undefined;   // a strip around every cut: the contact sheet samples evenly and can step right over a jump
@@ -85,10 +87,10 @@ export async function makeVideo(options: MakeOptions): Promise<MakeResult> {
 
   const rel = (path: string) => path;
   const next: string[] = [];
-  if (!clean) next.push('Fix the errors listed above in video.tsx (each names the frame and the element), then run make again.');
+  if (!clean) next.push(`Fix the errors listed above in video.tsx (each names the frame and the element), then run make again.${reviewed.brief?.missed.length ? ' brief.md is what was asked for: change the film to meet it, not the brief.' : ''}`);
   else if (!video) next.push(`Look at the contact sheet (${rel(sheet)}) to check the whole video, then run make again with render "draft" to see it move, or "final" for the finished video.`);
   else if (video.draft) next.push('If the draft moves the way you want, run make again with render "final".');
-  return { ok: clean && !(video?.checks ?? []).some(check => check.severity === 'error'), kind, problems: [], composition: file, summary, review, video, notes, timings, next };
+  return { ok: clean && !(video?.checks ?? []).some(check => check.severity === 'error'), kind, problems: [], composition: file, summary, ...(reviewed.brief ? { brief: reviewed.brief } : {}), review, video, notes, timings, next };
 }
 
 /** The report as text, short enough to read in one go: what was built, what is wrong, where the files are. */
@@ -100,6 +102,7 @@ export function makeReport(result: MakeResult): string {
   }
   const s = result.summary!;
   lines.push(`${result.ok ? 'Built' : 'Built, with errors'}: ${result.composition} (${s.scenes} scene${s.scenes === 1 ? '' : 's'}, ${s.seconds} s, ${s.width}x${s.height})`);
+  if (result.brief) lines.push(...briefReport(result.brief));
   const r = result.review!;
   lines.push(`Review: ${r.errors.length} error${r.errors.length === 1 ? '' : 's'}, ${r.warnings.length} warning${r.warnings.length === 1 ? '' : 's'}, ${r.notes.length} note${r.notes.length === 1 ? '' : 's'}. Contact sheet of the whole video: ${r.sheet}`);
   if (r.seams) lines.push(`Seams: ${r.seams} (a row of four frames per cut: 0.2 s before, just before, just after, 0.2 s after; look for a jump, a flash or a pop of the wrong colour)`);

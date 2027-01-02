@@ -19,6 +19,8 @@ description: Make many MotionRender videos from one video.tsx and a list of rows
 3. Write `rows.json`, an array of objects with one key per prop, plus a key for the file name.
 4. Render all: `mr render video.tsx --batch rows.json --output "out/{{customer}}.mp4"`. Every row is checked before anything renders, and two rows may not write the same file.
 
+Put `"{{customer}}"` and every other prop that must be readable in a `brief.md` beside the video, under `## Must have` (see the `motionrender` skill). Each row is then checked with its own values before it renders; one that misses something is left out and named at the end, and the others are still made.
+
 ## Making a large batch quick
 
 A frame that looks the same in two videos is drawn once, with nothing to set up, so the fewer frames a prop shows on, the quicker each further video. In a 12-second film, a name on the end card alone took 18.5 s a video instead of 51 s, and a name in the opening as well 34 s. So where the brief allows it, give the name its own moment instead of keeping it on screen all the way through. Footage, motion blur and a single video gain nothing. `--no-reuse` draws every frame.

@@ -4,6 +4,7 @@ All notable changes to MotionRender (formerly Open Video Engine). The published 
 
 ## Unreleased
 
+- **A film is held to its brief.** Put a `brief.md` beside the video with a `## Must have` list: the size, the length, words that must be readable, words that must not appear. `mr make`, `mr review`, the MCP tools and `mr polish` report what is missing as an error, and `{{name}}` stands for a prop, so `mr render --batch` checks each row with its own values and leaves out one that fails. What cannot be checked is listed for a person, never counted as met. Words inside a picture or footage cannot be read.
 - **Batches are quicker.** `mr render video.tsx --batch rows.json` and `mr ai batch` draw a frame that looks the same in two videos once. On a laptop, each further version of a 12-second film took 18.5 s instead of 51 s with the name on the end card only, and 34 s with it in the opening too; every decoded frame was the same as before. Nothing to set up; `--no-reuse` draws every frame. Videos with footage or motion blur gain nothing yet. In Node, pass one `createFrameShare()` as `share` to each `renderMedia`.
 
 ## 0.17.1 (2027-01-01)

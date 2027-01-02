@@ -29,6 +29,7 @@ The registry the planner reads is the same list you just saw: `ove ai capabiliti
 ## Loop
 
 1. For a new video of more than a few seconds, agree beats, look and storyboard first (see Planning a video). Then write or edit `video.tsx`.
+   Before you write it, write a `brief.md` beside the video with a `## Must have` heading and one thing to a line: `1080x1920` or `9:16`, `12 seconds` (also `10-15 seconds`, `under 30 seconds`), `"Doors open at 7"` for words that must be readable, `"{{name}}"` for a prop, `no "free"` for words that must not appear. Put in every size, length, name, price, date and address the person gave you. `mr make`, `mr review` and `--batch` hold the film to it; a line they cannot check ("the lamp is off at the start") is listed for you to look at, never passed. Change the film to meet the brief, not the brief to fit the film.
 2. `mr make video.tsx` builds it, runs the review and draws one contact sheet; fix every error it reports (it names the frame and the element).
 3. `mr still video.tsx --frame <n> --output still.png` and look at the image. Check the first frame, the end of each animation, and the last frame.
 4. Look at `review.png`, the contact sheet (20 frames across the video, labelled with frame numbers) as a whole. Does each scene have one clear focus? Does the video keep moving? Do scenes look like one system? A clean review is not a good video: look.

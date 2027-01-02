@@ -74,6 +74,17 @@ What is on screen is a function of the frame number, so the same file always giv
 
 1. **`mr dev video.tsx`** previews it and reloads on every save.
 2. **`mr make video.tsx`** builds it, runs the design review and draws one contact sheet: every problem at once. Look at the sheet, fix, run it again.
+   To have it checked against what you asked for as well, put a `brief.md` beside the video:
+
+   ```md
+   ## Must have
+   - 1080x1920
+   - 12 seconds
+   - "{{name}}, from {{price}}"
+   - no "free"
+   ```
+
+   A missing price is then an error, and `--batch` checks every row with its own values and leaves out one that fails. Lines it cannot check are listed for you.
 3. **`mr make video.tsx --draft`** renders a quick half-size MP4 to see it move.
 4. **`mr render video.tsx --output out.mp4`** renders the film. `.webm`, `.mov` and `.gif` work too, and a name with no extension gives PNG frames.
 
